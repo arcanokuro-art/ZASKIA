@@ -88,7 +88,11 @@ class EngineManager extends ChangeNotifier {
     final packaged=await File(_launcher).exists();
     if(packaged&&!resolved.startsWith('/'))throw ProcessException(executable,args,'Falta un requisito: git, python3-venv o zstd.');
     final p=await Process.start(packaged?_launcher:'setsid',packaged?[resolved,...args]:[executable,...args],workingDirectory:cwd,
-      environment:{'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','PIP_CONFIG_FILE':'/dev/null','PYTHONNOUSERSITE':'1','PIP_NO_INPUT':'1'});
+      environment:{'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','PIP_CONFIG_FILE':'/dev/null','PYTHONNOUSERSITE':'1','PIP_NO_INPUT':'1',
+        'PIP_CACHE_DIR':'${(await root()).path}/cache/pip',
+        'XDG_CACHE_HOME':'${(await root()).path}/cache',
+        'HF_HOME':'${(await root()).path}/cache/huggingface',
+        'TORCH_HOME':'${(await root()).path}/cache/torch'});
     _command=p;
     final out=p.stdout.transform(utf8.decoder).listen(_append),err=p.stderr.transform(utf8.decoder).listen(_append);
     try{final code=await p.exitCode.timeout(const Duration(minutes:30));if(code!=0)throw StateError('No se completó la instalación. Revisa el registro y los requisitos.');}
@@ -159,7 +163,10 @@ class EngineManager extends ChangeNotifier {
     final models=await Directory('${(await _folder(kind)).path}/models').create(recursive:true);
     final executable=kind==EngineKind.ollama?'$active/bin/ollama':'$active/venv/bin/python';
     final args=kind==EngineKind.ollama?['serve']:['$active/source/main.py','--cpu','--listen','127.0.0.1','--port','$port','--disable-auto-launch','--base-directory',models.path];
-    final p=await Process.start(_launcher,[executable,...args],workingDirectory:active,environment:{'OLLAMA_HOST':'127.0.0.1:$port','OLLAMA_MODELS':models.path,'PYTHONNOUSERSITE':'1'});
+    final p=await Process.start(_launcher,[executable,...args],workingDirectory:active,environment:{'OLLAMA_HOST':'127.0.0.1:$port','OLLAMA_MODELS':models.path,'PYTHONNOUSERSITE':'1',
+      'XDG_CACHE_HOME':'${(await root()).path}/cache',
+      'HF_HOME':'${(await root()).path}/cache/huggingface',
+      'TORCH_HOME':'${(await root()).path}/cache/torch'});
     _running[kind]=p;_addresses[kind]=address;
     unawaited(p.stdout.drain<void>());unawaited(p.stderr.drain<void>());
     unawaited(p.exitCode.then((code){if(identical(_running[kind],p)){_running.remove(kind);_update('Motor detenido');}}));

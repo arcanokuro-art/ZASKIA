@@ -26,6 +26,7 @@ class _UninstallScreenState extends State<UninstallScreen>{
       while(DownloadManager.instance.activeCount>0){await Future<void>.delayed(const Duration(milliseconds:100));}
       await DownloadManager.instance.flush();
       await EngineManager.instance.stopAll();
+      while(EngineManager.instance.busy){await Future<void>.delayed(const Duration(milliseconds:100));}
       widget.runtime.stop();
       await widget.runtime.releaseMemory();
       await target.erase();
@@ -47,7 +48,7 @@ class _UninstallScreenState extends State<UninstallScreen>{
       return ListView(padding:const EdgeInsets.all(24),children:[
         const Text('Desinstalar ZASKIA y borrar sus datos',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),
-        const Text('Se borrarán permanentemente las conversaciones, adjuntos internos, ajustes, memoria, registros, caché, motores administrados y modelos de las rutas indicadas. Esta acción no se puede deshacer.'),
+        const Text('Se borrarán permanentemente las conversaciones, adjuntos internos, ajustes, memoria, registros, caché, motores administrados, respaldos automáticos reconocidos y modelos de las rutas indicadas. Esta acción no se puede deshacer.'),
         const SizedBox(height:12),
         const Text('Las carpetas compartidas, archivos originales importados, exportaciones, respaldos guardados fuera de la app y servicios instalados por separado no se eliminan automáticamente. Revísalos por separado si también quieres borrarlos.'),
         const SizedBox(height:12),

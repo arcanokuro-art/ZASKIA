@@ -9,7 +9,7 @@ import '../settings/app_settings.dart';
 class UninstallPlan {
   UninstallPlan._(this.paths);
   final List<String> paths;
-  static Future<UninstallPlan> discover({List<String>? privateRoots,List<String>? modelRoots}) async {
+  static Future<UninstallPlan> discover({List<String>? privateRoots,List<String>? modelRoots,List<String>? backupRoots}) async {
     final roots=privateRoots??[
       (await getApplicationSupportDirectory()).path,
       (await getApplicationCacheDirectory()).path,
@@ -42,6 +42,14 @@ class UninstallPlan {
             if(revision is Directory&&RegExp(r'^[a-fA-F0-9]{40}$').hasMatch(p.basename(revision.path)))paths.add(p.absolute(revision.path));
           }
         }
+      }
+    }
+    final backups=backupRoots??[AppSettings.instance.get<String>('backupFolder')];
+    for(final root in backups.where((v)=>v.isNotEmpty)){
+      final dir=Directory(root);
+      if(!await dir.exists())continue;
+      await for(final entry in dir.list(followLinks:false)){
+        if(entry is File&&RegExp(r'^ZASKIA-[0-9]+\.zaskia(?:\.tmp)?$').hasMatch(p.basename(entry.path)))paths.add(p.absolute(entry.path));
       }
     }
     final result=paths.where((a)=>!paths.any((b)=>a!=b&&p.isWithin(b,a))).toList()..sort();
