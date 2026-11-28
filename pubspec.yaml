@@ -1,7 +1,7 @@
 name: zaskia
 description: ZASKIA - IA local de Zaskar Startup
 publish_to: none
-version: 0.17.0+24
+version: 0.17.1+25
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -13,6 +13,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   file_picker: 10.2.0
   image_picker: 1.1.2
+  path: 1.9.1
   path_provider: 2.1.5
   llama_flutter_android: 0.2.6
   local_auth: 2.3.0

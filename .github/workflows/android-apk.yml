@@ -35,6 +35,9 @@ jobs:
           sed -i '/<application/i\    <uses-permission android:name="android.permission.USE_BIOMETRIC" />' android/app/src/main/AndroidManifest.xml
           find android/app/src/main/res -name styles.xml -exec sed -i -E 's/@android:style\/Theme\.(Light|Black)\.NoTitleBar/Theme.AppCompat.DayNight.NoActionBar/g' {} +
           sed -i 's/android:label="zaskia"/android:label="ZASKIA"/' android/app/src/main/AndroidManifest.xml
+          cp tool/android/MainActivity.kt android/app/src/main/kotlin/com/zaskarstartup/zaskia/MainActivity.kt
+          sed -i '/<application/a\        android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />' android/app/src/main/AndroidManifest.xml
       - name: Resolve dependencies
         run: flutter pub get
       - name: Configure portable Android ARM64 CPU

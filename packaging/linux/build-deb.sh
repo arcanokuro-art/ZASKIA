@@ -45,7 +45,7 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: Zaskar Startup <zaskarstartup@users.noreply.github.com>
-Depends: $deps
+Depends: $deps, pkexec
 Recommends: fonts-noto-cjk, git, python3-venv, zstd
 Installed-Size: $(du -sk "$stage/usr" | cut -f1)
 Homepage: https://github.com/arcanokuro-art/ZASKIA

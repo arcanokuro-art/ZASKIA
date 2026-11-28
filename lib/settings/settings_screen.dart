@@ -1,3 +1,4 @@
+import '../uninstall/uninstall_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../engines/engines_screen.dart';
 import '../media/media_screen.dart';
@@ -227,6 +228,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         for(final e in _device.entries)ListTile(title:Text(S.t(e.key)),subtitle:SelectableText(e.value)),
         Text(S.t('Estimación orientativa: empieza con pesos de modelo menores a la mitad de la RAM disponible. El contexto y el motor necesitan memoria adicional.')),
         _action('Actualizar información del equipo',Icons.refresh,()=>_run(_refresh)),
+      ],[]),
+      if(Platform.isLinux||Platform.isAndroid)_section('Desinstalación',[
+        _action('Desinstalar ZASKIA y borrar sus datos',Icons.delete_forever,()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>UninstallScreen(runtime:widget.runtime)))),
       ],[]),
       _section('Actualizaciones',[
         const ListTile(title:Text('ZASKIA ${UpdateService.version}')),

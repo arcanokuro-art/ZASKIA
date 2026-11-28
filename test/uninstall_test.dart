@@ -1,0 +1,47 @@
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zaskia/uninstall/uninstall_service.dart';
+
+void main(){
+  test('erase removes private data and managed models, preserves shared originals and symlink targets',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-uninstall-test-');
+    try{
+      final support=await Directory('${root.path}/private').create();
+      final cache=await Directory('${root.path}/cache').create();
+      final shared=await Directory('${root.path}/shared').create();
+      final original=await File('${shared.path}/original.gguf').writeAsString('keep');
+      final revision=await Directory('${shared.path}/Qwen--Qwen/${'a'*40}').create(recursive:true);
+      await File('${revision.path}/model.gguf.part').writeAsString('delete');
+      final imported=await Directory('${shared.path}/imports/model-Abc123').create(recursive:true);
+      await File('${imported.path}/copy.gguf').writeAsString('delete');
+      await File('${support.path}/chats.json').writeAsString('delete');
+      await File('${cache.path}/cache.bin').writeAsString('delete');
+      await Link('${support.path}/outside').create(shared.path);
+      final plan=await UninstallPlan.discover(privateRoots:[support.path,cache.path],modelRoots:[shared.path]);
+      expect(plan.paths,containsAll([support.path,cache.path,revision.path,imported.path]));
+      expect(plan.paths, isNot(contains(shared.path)));
+      await plan.erase();
+      expect(await support.exists(),false);
+      expect(await cache.exists(),false);
+      expect(await revision.exists(),false);
+      expect(await imported.exists(),false);
+      expect(await original.readAsString(),'keep');
+      await plan.erase(); // Retrying after partial success is safe.
+    }finally{await root.delete(recursive:true);}
+  });
+  test('rejects filesystem root and refuses deletion through a replaced ancestor',()async{
+    await expectLater(UninstallPlan.discover(privateRoots:['/'],modelRoots:[]),throwsStateError);
+    final root=await Directory.systemTemp.createTemp('zaskia-uninstall-link-');
+    try{
+      final parent=await Directory('${root.path}/parent').create();
+      final target=await Directory('${parent.path}/app').create();
+      final outside=await Directory('${root.path}/outside').create();
+      final keep=await File('${outside.path}/app/keep').create(recursive:true);
+      final plan=await UninstallPlan.discover(privateRoots:[target.path],modelRoots:[]);
+      await parent.delete(recursive:true);
+      await Link(parent.path).create(outside.path);
+      await expectLater(plan.erase(),throwsStateError);
+      expect(await keep.exists(),true);
+    }finally{await root.delete(recursive:true);}
+  });
+}

@@ -10,6 +10,10 @@ class BackupService {
   static const limit = 64 * 1024 * 1024;
   static bool _working = false;
   static Timer? _timer;
+  static Future<void> stop() async {
+    _timer?.cancel(); _timer=null;
+    while(_working){await Future<void>.delayed(const Duration(milliseconds:100));}
+  }
   static void start() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(minutes:1), (_) => scheduled());

@@ -1,5 +1,7 @@
 const experienceStrings = <String,Map<String,String>>{
   "en": {
+    'Desinstalación': 'Uninstall',
+    'Desinstalar ZASKIA y borrar sus datos': 'Uninstall ZASKIA and erase its data',
     "Mis IA": "My AI",
     "Elige una tarea. ZASKIA te mostrará el siguiente paso.": "Choose a task. ZASKIA will show the next step.",
     "Tu IA está seleccionada": "Your AI is selected",
@@ -64,6 +66,8 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI cannot take actions on your device on its own."
   },
   "zh": {
+    'Desinstalación': '卸载',
+    'Desinstalar ZASKIA y borrar sus datos': '卸载 ZASKIA 并清除其数据',
     "Mis IA": "我的 AI",
     "Elige una tarea. ZASKIA te mostrará el siguiente paso.": "选择任务，ZASKIA 会显示下一步。",
     "Tu IA está seleccionada": "已选择 AI",
@@ -128,6 +132,8 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI 无法自行在你的设备上执行操作。"
   },
   "ko": {
+    'Desinstalación': '제거',
+    'Desinstalar ZASKIA y borrar sus datos': 'ZASKIA 제거 및 데이터 삭제',
     "Mis IA": "내 AI",
     "Elige una tarea. ZASKIA te mostrará el siguiente paso.": "작업을 선택하세요. ZASKIA가 다음 단계를 안내합니다.",
     "Tu IA está seleccionada": "AI가 선택되었습니다",
@@ -192,6 +198,8 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI는 스스로 기기에서 작업을 수행할 수 없습니다."
   },
   "ja": {
+    'Desinstalación': 'アンインストール',
+    'Desinstalar ZASKIA y borrar sus datos': 'ZASKIA をアンインストールしてデータを削除',
     "Mis IA": "マイ AI",
     "Elige una tarea. ZASKIA te mostrará el siguiente paso.": "タスクを選ぶと、ZASKIA が次の手順を案内します。",
     "Tu IA está seleccionada": "AI を選択しました",
@@ -256,6 +264,8 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI が独自に端末を操作することはできません。"
   },
   "fr": {
+    'Desinstalación': 'Désinstallation',
+    'Desinstalar ZASKIA y borrar sus datos': 'Désinstaller ZASKIA et effacer ses données',
     "Mis IA": "Mes IA",
     "Elige una tarea. ZASKIA te mostrará el siguiente paso.": "Choisissez une tâche. ZASKIA indiquera la prochaine étape.",
     "Tu IA está seleccionada": "Votre IA est sélectionnée",
