@@ -573,9 +573,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         icon: Icon(Icons.menu_rounded),
       )),
       automaticallyImplyLeading: !_inProject,
-      title: Text(S.t('ZASKIA'), style: TextStyle(
-        fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.6,
-      )),
+      title: Align(alignment:Alignment.centerLeft,child:TextButton(
+        onPressed:_generating?null:_chooseAi,
+        style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.onSurface,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12)),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:9),
+          Flexible(child:Text(_runtime.ready?friendlyAiName(_runtime.selectedName):S.t('Elegir una IA'),maxLines:1,overflow:TextOverflow.ellipsis,
+            style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600))),
+          const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
+        ]))),
       actions: [
         if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
         Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating,
@@ -604,12 +610,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     body: SafeArea(
       child: Row(children: [
         SizedBox(
-          width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 210 : 248) : 0,
+          width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 280 : 308) : 0,
           child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
         ),
         Expanded(child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 820 : 720),
+          constraints: BoxConstraints(maxWidth: wide ? 880 : 720),
           child: Column(children: [
             Expanded(
               child: _showHome
@@ -632,12 +638,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         _message(_visibleMessages[_visibleMessages.length - 1 - index]),
                   ),
             ),
-            Padding(padding:const EdgeInsets.fromLTRB(20,8,20,8),child:Row(children:[
-              Icon(_runtime.ready?Icons.check_circle_outline:Icons.circle_outlined,size:16),
-              const SizedBox(width:8),
-              Expanded(child:Text(_runtime.ready?friendlyAiName(_runtime.selectedName):S.t('Elige una IA para comenzar'),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
-              TextButton(onPressed:_generating?null:_chooseAi,child:Text(S.t(_runtime.ready?'Cambiar IA':'Elegir'))),
-            ])),
             _input(context),
           ]),
         ),
@@ -709,13 +709,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _Mode.edit => 'Describe qué quieres cambiar',
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(16),
+            border:Border.all(color:colors.outline.withValues(alpha:0.16)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (_mode != _Mode.chat)
@@ -783,13 +784,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 controller: _composer,
                 onChanged: (_) => _save(),
                 focusNode: _focus,
-                minLines: 1,
-                maxLines: 4,
+                minLines: 2,
+                maxLines: 6,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   hintText: S.t(hint),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12,horizontal:4),
                 ),
               ))),
               ValueListenableBuilder<TextEditingValue>(

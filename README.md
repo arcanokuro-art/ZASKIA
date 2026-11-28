@@ -1,4 +1,4 @@
-# ZASKIA 0.17.0
+# ZASKIA 0.18.0
 
 Inicio por tareas, navegación simplificada y Mis IA con descarga y preparación para conversar. [Guía de la experiencia sencilla](docs/SIMPLE_EXPERIENCE.md).
 

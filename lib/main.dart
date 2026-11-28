@@ -43,11 +43,11 @@ class ZaskiaApp extends StatelessWidget {
 
   ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final background = dark ? const Color(0xFF101010) : Colors.white;
+    final background = dark ? const Color(0xFF161616) : Colors.white;
     final foreground = dark ? Colors.white : const Color(0xFF151515);
     final muted = AppSettings.instance.get<bool>('contrast') ? foreground : dark ? const Color(0xFFB3B3B3) : const Color(0xFF616161);
-    final panel = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF3F3F3);
-    final bubble = dark ? const Color(0xFF292929) : const Color(0xFFEAEAEA);
+    final panel = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF5F5F5);
+    final bubble = dark ? const Color(0xFF292929) : const Color(0xFFE8E8E8);
     final colors = ColorScheme(
       brightness: brightness,
       primary: foreground,
@@ -69,6 +69,9 @@ class ZaskiaApp extends StatelessWidget {
 
     return ThemeData(
       useMaterial3: true,
+      dividerColor: muted.withValues(alpha:0.14),
+      splashFactory: InkSparkle.splashFactory,
+      visualDensity: VisualDensity.standard,
       colorScheme: colors,
       scaffoldBackgroundColor: background,
       appBarTheme: AppBarTheme(
