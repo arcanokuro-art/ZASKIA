@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import '../settings/app_settings.dart';
 import '../workspace/projects_screen.dart';
-import 'onboarding_screen.dart';
 
+/// First-use guidance lives on Home, without a separate setup wall.
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
-  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:AppSettings.instance,builder:(context,_)=>
-    AppSettings.instance.get<bool>('onboardingComplete')?const ProjectsScreen():
-      OnboardingScreen(onFinished:()=>AppSettings.instance.set('onboardingComplete',true)));
+  @override Widget build(BuildContext context)=>const ProjectsScreen();
 }

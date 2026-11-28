@@ -26,15 +26,17 @@ void main() {
     expect(find.text('Complementos'), findsNothing);
   });
 
-  testWidgets('shows a submitted message and the model status', (tester) async {
+  testWidgets('asks the user to choose an AI before sending and preserves their draft', (tester) async {
     tablet(tester, const Size(800, 900));
     await tester.pumpWidget(const MaterialApp(home: AndroidTablet(child: ChatScreen())));
     await tester.enterText(find.byType(TextField), 'Hola, ZASKIA');
     await tester.pump();
     await tester.tap(find.byTooltip('Enviar'));
     await tester.pumpAndSettle();
+    expect(find.text('Mis IA'),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
     expect(find.text('Hola, ZASKIA'), findsOneWidget);
-    expect(find.text('Modelo local sin configurar'), findsOneWidget);
+    expect(find.text('Sin respuesta'),findsNothing);
   });
   testWidgets('switches sidebar on resize and preserves the draft', (tester) async {
     tablet(tester, const Size(1200, 800));

@@ -15,8 +15,9 @@ import 'voice_engine.dart';
 import 'media_store.dart';
 
 class MediaScreen extends StatefulWidget {
-  const MediaScreen({super.key,this.initialPrompt='',this.initialImage});
+  const MediaScreen({super.key,this.initialPrompt='',this.initialImage,this.initialKind='image'});
   final String initialPrompt;
+  final String initialKind;
   final String? initialImage;
   @override
   State<MediaScreen> createState()=>_MediaScreenState();
@@ -39,6 +40,7 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
   void initState(){super.initState();WidgetsBinding.instance.addObserver(this);
     _comfy=TextEditingController(text:s.get<String>('comfyAddress'));_voice=TextEditingController(text:s.get<String>('voiceAddress'));
     _speechModel=TextEditingController(text:s.get<String>('speechModel'));_transcriptModel=TextEditingController(text:s.get<String>('transcriptionModel'));_voiceName=TextEditingController(text:s.get<String>('voiceName'));
+    _kind=['image','voice','music','video'].contains(widget.initialKind)?widget.initialKind:'image';
     _prompt.text=widget.initialPrompt;_input=widget.initialImage;_refresh();
   }
   @override

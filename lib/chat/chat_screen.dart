@@ -1,3 +1,6 @@
+import '../experience/home_panel.dart';
+import '../experience/my_ai_screen.dart';
+import '../experience/media_entry_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../engines/engines_screen.dart';
 import '../media/media_screen.dart';
@@ -95,6 +98,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _references = <ProjectReference>[];
   bool _saveFailed = false;
   bool _sidebarOpen = true;
+  bool _showHome = true;
   bool get _inProject => widget.project != null;
   Iterable<ProjectReference> get _selectedReferences => _references.where((item) => item.selected);
   final _focus = FocusNode();
@@ -118,6 +122,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _note.text = data['note'] as String? ?? '';
     _mode = _Mode.values.byName(data['mode'] as String? ?? 'chat');
     _messages.addAll(_restore(data['messages'], _Message.fromJson));
+    _showHome=_messages.isEmpty&&_composer.text.isEmpty;
     _branches.addAll(data['branches'] as List? ?? []);
     _attachments.addAll(_restore(data['attachments'], _Attachment.fromJson));
     _references.addAll(_restore(data['references'], ProjectReference.fromJson));
@@ -315,9 +320,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (!_canSend) return;
     final text = _composer.text.trim();
     if (_mode != _Mode.chat) {
-      await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaScreen(initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path)));
+      await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaEntryScreen(kind:'image',initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path)));
       return;
     }
+    if (!_runtime.ready) { await _chooseAi(); if(!mounted || !_runtime.ready)return; }
     if (text.length > 16000) {
       _notice('Reduce el mensaje a 16000 caracteres para este piloto.');
       return;
@@ -337,6 +343,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
     final message = _Message(text, attachments, _mode, note: _note.text.trim());
     setState(() {
+      _showHome=false;
       _messages.add(message);
       _attachments.clear();
       _mode = _Mode.chat;
@@ -472,6 +479,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (!mounted || confirmed != true) return;
     }
     setState(() {
+      _showHome=false;
       _messages.clear();
       _attachments.clear();
       _composer.clear();
@@ -480,7 +488,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _save();
   }
 
+  Future<void> _chooseAi()async{
+    if(_generating||_picking)return;
+    final used=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>MyAiScreen(runtime:_runtime)));
+    if(mounted)setState((){if(used==true&&_runtime.ready)_showHome=false;});
+  }
+  void _converse(){
+    if(!_runtime.ready){_chooseAi();return;}
+    setState(()=>_showHome=false);
+    _focus.requestFocus();
+  }
   void _openInfo(String title) {
+    if(title=='Inicio'){if(!_generating)setState(()=>_showHome=true);return;}
+    if(title=='Mis IA'){_chooseAi();return;}
+
     if (_generating) { _notice('Detén la generación antes de cambiar el motor.'); return; }
     final page=switch(title){
       'Gestor de motores'=>EnginesScreen(runtime:_runtime),
@@ -509,6 +530,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _navigation({required bool temporary}) => ChatNavigation(
+    homeSelected:_showHome,
     onNewChat: () {
       if (temporary) Navigator.pop(context);
       _newChat();
@@ -554,24 +576,28 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.6,
       )),
       actions: [
-        IconButton(tooltip:S.t('Buscar en conversación'),onPressed:()async{
-          final c=TextEditingController(text:_query);final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(S.t('Buscar en conversación')),content:TextField(controller:c),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(S.t('Limpiar'))),TextButton(onPressed:()=>Navigator.pop(ctx,c.text),child:Text(S.t('Buscar')))]));c.dispose();if(value!=null&&mounted)setState(()=>_query=value);
-        },icon:const Icon(Icons.search)),
-        IconButton(tooltip:S.t('Versiones de conversación'),onPressed:_generating||_branches.isEmpty?null:_restoreVersion,icon:const Icon(Icons.history)),
-        IconButton(tooltip:S.t('Exportar conversación'),onPressed:_generating?null:_exportConversation,icon:const Icon(Icons.file_download_outlined)),
-        if (_inProject)
-          Builder(builder: (context) => IconButton(
-            tooltip: S.t('Referencias'),
-            onPressed: () => Scaffold.of(context).openEndDrawer(),
-            icon: Icon(Icons.collections_bookmark_outlined),
-          )),
-        IconButton(
-          tooltip: S.t('Nuevo chat'),
-          onPressed: _picking ? null : _newChat,
-          icon: Icon(Icons.add_comment_outlined,
-            color: Theme.of(context).colorScheme.primary),
-        ),
-        SizedBox(width: 8),
+        if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
+        Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating,
+          onSelected:(value)async{
+            if(value=='search'){
+              final c=TextEditingController(text:_query);
+              final text=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(S.t('Buscar en conversación')),content:TextField(controller:c),actions:[
+                TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(S.t('Limpiar'))),
+                TextButton(onPressed:()=>Navigator.pop(ctx,c.text),child:Text(S.t('Buscar'))),
+              ]));c.dispose();if(text!=null&&mounted)setState(()=>_query=text);
+            }else if(value=='history'){await _restoreVersion();}
+            else if(value=='export'){await _exportConversation();}
+            else if(value=='import'){await _importConversation();}
+            else if(value=='references'&&mounted){Scaffold.of(barContext).openEndDrawer();}
+          },
+          itemBuilder:(context)=>[
+            PopupMenuItem(value:'search',enabled:_messages.isNotEmpty,child:Text(S.t('Buscar en conversación'))),
+            PopupMenuItem(value:'history',enabled:_branches.isNotEmpty,child:Text(S.t('Versiones de conversación'))),
+            PopupMenuItem(value:'export',enabled:_messages.isNotEmpty,child:Text(S.t('Exportar conversación'))),
+            PopupMenuItem(value:'import',child:Text(S.t('Importar conversación'))),
+            if(_inProject)PopupMenuItem(value:'references',child:Text(S.t('Referencias'))),
+          ])),
+        const SizedBox(width:8),
       ],
     ),
     body: SafeArea(
@@ -585,18 +611,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           constraints: BoxConstraints(maxWidth: wide ? 820 : 720),
           child: Column(children: [
             Expanded(
-              child: _messages.isEmpty
-                ? Center(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(16),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        _Mark(size: 42),
-                        SizedBox(height: 12),
-                        Text(S.t('¿En qué te ayudo?'), textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
-                      ]),
-                    ),
-                  )
+              child: _showHome
+                ? HomePanel(ready:_runtime.ready,modelName:friendlyAiName(_runtime.selectedName),
+                    onChooseAi:_chooseAi,onConverse:_converse,
+                    onMedia:(kind)=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaEntryScreen(kind:kind))))
+                : _messages.isEmpty
+                  ? Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                      Text(S.t('Empieza tu conversación'),style:Theme.of(context).textTheme.headlineSmall),
+                      const SizedBox(height:10),
+                      Text(S.t(_runtime.ready?'Escribe tu mensaje abajo.':'Primero elige una IA para recibir respuestas.')),
+                      if(!_runtime.ready)TextButton(onPressed:_chooseAi,child:Text(S.t('Elegir una IA'))),
+                    ])))
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -606,6 +631,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         _message(_visibleMessages[_visibleMessages.length - 1 - index]),
                   ),
             ),
+            Padding(padding:const EdgeInsets.fromLTRB(20,8,20,8),child:Row(children:[
+              Icon(_runtime.ready?Icons.check_circle_outline:Icons.circle_outlined,size:16),
+              const SizedBox(width:8),
+              Expanded(child:Text(_runtime.ready?friendlyAiName(_runtime.selectedName):S.t('Elige una IA para comenzar'),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+              TextButton(onPressed:_generating?null:_chooseAi,child:Text(S.t(_runtime.ready?'Cambiar IA':'Elegir'))),
+            ])),
             _input(context),
           ]),
         ),
@@ -679,19 +710,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_messages.isEmpty && _mode == _Mode.chat)
-          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-            ActionChip(
-              avatar: Icon(Icons.image_outlined, size: 18),
-              label: Text(S.t('Crear imagen')),
-              onPressed: _picking ? null : () => _setMode(_Mode.create),
-            ),
-            ActionChip(
-              avatar: Icon(Icons.edit_outlined, size: 18),
-              label: Text(S.t('Editar imagen')),
-              onPressed: _picking ? null : () => _setMode(_Mode.edit),
-            ),
-          ]),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           decoration: BoxDecoration(
@@ -791,30 +809,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ),
         if (_saveFailed)
           TextButton(onPressed: _save, child: Text(S.t('No se guardó. Reintentar'))),
-        if (_messages.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 8, top: 8),
-            child: Text(_runtime.ready ? _runtime.selectedName : S.t('Modelo local sin configurar'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
-          ),
       ]),
     );
   }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Text(S.t('Z'), style: TextStyle(
-    fontSize: size,
-    fontWeight: FontWeight.w900,
-    fontStyle: FontStyle.italic,
-    color: Theme.of(context).colorScheme.onSurface,
-    height: 1,
-  ));
 }
 
 class _AttachmentTile extends StatelessWidget {

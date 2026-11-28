@@ -13,8 +13,10 @@ class ChatNavigation extends StatelessWidget {
     required this.activeId,
     required this.onSelect,
     required this.onAction,
+    this.homeSelected=false,
   });
 
+  final bool homeSelected;
   final VoidCallback onNewChat;
   final ValueChanged<String> onOpenPage;
   final List<Project> projects;
@@ -31,6 +33,13 @@ class ChatNavigation extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
           children: [
+            Padding(padding:const EdgeInsets.fromLTRB(12,4,12,20),child:Text('ZASKIA',style:Theme.of(context).textTheme.titleSmall?.copyWith(letterSpacing:1.2))),
+            for(final entry in const <(String,IconData)>[('Inicio',Icons.home_outlined),('Mis IA',Icons.auto_awesome_outlined),('Descargas',Icons.download_outlined),('Ajustes',Icons.settings_outlined)])
+              ListTile(leading:Icon(entry.$2,size:21),title:Text(S.t(entry.$1)),
+                selected:entry.$1=='Inicio'&&homeSelected,
+                selectedTileColor:colors.surfaceContainerHighest,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),onTap:()=>onOpenPage(entry.$1)),
+            const Divider(height:32),
             TextButton.icon(
               onPressed: onNewChat,
               icon: Icon(Icons.add_comment_outlined),
@@ -71,22 +80,6 @@ class ChatNavigation extends StatelessWidget {
               Divider(height: 28),
             ] else
               SizedBox(height: 16),
-            for (final entry in {
-              'Modelos locales': Icons.memory_outlined,
-              'Guía de inicio': Icons.explore_outlined,
-              'Gestor de motores': Icons.hub_outlined,
-              'Descargas': Icons.download_outlined,
-              'Configuración de ejecución': Icons.tune,
-              'Estudio multimedia': Icons.auto_awesome_outlined,
-              'Importar conversación': Icons.file_upload_outlined,
-              'Ajustes': Icons.settings_outlined,
-            }.entries)
-              ListTile(
-                leading: Icon(entry.value),
-                title: Text(S.t(entry.key)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                onTap: () => onOpenPage(entry.key),
-              ),
           ],
         ),
       ),
