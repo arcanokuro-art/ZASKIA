@@ -88,11 +88,11 @@ class _MyAiScreenState extends State<MyAiScreen> {
     final selected=complete&&widget.runtime.useLocal&&widget.runtime.localPath==task!.destination;
     return _card(title:model.name.split(' · ').first,description:'Para conversar, escribir y resolver dudas.',status:selected?'Seleccionada':complete?'Descargada':task?.paused==true?'Descarga pausada':active?'Descargando…':'Disponible para descargar',children:[
       if(task==null)Text('${S.t('Descarga aproximada')}: ${ModelCompatibility.bytes(model.approximateBytes)}',style:Theme.of(context).textTheme.bodySmall),
-      if(active)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:LinearProgressIndicator(value:task!.progress)),
+      if(active)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:LinearProgressIndicator(value:task.progress)),
       if(task?.status=='Error')Text(S.t('La descarga se interrumpió. Puedes reintentar.')),
       Wrap(spacing:8,children:[
         FilledButton(onPressed:_busy||active?null:complete?()=>_use(task!.destination):task?.paused==true||task?.status=='Error'?(){_downloads.resume(task!);}:()=>_download(model),child:Text(S.t(_busy?'Preparando…':complete?'Usar':task?.paused==true?'Continuar descarga':task?.status=='Error'?'Reintentar':'Descargar'))),
-        if(active)TextButton(onPressed:()=>_downloads.pause(task!),child:Text(S.t('Pausar'))),
+        if(active)TextButton(onPressed:()=>_downloads.pause(task),child:Text(S.t('Pausar'))),
       ]),
     ]);
   }
@@ -126,7 +126,8 @@ class _MyAiScreenState extends State<MyAiScreen> {
         const SizedBox(height:16),
         for(final model in StarterCatalog.models)_downloadCard(model),
       ]else...[
-        if(_files.isEmpty)Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+        if(!_initialized)Padding(padding:const EdgeInsets.all(20),child:Text(S.t('Buscando tus IA…'))),
+        if(_initialized&&_files.isEmpty)Padding(padding:const EdgeInsets.all(20),child:Column(children:[
           const Icon(Icons.chat_bubble_outline,size:32),const SizedBox(height:12),Text(S.t('Todavía no has añadido una IA.')),
           TextButton(onPressed:()=>setState(()=>_discover=true),child:Text(S.t('Descubrir IA'))),
         ])),
@@ -134,7 +135,7 @@ class _MyAiScreenState extends State<MyAiScreen> {
           final text=info.path.toLowerCase().endsWith('.gguf');
           final check=_hardware==null?null:ModelCompatibility.assess(info,_hardware!,context:AppSettings.instance.get<int>('context'));
           final selected=widget.runtime.useLocal&&widget.runtime.localPath==info.path;
-          return _card(title:friendlyAiName(info.metadata['Nombre del modelo']??File(info.path).uri.pathSegments.last),description:text?'Para conversar y escribir.':'Esta IA necesita una preparación diferente.',status:check?.blocked==true?'Necesita revisión':selected?'Seleccionada':check?.state=='warning'?'Podría necesitar más memoria':'Descargada',children:[
+          return _card(title:friendlyAiName(info.metadata['Nombre del modelo']??File(info.path).uri.pathSegments.last),description:info.capabilities.startsWith('Texto')?'Para conversar y escribir.':'Esta IA necesita una preparación diferente.',status:check?.blocked==true?'Necesita revisión':selected?'Seleccionada':check?.state=='warning'?'Podría necesitar más memoria':'Descargada',children:[
             Text('${S.t('Espacio ocupado')}: ${info.size}',style:Theme.of(context).textTheme.bodySmall),
             const SizedBox(height:12),
             if(text&&check?.blocked!=true)FilledButton(onPressed:_busy?null:()=>_use(info.path),child:Text(S.t('Usar'))),

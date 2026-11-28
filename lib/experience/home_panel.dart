@@ -37,6 +37,6 @@ class HomePanel extends StatelessWidget {
             const SizedBox(height:5),Text(S.t('Preparación adicional'),textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:colors.onSurfaceVariant)),
           ]))),
       ])),
-    ])))));
+    ]))));
   }
 }

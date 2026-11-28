@@ -52,9 +52,15 @@ void main(){
     number(3,4);number(1,8);number(1,8);string('general.architecture');number(8,4);string('llama');
     final file=(await tester.runAsync(()=>File('${dir.path}/starter.gguf').writeAsBytes(buffer.takeBytes())))!;
     final runtime=PreparedRuntime();var returned=false;
-    await tester.pumpWidget(MaterialApp(home:Builder(builder:(ctx)=>Scaffold(body:TextButton(onPressed:()async{
-      returned=await Navigator.push<bool>(ctx,MaterialPageRoute(builder:(_)=>MyAiScreen(runtime:runtime,files:()async=>[file],probe:()async=>HardwareSnapshot(os:'linux',abi:'linux_x64',logicalCores:4,usableCores:4,capturedAt:DateTime(2026),availableMemory:4*1073741824))))??false;
-    },child:const Text('Abrir')))))));
+    final screen=Builder(builder:(ctx){
+      return Scaffold(body:TextButton(child:const Text('Abrir'),onPressed:()async{
+        returned=await Navigator.push<bool>(ctx,MaterialPageRoute(builder:(_)=>MyAiScreen(
+          runtime:runtime,files:()async=>[file],
+          probe:()async=>HardwareSnapshot(os:'linux',abi:'linux_x64',logicalCores:4,usableCores:4,capturedAt:DateTime(2026),availableMemory:4*1073741824),
+        )))??false;
+      }));
+    });
+    await tester.pumpWidget(MaterialApp(home:screen));
     await tester.tap(find.text('Abrir'));await tester.pumpAndSettle();
     for(var i=0;i<50&&find.text('Usar').evaluate().isEmpty;i++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
     await tester.tap(find.text('Usar'));
