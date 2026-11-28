@@ -1,5 +1,8 @@
 const experienceStrings = <String,Map<String,String>>{
   "en": {
+    "Volver": "Back",
+    "No se encontraron conversaciones.": "No conversations found.",
+    "Buscar conversaciones": "Search conversations",
     'Desinstalación': 'Uninstall',
     'Desinstalar ZASKIA y borrar sus datos': 'Uninstall ZASKIA and erase its data',
     "Mis IA": "My AI",
@@ -66,6 +69,9 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI cannot take actions on your device on its own."
   },
   "zh": {
+    "Volver": "返回",
+    "No se encontraron conversaciones.": "未找到对话。",
+    "Buscar conversaciones": "搜索对话",
     'Desinstalación': '卸载',
     'Desinstalar ZASKIA y borrar sus datos': '卸载 ZASKIA 并清除其数据',
     "Mis IA": "我的 AI",
@@ -132,6 +138,9 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI 无法自行在你的设备上执行操作。"
   },
   "ko": {
+    "Volver": "뒤로",
+    "No se encontraron conversaciones.": "대화를 찾을 수 없습니다.",
+    "Buscar conversaciones": "대화 검색",
     'Desinstalación': '제거',
     'Desinstalar ZASKIA y borrar sus datos': 'ZASKIA 제거 및 데이터 삭제',
     "Mis IA": "내 AI",
@@ -198,6 +207,9 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI는 스스로 기기에서 작업을 수행할 수 없습니다."
   },
   "ja": {
+    "Volver": "戻る",
+    "No se encontraron conversaciones.": "会話が見つかりません。",
+    "Buscar conversaciones": "会話を検索",
     'Desinstalación': 'アンインストール',
     'Desinstalar ZASKIA y borrar sus datos': 'ZASKIA をアンインストールしてデータを削除',
     "Mis IA": "マイ AI",
@@ -264,6 +276,9 @@ const experienceStrings = <String,Map<String,String>>{
     "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI が独自に端末を操作することはできません。"
   },
   "fr": {
+    "Volver": "Retour",
+    "No se encontraron conversaciones.": "Aucune conversation trouvée.",
+    "Buscar conversaciones": "Rechercher des conversations",
     'Desinstalación': 'Désinstallation',
     'Desinstalar ZASKIA y borrar sus datos': 'Désinstaller ZASKIA et effacer ses données',
     "Mis IA": "Mes IA",
