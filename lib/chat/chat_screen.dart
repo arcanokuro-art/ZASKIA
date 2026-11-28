@@ -538,8 +538,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     projects: widget.projects,
     activeId: widget.project?.id,
     onSelect: (project) {
-      if (_picking || _generating || project.id == widget.project?.id) return;
+      if (_picking || _generating) return;
       if (temporary) Navigator.pop(context);
+      if(project.id==widget.project?.id){setState(()=>_showHome=false);return;}
       widget.onSelectConversation?.call(project.id);
     },
     onAction: (project, action) {

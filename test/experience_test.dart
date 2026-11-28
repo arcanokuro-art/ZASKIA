@@ -39,7 +39,9 @@ void main(){
     await tester.pumpWidget(MaterialApp(home:MyAiScreen(runtime:PreparedRuntime(),files:()async=>[],probe:()async=>HardwareSnapshot(os:'linux',abi:'linux_x64',logicalCores:4,usableCores:4,capturedAt:DateTime(2026),availableMemory:4*1073741824))));
     await tester.pumpAndSettle();
     expect(find.text('Mis IA'),findsOneWidget);
-    expect(find.text('Descargar'),findsNWidgets(3));
+    expect(find.text('Qwen2.5 0.5B Instruct'),findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Qwen2.5 3B Instruct'),300,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Qwen2.5 3B Instruct'),findsOneWidget);
     expect(find.textContaining('Q4_K_M'),findsNothing);
     expect(find.text('Gestor de motores'),findsNothing);
   });

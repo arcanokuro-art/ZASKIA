@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/chat/chat_screen.dart';
 import 'package:zaskia/platform/android_tablet.dart';
+import 'package:zaskia/workspace/project_store.dart';
 
 void tablet(WidgetTester tester, Size window, {Size? display}) {
   tester.view.devicePixelRatio = 1;
@@ -13,6 +14,18 @@ void tablet(WidgetTester tester, Size window, {Size? display}) {
 }
 
 void main() {
+  testWidgets('Home preserves the active conversation and history reopens it',(tester)async{
+    tablet(tester,const Size(1200,800));
+    final project=Project('active','Mi conversación',1,{'messages':[{'text':'Pregunta guardada','answer':'Respuesta','attachments':[],'mode':'chat'}]});
+    await tester.pumpWidget(MaterialApp(home:ChatScreen(project:project,projects:[project])));
+    await tester.pumpAndSettle();
+    expect(find.text('Pregunta guardada'),findsOneWidget);
+    await tester.tap(find.text('Inicio'));await tester.pumpAndSettle();
+    expect(find.text('Pregunta guardada'),findsNothing);
+    await tester.tap(find.text('Mi conversación'));await tester.pumpAndSettle();
+    expect(find.text('Pregunta guardada'),findsOneWidget);
+  });
+
   testWidgets('opens the chat and shows the five attachment actions', (tester) async {
     tablet(tester, const Size(800, 900));
     await tester.pumpWidget(const MaterialApp(home: AndroidTablet(child: ChatScreen())));

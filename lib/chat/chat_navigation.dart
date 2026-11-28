@@ -87,7 +87,7 @@ class ChatNavigation extends StatelessWidget {
   }
   Widget _conversation(BuildContext context, Project project) => ListTile(
     dense: true,
-    selected: project.id == activeId,
+    selected: project.id == activeId && !homeSelected,
     selectedTileColor: Theme.of(context).colorScheme.surfaceContainerHighest,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     leading: project.locked ? Icon(Icons.lock_outline, size: 16)
