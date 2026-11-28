@@ -41,7 +41,7 @@ class _MyAiScreenState extends State<MyAiScreen> {
       final details=<ModelInfo>[];
       for(final file in files){try{details.add(await ModelInfo.inspect(file));}catch(_){}}
       if(mounted)setState((){_hardware=hardware;_files=details;if(!_initialized){_discover=details.isEmpty;_initialized=true;}});
-    }catch(_){if(mounted)setState(()=>_status='No se pudo abrir tu biblioteca. Inténtalo de nuevo.');}
+    }catch(_){if(mounted)setState((){_initialized=true;_status='No se pudo abrir tu biblioteca. Inténtalo de nuevo.';});}
   }
   Future<void> _run(Future<void> Function() operation)async{
     if(_busy)return;setState((){_busy=true;_status='';});

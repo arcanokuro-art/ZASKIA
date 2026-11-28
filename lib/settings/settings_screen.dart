@@ -210,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _section('Permisos y privacidad',[
         _toggle('allowNetwork','Permitir conexiones de red',help:'Controla Hugging Face, Ollama y búsqueda de actualizaciones.'),
         _toggle('allowAttachments','Permitir archivos en las conversaciones'),
-        Text(S.t('No se ejecutan comandos ni agentes. Esos permisos se incorporarán con el motor de agentes.')),
+        Text(S.t('Las IA no pueden realizar acciones en tu equipo por su cuenta.')),
       ],['allowNetwork','allowAttachments']),
       _section('Respaldos y datos',[
         Text(S.t('Copias locales sin cifrar: chats, adjuntos y ajustes. No incluyen modelos. Límite: 32 MB de adjuntos.')),

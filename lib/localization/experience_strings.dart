@@ -59,7 +59,9 @@ const experienceStrings = <String,Map<String,String>>{
     "IA de tu servicio conectado.": "AI from your connected service.",
     "No se pudo abrir tu biblioteca. Inténtalo de nuevo.": "Could not open your library. Try again.",
     "No se pudo preparar la IA. Revisa su compatibilidad, el espacio disponible y la conexión.": "Could not prepare the AI. Check compatibility, free space and connection.",
-    "Buscando tus IA…": "Looking for your AI…"
+    "Buscando tus IA…": "Looking for your AI…",
+    "Inicio": "Home",
+    "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI cannot take actions on your device on its own."
   },
   "zh": {
     "Mis IA": "我的 AI",
@@ -121,7 +123,9 @@ const experienceStrings = <String,Map<String,String>>{
     "IA de tu servicio conectado.": "已连接服务中的 AI。",
     "No se pudo abrir tu biblioteca. Inténtalo de nuevo.": "无法打开库，请重试。",
     "No se pudo preparar la IA. Revisa su compatibilidad, el espacio disponible y la conexión.": "无法准备 AI，请检查兼容性、可用空间和连接。",
-    "Buscando tus IA…": "正在查找 AI…"
+    "Buscando tus IA…": "正在查找 AI…",
+    "Inicio": "首页",
+    "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI 无法自行在你的设备上执行操作。"
   },
   "ko": {
     "Mis IA": "내 AI",
@@ -183,7 +187,9 @@ const experienceStrings = <String,Map<String,String>>{
     "IA de tu servicio conectado.": "연결된 서비스의 AI입니다.",
     "No se pudo abrir tu biblioteca. Inténtalo de nuevo.": "라이브러리를 열 수 없습니다. 다시 시도하세요.",
     "No se pudo preparar la IA. Revisa su compatibilidad, el espacio disponible y la conexión.": "AI를 준비할 수 없습니다. 호환성, 여유 공간과 연결을 확인하세요.",
-    "Buscando tus IA…": "AI 검색 중…"
+    "Buscando tus IA…": "AI 검색 중…",
+    "Inicio": "홈",
+    "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI는 스스로 기기에서 작업을 수행할 수 없습니다."
   },
   "ja": {
     "Mis IA": "マイ AI",
@@ -245,7 +251,9 @@ const experienceStrings = <String,Map<String,String>>{
     "IA de tu servicio conectado.": "接続済みサービスの AI です。",
     "No se pudo abrir tu biblioteca. Inténtalo de nuevo.": "ライブラリを開けませんでした。再試行してください。",
     "No se pudo preparar la IA. Revisa su compatibilidad, el espacio disponible y la conexión.": "AI を準備できませんでした。互換性、空き容量、接続を確認してください。",
-    "Buscando tus IA…": "AI を探しています…"
+    "Buscando tus IA…": "AI を探しています…",
+    "Inicio": "ホーム",
+    "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "AI が独自に端末を操作することはできません。"
   },
   "fr": {
     "Mis IA": "Mes IA",
@@ -307,6 +315,8 @@ const experienceStrings = <String,Map<String,String>>{
     "IA de tu servicio conectado.": "IA de votre service connecté.",
     "No se pudo abrir tu biblioteca. Inténtalo de nuevo.": "Impossible d’ouvrir votre bibliothèque. Réessayez.",
     "No se pudo preparar la IA. Revisa su compatibilidad, el espacio disponible y la conexión.": "Impossible de préparer l’IA. Vérifiez la compatibilité, l’espace libre et la connexion.",
-    "Buscando tus IA…": "Recherche de vos IA…"
+    "Buscando tus IA…": "Recherche de vos IA…",
+    "Inicio": "Accueil",
+    "Las IA no pueden realizar acciones en tu equipo por su cuenta.": "Les IA ne peuvent pas agir seules sur votre appareil."
   }
 };
