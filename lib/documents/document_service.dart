@@ -51,6 +51,12 @@ class DocumentService {
   }
   static Set<String> words(String text)=>RegExp(r'[a-záéíóúüñ0-9]{3,}',caseSensitive:false).allMatches(text.toLowerCase()).map((m)=>m[0]!).where((w)=>!const {'que','para','con','los','las','del','una','por','como','qué','este','esta','the','and','how','documento','archivo'}.contains(w)).toSet();
   static List<DocumentSource> retrieve(String question,List<DocumentSource> chunks,{int budget=3000,int limit=4}){
+    if(budget<=0||limit<=0)return [];
+    if(RegExp(r'\b(resume|resumen|resumir|summari[sz]e|summary)\b',caseSensitive:false).hasMatch(question)&&chunks.isNotEmpty){
+      final count=min(limit,chunks.length),perChunk=max(1,budget~/min(limit,chunks.length));
+      return [for(var i=0;i<count;i++)DocumentSource(i+1,chunks[i*chunks.length~/count].name,chunks[i*chunks.length~/count].location,
+        chunks[i*chunks.length~/count].text.substring(0,min(perChunk,chunks[i*chunks.length~/count].text.length)))];
+    }
     final terms=words(question);if(terms.isEmpty)return [];
     final scores=[for(final chunk in chunks)(chunk,words(chunk.text).intersection(terms).length)];
     scores.sort((a,b)=>b.$2.compareTo(a.$2));final result=<DocumentSource>[];var used=0;

@@ -50,10 +50,13 @@ class _MyAiScreenState extends State<MyAiScreen> {
         for(final file in await widget.files!()){try{details.add(await ModelInfo.inspect(file));}catch(_){}}
         if(mounted)setState((){_files=details;if(!_initialized)_discover=details.isEmpty;_initialized=true;});
       }else{
+        List<ModelInfo> finalDetails=[];
         await for(final details in _catalog.refresh()){
+          finalDetails=details;
           if(!mounted)break;
-          setState((){_files=details;if(!_initialized&&details.isEmpty)_discover=true;_initialized=true;});
+          setState((){_files={for(final m in _files)m.path:m,for(final m in details)m.path:m}.values.toList();if(!_initialized&&details.isEmpty)_discover=true;_initialized=true;});
         }
+        if(mounted)setState(()=>_files=finalDetails);
       }
     }catch(_){if(mounted)setState((){_initialized=true;_status='No se pudo abrir tu biblioteca. Inténtalo de nuevo.';});}
     finally{_refreshing=false;}

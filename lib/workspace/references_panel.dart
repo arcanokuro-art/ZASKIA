@@ -48,7 +48,7 @@ class ReferencesPanel extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Documentos y contexto', style: Theme.of(context).textTheme.titleLarge),
+          Text(S.t('Documentos y contexto'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           const Text('PDF y texto · Hasta 10 MB por archivo. PDF: primeras 100 páginas. Los documentos escaneados requieren OCR (no incluido). Selecciona archivos y pregunta sobre su contenido.',style:TextStyle(fontSize:12)),
           OutlinedButton.icon(

@@ -14,6 +14,16 @@ void tablet(WidgetTester tester, Size window, {Size? display}) {
 }
 
 void main() {
+  testWidgets('restored responses expose total duration without inventing missing timings',(tester)async{
+    tablet(tester,const Size(1200,800));
+    final project=Project('timing','Prueba de tiempos',1,{'messages':[{'text':'hola','answer':'Hola','attachments':[],'mode':'chat','model':'local.gguf','status':'Completada','elapsedMs':155000}]});
+    await tester.pumpWidget(MaterialApp(home:ChatScreen(project:project,projects:[project])));await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Total 155.0 s'));await tester.pumpAndSettle();
+    expect(find.text('Tiempos de respuesta'),findsOneWidget);
+    expect(find.textContaining('Preparación del modelo: No disponible'),findsOneWidget);
+    expect(find.textContaining('Total: 155.00 s'),findsOneWidget);
+  });
+
   testWidgets('Home preserves the active conversation and history reopens it',(tester)async{
     tablet(tester,const Size(1200,800));
     final project=Project('active','Mi conversación',1,{'messages':[{'text':'Pregunta guardada','answer':'Respuesta','attachments':[],'mode':'chat'}]});
