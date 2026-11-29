@@ -16,7 +16,8 @@ cc -O2 -Wall -Wextra -Werror packaging/linux/engine.c -o "$stage/usr/lib/zaskia/
 cc -O2 -Wall -Wextra -Werror packaging/linux/managed-engine.c -o "$stage/usr/lib/zaskia/zaskia-managed-engine"
 ln -s ../lib/zaskia/zaskia "$stage/usr/bin/zaskia"
 install -m644 packaging/linux/zaskia.desktop "$stage/usr/share/applications/"
-install -m644 packaging/linux/zaskia.svg "$stage/usr/share/icons/hicolor/scalable/apps/"
+install -d "$stage/usr/share/icons/hicolor/512x512/apps"
+install -m644 assets/brand/icon.png "$stage/usr/share/icons/hicolor/512x512/apps/zaskia.png"
 install -m644 vendor/llama.cpp/LICENSE "$stage/usr/share/doc/zaskia/llama.cpp-copyright"
 cp -a vendor/llama.cpp/licenses "$stage/usr/share/doc/zaskia/third-party-licenses"
 install -m644 vendor/llama.cpp/vendor/cpp-httplib/LICENSE "$stage/usr/share/doc/zaskia/third-party-licenses/cpp-httplib-LICENSE"
@@ -45,7 +46,7 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: Zaskar Startup <zaskarstartup@users.noreply.github.com>
-Depends: $deps, pkexec
+Depends: $deps, pkexec, poppler-utils
 Recommends: fonts-noto-cjk, git, python3-venv, zstd
 Installed-Size: $(du -sk "$stage/usr" | cut -f1)
 Homepage: https://github.com/arcanokuro-art/ZASKIA

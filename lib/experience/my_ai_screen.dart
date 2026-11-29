@@ -1,3 +1,4 @@
+import '../runtime/model_catalog.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -33,15 +34,29 @@ class _MyAiScreenState extends State<MyAiScreen> {
   HardwareSnapshot? _hardware;
   bool _busy=false,_discover=false,_initialized=false;
   String _status='';
+  final _catalog=ModelCatalog();
+  bool _refreshing=false;
   @override void initState(){super.initState();_refresh();}
   Future<void> _refresh()async{
+    if(_refreshing)return;_refreshing=true;
     try{
-      final hardware=await (widget.probe??HardwareProbe.read)();
-      final files=await (widget.files??()=>_library.list(includeExternal:true))();
-      final details=<ModelInfo>[];
-      for(final file in files){try{details.add(await ModelInfo.inspect(file));}catch(_){}}
-      if(mounted)setState((){_hardware=hardware;_files=details;if(!_initialized){_discover=details.isEmpty;_initialized=true;}});
+      if(widget.files==null&&!_initialized){
+        final cached=await _catalog.cached();
+        if(mounted&&cached.isNotEmpty)setState((){_files=cached;_initialized=true;});
+      }
+      _hardware=await (widget.probe??HardwareProbe.read)();
+      if(widget.files!=null){
+        final details=<ModelInfo>[];
+        for(final file in await widget.files!()){try{details.add(await ModelInfo.inspect(file));}catch(_){}}
+        if(mounted)setState((){_files=details;if(!_initialized)_discover=details.isEmpty;_initialized=true;});
+      }else{
+        await for(final details in _catalog.refresh()){
+          if(!mounted)break;
+          setState((){_files=details;if(!_initialized&&details.isEmpty)_discover=true;_initialized=true;});
+        }
+      }
     }catch(_){if(mounted)setState((){_initialized=true;_status='No se pudo abrir tu biblioteca. Inténtalo de nuevo.';});}
+    finally{_refreshing=false;}
   }
   Future<void> _run(Future<void> Function() operation)async{
     if(_busy)return;setState((){_busy=true;_status='';});

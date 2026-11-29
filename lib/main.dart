@@ -1,3 +1,4 @@
+import 'branding/brand.dart';
 import 'dart:async';
 import 'engines/engine_manager.dart';
 import 'package:flutter/material.dart';
@@ -43,16 +44,16 @@ class ZaskiaApp extends StatelessWidget {
 
   ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final background = dark ? const Color(0xFF161616) : Colors.white;
-    final foreground = dark ? Colors.white : const Color(0xFF151515);
+    final background = dark ? Brand.obsidian : Colors.white;
+    final foreground = dark ? Colors.white : Brand.obsidian;
     final muted = AppSettings.instance.get<bool>('contrast') ? foreground : dark ? const Color(0xFFB3B3B3) : const Color(0xFF616161);
     final panel = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF5F5F5);
     final bubble = dark ? const Color(0xFF292929) : const Color(0xFFE8E8E8);
     final colors = ColorScheme(
       brightness: brightness,
-      primary: foreground,
-      onPrimary: background,
-      secondary: foreground,
+      primary: Brand.cyan,
+      onPrimary: Brand.obsidian,
+      secondary: Brand.cyan,
       onSecondary: background,
       secondaryContainer: bubble,
       onSecondaryContainer: foreground,

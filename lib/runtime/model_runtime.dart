@@ -161,7 +161,10 @@ class ModelRuntime {
     if (endpoint == '/api/chat' && useLocal) {
       _idle?.cancel();
       _cancelLocal = false;
+      final loadClock=Stopwatch()..start();
+      final wasLoaded=modelLoaded;
       await _loadNative(localPath);
+      yield {'zaskia_load_ms':wasLoaded?0:loadClock.elapsedMilliseconds};
       if (_cancelLocal) return;
       try { yield* _native.chat((body['messages'] as List).cast<Map<String, dynamic>>(),
         maxTokens:((body['options'] as Map)['num_predict'] as num).toInt(),

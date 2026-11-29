@@ -1,3 +1,4 @@
+import '../branding/brand.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 import '../workspace/project_store.dart';
@@ -36,10 +37,11 @@ class ChatNavigation extends StatelessWidget {
     final colors=Theme.of(context).colorScheme;
     return ColoredBox(color:colors.surfaceContainer,child:SafeArea(child:Row(children:[
       SizedBox(width:68,child:Column(children:[
-        const Padding(padding:EdgeInsets.symmetric(vertical:20),child:Text('Z',style:TextStyle(fontWeight:FontWeight.w900,fontSize:26,fontStyle:FontStyle.italic))),
+        const Padding(padding:EdgeInsets.symmetric(vertical:18),child:BrandIcon(size:42)),
         Expanded(child:SingleChildScrollView(child:Column(children:[
           _destination(context,'Inicio',Icons.home_outlined),
           _destination(context,'Mis IA',Icons.auto_awesome_outlined),
+          _destination(context,'Asistentes',Icons.person_outline),
           _destination(context,'Descargas',Icons.downloading_outlined),
         ]))),
         _destination(context,'Ajustes',Icons.tune_rounded),
@@ -48,7 +50,7 @@ class ChatNavigation extends StatelessWidget {
       VerticalDivider(width:1,thickness:1,color:colors.outline.withValues(alpha:0.12)),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Padding(padding:const EdgeInsets.fromLTRB(16,18,8,12),child:Row(children:[
-          Expanded(child:Text('ZASKIA',style:Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w700,letterSpacing:0.8))),
+          Expanded(child:const Align(alignment:Alignment.centerLeft,child:BrandWordmark(width:114))),
           IconButton(tooltip:S.t('Buscar conversaciones'),onPressed:()=>_search(context),icon:const Icon(Icons.search_rounded,size:20)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:OutlinedButton.icon(

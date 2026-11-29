@@ -31,7 +31,6 @@ class NativeTextEngine {
     } finally {
       await file.close();
     }
-    await unload();
     final controller = LlamaController();
     _controller = controller;
     try {

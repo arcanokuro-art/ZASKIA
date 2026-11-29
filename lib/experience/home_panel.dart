@@ -1,3 +1,4 @@
+import '../branding/brand.dart';
 import 'package:flutter/material.dart';
 import '../localization/strings.dart';
 
@@ -14,9 +15,7 @@ class HomePanel extends StatelessWidget {
       padding:EdgeInsets.fromLTRB(28,box.maxHeight>550?80:24,28,24),
       child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Container(width:48,height:48,alignment:Alignment.center,
-          decoration:BoxDecoration(color:colors.onSurface,borderRadius:BorderRadius.circular(13)),
-          child:Text('Z',style:TextStyle(fontSize:29,fontWeight:FontWeight.w900,fontStyle:FontStyle.italic,color:colors.surface))),
+        const Row(children:[BrandIcon(size:54),SizedBox(width:16),BrandWordmark(width:170)]),
         const SizedBox(height:24),
         Text(S.t('¿En qué te ayudo?'),style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w600,letterSpacing:-0.7)),
         const SizedBox(height:10),

@@ -1,3 +1,4 @@
+import '../branding/brand.dart';
 import '../uninstall/uninstall_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../engines/engines_screen.dart';
@@ -233,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _action('Desinstalar ZASKIA y borrar sus datos',Icons.delete_forever,()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>UninstallScreen(runtime:widget.runtime)))),
       ],[]),
       _section('Actualizaciones',[
-        const ListTile(title:Text('ZASKIA ${UpdateService.version}')),
+        const ListTile(title:Align(alignment:Alignment.centerLeft,child:BrandWordmark()),subtitle:Text(UpdateService.version)),
         _action('Buscar actualizaciones',Icons.system_update,()=>_run(()async{
           final update=await UpdateService.check();if(mounted)setState(()=>_update=update);
           if(update==null&&mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(S.t('No hay una versión más reciente disponible.'))));

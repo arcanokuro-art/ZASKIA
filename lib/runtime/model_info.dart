@@ -93,15 +93,20 @@ class _GgufReader {
   final int length;
   int operations = 0;
 
+  int _position=0,_start=0;
+  Uint8List _buffer=Uint8List(0);
   Future<Uint8List> read(int count) async {
-    final position = await file.position();
-    if(count<0||position+count>length)throw const FormatException('Archivo truncado');
-    if (++operations > 2000000 || count > 4000000 || position + count > 32000000) {
-      throw const FormatException('Límite de metadatos');
+    if(count<0||_position+count>length)throw const FormatException('Archivo truncado');
+    if(++operations>2000000||count>4000000||_position+count>32000000)throw const FormatException('Límite de metadatos');
+    if(_position<_start||_position+count>_start+_buffer.length){
+      _start=_position;await file.setPosition(_position);
+      final remaining=length-_position;
+      _buffer=await file.read(remaining<(count>65536?count:65536)?remaining:(count>65536?count:65536));
     }
-    final bytes = await file.read(count);
-    if (bytes.length != count) throw const FormatException('Archivo truncado');
-    return bytes;
+    final offset=_position-_start;
+    if(offset+count>_buffer.length)throw const FormatException('Archivo truncado');
+    _position+=count;
+    return Uint8List.sublistView(_buffer,offset,offset+count);
   }
 
   Future<int> number(int width) async {
@@ -116,12 +121,9 @@ class _GgufReader {
   }
 
   Future<void> skip(int count) async {
-    final next = await file.position() + count;
-    if(count<0||next>length)throw const FormatException('Archivo truncado');
-    if (++operations > 2000000 || next > 32000000) {
-      throw const FormatException('Límite de metadatos');
-    }
-    await file.setPosition(next);
+    if(count<0||_position+count>length)throw const FormatException('Archivo truncado');
+    if(++operations>2000000||_position+count>32000000)throw const FormatException('Límite de metadatos');
+    _position+=count;
   }
 
   Future<String> string({required bool keep}) async {

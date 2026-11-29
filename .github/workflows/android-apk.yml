@@ -38,6 +38,8 @@ jobs:
           cp tool/android/MainActivity.kt android/app/src/main/kotlin/com/zaskarstartup/zaskia/MainActivity.kt
           sed -i '/<application/a\        android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
           sed -i '/<application/i\    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />' android/app/src/main/AndroidManifest.xml
+          cp -r assets/brand/android/mipmap-* android/app/src/main/res/
+          echo 'dependencies { implementation("com.tom-roush:pdfbox-android:2.0.27.0") }' >> android/app/build.gradle.kts
       - name: Resolve dependencies
         run: flutter pub get
       - name: Configure portable Android ARM64 CPU
