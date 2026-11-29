@@ -1,4 +1,6 @@
-# ZASKIA 0.18.0
+# ZASKIA 0.19.0
+
+Identidad oficial, asistentes, documentos con citas y métricas: [guía de la versión 0.19](docs/RELEASE_019.md).
 
 Inicio por tareas, navegación simplificada y Mis IA con descarga y preparación para conversar. [Guía de la experiencia sencilla](docs/SIMPLE_EXPERIENCE.md).
 
