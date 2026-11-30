@@ -30,7 +30,9 @@ class ModelCatalog {
     final files=await (scan??()=>DownloadedModels().list(includeExternal:true))();
     final result=<ModelInfo>[];final next=<String,dynamic>{};final seen=<String>{};
     for(final f in files){
-      if(!seen.add(f.path))continue;
+      final String canonical;
+      try{canonical=await f.resolveSymbolicLinks();}on FileSystemException{continue;}
+      if(!seen.add(canonical))continue;
       try{
         final stat=await f.stat();final prior=_entries[f.path] as Map?;
         final stamp=stat.modified.microsecondsSinceEpoch;

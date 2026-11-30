@@ -8,10 +8,16 @@ class DownloadedModels {
 
   Future<List<File>> list({bool includeExternal=false}) async {
     final files = <File>[];
+    final seen = <String>{};
     for (final root in directory != null ? [directory!] : await ModelStorage.roots()) {
     if (!await root.exists()) continue;
     await for (final entry in root.list(recursive: true, followLinks: false)) {
-      if (entry is File && (entry.path.toLowerCase().endsWith('.gguf') || includeExternal && RegExp(r'\.(safetensors|onnx|bin|pt|pth|model)$',caseSensitive:false).hasMatch(entry.path))) files.add(entry);
+      if (entry is File && (entry.path.toLowerCase().endsWith('.gguf') || includeExternal && RegExp(r'\.(safetensors|onnx|bin|pt|pth|model)$',caseSensitive:false).hasMatch(entry.path))) {
+        try {
+          final canonical = await entry.resolveSymbolicLinks();
+          if (seen.add(canonical)) files.add(File(canonical));
+        } on FileSystemException { /* File changed during scan. */ }
+      }
     }
     }
     files.sort((a, b) => a.path.compareTo(b.path));

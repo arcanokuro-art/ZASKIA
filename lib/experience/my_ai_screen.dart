@@ -1,3 +1,4 @@
+import '../runtime/delete_local_model.dart';
 import '../runtime/model_catalog.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -101,7 +102,7 @@ class _MyAiScreenState extends State<MyAiScreen> {
   ModelDownload? _task(StarterModel model)=>_downloads.tasks.reversed.where((t)=>t.repo==model.repo&&t.name==model.filename).firstOrNull;
   Widget _downloadCard(StarterModel model){
     final task=_task(model);
-    final complete=task?.status=='Guardado';
+    final complete=task?.status=='Guardado'&&File(task!.destination).existsSync();
     final active=task!=null&&!task.finished&&!task.paused;
     final selected=complete&&widget.runtime.useLocal&&widget.runtime.localPath==task!.destination;
     return _card(title:model.name.split(' · ').first,description:'Para conversar, escribir y resolver dudas.',status:selected?'Seleccionada':complete?'Descargada':task?.paused==true?'Descarga pausada':active?'Descargando…':'Disponible para descargar',children:[
@@ -155,8 +156,12 @@ class _MyAiScreenState extends State<MyAiScreen> {
           final selected=widget.runtime.useLocal&&widget.runtime.localPath==info.path;
           return _card(title:friendlyAiName(info.metadata['Nombre del modelo']??File(info.path).uri.pathSegments.last),description:info.capabilities.startsWith('Texto')?'Para conversar y escribir.':'Esta IA necesita una preparación diferente.',status:check?.blocked==true?'Necesita revisión':selected?'Seleccionada':check?.state=='warning'?'Podría necesitar más memoria':'Descargada',children:[
             Text('${S.t('Espacio ocupado')}: ${info.size}',style:Theme.of(context).textTheme.bodySmall),
+            SelectableText(File(info.path).uri.pathSegments.last,style:Theme.of(context).textTheme.bodySmall),
             const SizedBox(height:12),
             if(text&&check?.blocked!=true)FilledButton(onPressed:_busy?null:()=>_use(info.path),child:Text(S.t('Usar'))),
+            TextButton.icon(onPressed:_busy?null:()=>_run(()async{
+              if(await deleteLocalModel(context,widget.runtime,File(info.path))&&mounted)setState(()=>_status='IA eliminada del equipo.');
+            }),icon:const Icon(Icons.delete_outline),label:Text(S.t('Eliminar del equipo'))),
             TextButton(onPressed:_busy?null:()=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>LocalModelsScreen(runtime:widget.runtime))).then((_){if(mounted)_refresh();}),child:Text(S.t('Detalles avanzados'))),
           ]);
         }),

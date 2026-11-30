@@ -1,3 +1,4 @@
+import 'delete_local_model.dart';
 import '../hardware/hardware_snapshot.dart';
 import 'model_compatibility.dart';
 import '../localization/strings.dart';
@@ -166,7 +167,11 @@ class _LocalModelsScreenState extends State<LocalModelsScreen> {
             S.t(_details[file.path]?.capabilities ?? 'Capacidades por comprobar'),
             if(_compatibility[file.path]!=null)S.t(_compatibility[file.path]!.reason),
           ].join('\n')),
-          trailing: FilledButton(
+          trailing: Row(mainAxisSize:MainAxisSize.min,children:[
+            IconButton(tooltip:S.t('Eliminar del equipo'),icon:const Icon(Icons.delete_outline),onPressed:_busy?null:()=>_run(()async{
+              if(await deleteLocalModel(context,widget.runtime,file)){await _refresh();if(mounted)setState(()=>_status='IA eliminada del equipo.');}
+            })),
+            FilledButton(
             onPressed: _busy || !_library.singleFile(file) || !file.path.toLowerCase().endsWith('.gguf') || _compatibility[file.path]?.blocked==true ? null : () => _run(() async {
               final check=_compatibility[file.path];
               if(check?.state=='warning'){
@@ -178,7 +183,7 @@ class _LocalModelsScreenState extends State<LocalModelsScreen> {
               if (mounted) setState(() => _status = 'Listo. Regresa al chat para conversar sin conexión.');
             }),
             child: Text(S.t('Cargar')),
-          ),
+          ),]),
         ),
       if (_remoteStatus != null) ListTile(title: Text(S.t(_remoteStatus!))),
       if (_remote.isNotEmpty) ...[

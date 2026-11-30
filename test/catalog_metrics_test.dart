@@ -8,7 +8,7 @@ void main(){
     final root=await Directory.systemTemp.createTemp('zaskia-catalog');var inspected=0;
     try{
       final model=await File('${root.path}/model.gguf').writeAsString('GGUF');
-      var files=[model];
+      var files=[model, File('${root.path}/./model.gguf')];
       final catalog=ModelCatalog(file:File('${root.path}/catalog.json'),scan:()async=>files,inspect:(f)async{inspected++;return ModelInfo(path:f.path,bytes:await f.length(),format:'GGUF',capabilities:'Texto',engine:'CPU',metadata:{});});
       expect(await catalog.cached(),isEmpty);await catalog.refresh().drain<void>();expect(inspected,1);
       expect((await catalog.cached()).single.path,model.path);
