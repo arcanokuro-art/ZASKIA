@@ -32,6 +32,10 @@ void main() {
       await tester.tap(find.text(confirm ? 'Eliminar del equipo' : 'Cancelar'));
       await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
       await tester.pumpAndSettle();
+      for (var i=0;i<100&&result==null;i++) {
+        await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:20)); });
+        await tester.pump();
+      }
       expect(result, confirm);
       expect(target.existsSync(), !confirm);
       expect(other.existsSync(), true);
