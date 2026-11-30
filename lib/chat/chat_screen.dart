@@ -1,4 +1,3 @@
-import '../branding/brand.dart';
 import '../assistants/assistant_store.dart';
 import '../assistants/assistants_screen.dart';
 import '../documents/document_service.dart';
@@ -610,10 +609,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         icon: Icon(Icons.menu_rounded),
       )),
       automaticallyImplyLeading: !_inProject,
-      bottom:PreferredSize(preferredSize:const Size.fromHeight(42),child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,6),child:Row(children:[
-        Expanded(child:Align(alignment:Alignment.centerLeft,child:ActionChip(avatar:const Icon(Icons.person_outline,size:17),label:Text(_assistant?.name??S.t('Elegir asistente'),maxLines:1,overflow:TextOverflow.ellipsis),onPressed:_generating?null:_chooseAssistant))),
-        if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
-      ]))),
       title: Align(alignment:Alignment.centerLeft,child:TextButton(
         onPressed:_generating?null:_chooseAi,
         style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.onSurface,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12)),
@@ -624,6 +619,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
         ]))),
       actions: [
+        if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
         if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
         Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating,
           onSelected:(value)async{
@@ -645,7 +641,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             PopupMenuItem(value:'import',child:Text(S.t('Importar conversación'))),
             if(_inProject)PopupMenuItem(value:'references',child:Text(S.t('Referencias'))),
           ])),
-        if(wide)const Padding(padding:EdgeInsets.only(right:16),child:BrandWordmark(width:96)),
         const SizedBox(width:8),
       ],
     ),

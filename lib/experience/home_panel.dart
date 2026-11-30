@@ -11,8 +11,8 @@ class HomePanel extends StatelessWidget {
   final ValueChanged<String> onMedia;
   @override Widget build(BuildContext context){
     final colors=Theme.of(context).colorScheme;
-    return LayoutBuilder(builder:(context,box)=>SingleChildScrollView(
-      padding:EdgeInsets.fromLTRB(28,box.maxHeight>550?80:24,28,24),
+    return LayoutBuilder(builder:(context,_)=>SingleChildScrollView(
+      padding:EdgeInsets.fromLTRB(28,MediaQuery.sizeOf(context).height>=760?80:24,28,24),
       child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Row(children:[BrandIcon(size:54),SizedBox(width:16),BrandWordmark(width:170)]),

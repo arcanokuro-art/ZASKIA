@@ -50,7 +50,7 @@ class ChatNavigation extends StatelessWidget {
       VerticalDivider(width:1,thickness:1,color:colors.outline.withValues(alpha:0.12)),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Padding(padding:const EdgeInsets.fromLTRB(16,18,8,12),child:Row(children:[
-          Expanded(child:const Align(alignment:Alignment.centerLeft,child:BrandWordmark(width:114))),
+          Expanded(child:const Align(alignment:Alignment.centerLeft,child:BrandWordmark(width:104))),
           IconButton(tooltip:S.t('Buscar conversaciones'),onPressed:()=>_search(context),icon:const Icon(Icons.search_rounded,size:20)),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:OutlinedButton.icon(
