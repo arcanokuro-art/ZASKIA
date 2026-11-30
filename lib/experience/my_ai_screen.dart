@@ -104,13 +104,13 @@ class _MyAiScreenState extends State<MyAiScreen> {
     final task=_task(model);
     final complete=task?.status=='Guardado'&&File(task!.destination).existsSync();
     final active=task!=null&&!task.finished&&!task.paused;
-    final selected=complete&&widget.runtime.useLocal&&widget.runtime.localPath==task!.destination;
+    final selected=complete&&widget.runtime.useLocal&&widget.runtime.localPath==task.destination;
     return _card(title:model.name.split(' · ').first,description:'Para conversar, escribir y resolver dudas.',status:selected?'Seleccionada':complete?'Descargada':task?.paused==true?'Descarga pausada':active?'Descargando…':'Disponible para descargar',children:[
       if(task==null)Text('${S.t('Descarga aproximada')}: ${ModelCompatibility.bytes(model.approximateBytes)}',style:Theme.of(context).textTheme.bodySmall),
       if(active)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:LinearProgressIndicator(value:task.progress)),
       if(task?.status=='Error')Text(S.t('La descarga se interrumpió. Puedes reintentar.')),
       Wrap(spacing:8,children:[
-        FilledButton(onPressed:_busy||active?null:complete?()=>_use(task!.destination):task?.paused==true||task?.status=='Error'?(){_downloads.resume(task!);}:()=>_download(model),child:Text(S.t(_busy?'Preparando…':complete?'Usar':task?.paused==true?'Continuar descarga':task?.status=='Error'?'Reintentar':'Descargar'))),
+        FilledButton(onPressed:_busy||active?null:complete?()=>_use(task.destination):task?.paused==true||task?.status=='Error'?(){_downloads.resume(task!);}:()=>_download(model),child:Text(S.t(_busy?'Preparando…':complete?'Usar':task?.paused==true?'Continuar descarga':task?.status=='Error'?'Reintentar':'Descargar'))),
         if(active)TextButton(onPressed:()=>_downloads.pause(task),child:Text(S.t('Pausar'))),
       ]),
     ]);
