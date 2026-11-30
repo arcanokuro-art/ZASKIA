@@ -17,7 +17,7 @@ cc -O2 -Wall -Wextra -Werror packaging/linux/managed-engine.c -o "$stage/usr/lib
 ln -s ../lib/zaskia/zaskia "$stage/usr/bin/zaskia"
 install -m644 packaging/linux/zaskia.desktop "$stage/usr/share/applications/"
 install -d "$stage/usr/share/icons/hicolor/512x512/apps"
-install -m644 assets/brand/icon.png "$stage/usr/share/icons/hicolor/512x512/apps/zaskia.png"
+install -m644 assets/brand/launcher.png "$stage/usr/share/icons/hicolor/512x512/apps/zaskia.png"
 install -m644 vendor/llama.cpp/LICENSE "$stage/usr/share/doc/zaskia/llama.cpp-copyright"
 cp -a vendor/llama.cpp/licenses "$stage/usr/share/doc/zaskia/third-party-licenses"
 install -m644 vendor/llama.cpp/vendor/cpp-httplib/LICENSE "$stage/usr/share/doc/zaskia/third-party-licenses/cpp-httplib-LICENSE"

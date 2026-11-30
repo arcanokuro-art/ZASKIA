@@ -1,5 +1,7 @@
 # ZASKIA 0.19 — identidad, asistentes, fuentes y rendimiento
 
+> Documento histórico de 0.19. La identidad anterior quedó sustituida en 0.19.1; consulta [BRANDING.md](BRANDING.md).
+
 Identidad: icono proporcionado por el usuario; obsidiana #090D16, blanco #FFFFFF y cian #00A3FF. El nombre ZASKIA es un recurso gráfico generado con Nebula. El archivo de fuente no se distribuye. Los derechos de uso del recurso de marca corresponden a la licencia obtenida por su propietario. La barra de título nativa sigue siendo dibujada por el sistema operativo.
 
 La interfaz toma como referencia los patrones de Jan Desktop: navegación y conversaciones a la izquierda, modelo y asistente arriba, contexto/documentos al lado derecho en ventanas amplias o en un panel en ventanas estrechas. Es una implementación propia en Flutter. No incorpora el agente de Jan ni sus marcas o recursos.
