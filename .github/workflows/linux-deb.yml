@@ -7,7 +7,7 @@ permissions:
   contents: write
 concurrency:
   group: zaskia-debian-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   debian:
     runs-on: ubuntu-22.04
