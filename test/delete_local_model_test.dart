@@ -23,9 +23,12 @@ void main() {
           result = await deleteLocalModel(context, ModelRuntime(), target, downloads: manager);
         }, child: const Text('Delete'))))));
       await tester.tap(find.text('Delete'));
-      await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
+      for (var i=0;i<50&&find.byType(AlertDialog).evaluate().isEmpty;i++) {
+        await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:20)); });
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
-      expect(find.textContaining(target.path), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data?.contains(target.path) ?? false)), findsOneWidget);
       await tester.tap(find.text(confirm ? 'Eliminar del equipo' : 'Cancelar'));
       await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
       await tester.pumpAndSettle();
