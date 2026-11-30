@@ -8,10 +8,10 @@ import 'package:zaskia/storage/download_manager.dart';
 void main() {
   for (final confirm in [false, true]) {
     testWidgets('local deletion confirm=$confirm preserves neighboring files', (tester) async {
-      final root = await Directory.systemTemp.createTemp('delete-model-test');
-      addTearDown(() => root.delete(recursive: true));
-      final target = await File('${root.path}/chosen.gguf').writeAsString('GGUF');
-      final other = await File('${root.path}/other.gguf').writeAsString('GGUF');
+      final root = Directory.systemTemp.createTempSync('delete-model-test');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final target = File('${root.path}/chosen.gguf')..writeAsStringSync('GGUF');
+      final other = File('${root.path}/other.gguf')..writeAsStringSync('GGUF');
       final manager = DownloadManager(stateFile: File('${root.path}/queue.json'));
       addTearDown(manager.dispose);
       final task = ModelDownload('author/model', 'a' * 40, {'rfilename':'chosen.gguf'})
@@ -30,8 +30,8 @@ void main() {
       await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
       await tester.pumpAndSettle();
       expect(result, confirm);
-      expect(await target.exists(), !confirm);
-      expect(await other.exists(), true);
+      expect(target.existsSync(), !confirm);
+      expect(other.existsSync(), true);
       expect(manager.tasks.contains(task), !confirm);
     });
   }
