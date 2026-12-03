@@ -46,7 +46,8 @@ void main(){
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
     expect(find.byType(AlertDialog),findsNothing);
-    await tester.scrollUntilVisible(find.text('Tarea detenida').first,200,scrollable:find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('agent-task-status')),200,scrollable:find.byType(Scrollable).first);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('agent-task-status'))).data,'Tarea detenida');
     expect(find.text('Trabajando…'),findsNothing);
     await tester.pumpWidget(const SizedBox());tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });

@@ -230,7 +230,7 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
     ]),
     if(_error!=null)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(S.t(_error!))),
     if(_selected!=null)...[
-      const SizedBox(height:24),Text(S.t(status(_selected!.status)),style:Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height:24),Text(S.t(status(_selected!.status)),key:const ValueKey('agent-task-status'),style:Theme.of(context).textTheme.titleMedium),
       if(_busy)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator()),
       if(_selected!.status=='error')Padding(padding:const EdgeInsets.only(top:12),child:Text(S.t('La IA debe poder seguir pasos estructurados. Puedes probar otro modelo o ampliar el contexto en los ajustes.'))),
       if(_selected!.status=='answer_only')Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(S.t('El modelo respondió, pero no ejecutó acciones.'))),
