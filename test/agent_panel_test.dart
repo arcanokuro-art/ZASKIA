@@ -32,7 +32,7 @@ void main(){
     for(var n=0;n<40;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
     await tester.enterText(find.byType(TextField).first,'Crea hola.txt');
     await tester.ensureVisible(find.text('Iniciar tarea'));await tester.tap(find.text('Iniciar tarea'));
-    for(var n=0;n<100&&find.byType(AlertDialog).evaluate().isEmpty;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
+    for(var n=0;n<100&&find.byType(AlertDialog).evaluate().isEmpty;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump(const Duration(milliseconds:20));}
     await tester.pump(const Duration(milliseconds:300));expect(find.byType(AlertDialog),findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(milliseconds:300));
