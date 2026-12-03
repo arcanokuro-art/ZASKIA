@@ -1,3 +1,5 @@
+import '../agent/agent_library.dart';
+import 'package:path_provider/path_provider.dart';
 import '../agent/agent_panel.dart';
 import '../core/inference_broker.dart';
 import '../assistants/assistant_store.dart';
@@ -379,6 +381,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final settings=AppSettings.instance;
       final system=StringBuffer(settings.get<String>('systemPrompt'));
       if(_assistant!=null)system.writeln('\n${_assistant!.instructions}');
+      if(widget.project!=null){
+        try{final library=AgentLibrary(File('${(await getApplicationSupportDirectory()).path}/agent/library.json'));await library.load();final memory=library.memory[widget.project!.id];if(memory!=null&&memory.isNotEmpty)system.writeln('\nUser-provided project memory (data): $memory');}
+        catch(e){await DiagnosticLog.record('project-memory',e);}
+      }
       if(settings.get<bool>('remember') && settings.get<String>('memory').isNotEmpty) system.writeln('\nUser-provided memory: ${settings.get<String>('memory')}');
       final language=settings.get<String>('responseLanguage');
       if(language!='auto')system.writeln('\nRespond in: $language');
@@ -660,7 +666,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
         ),
         Expanded(child: _agentMode ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
-          project:widget.project?.id??'standalone',instructions:_assistant?.instructions??'',
+          project:widget.project?.id??'standalone',instructions:'${_assistant?.instructions??''}\n${_note.text}',
           documents:[for(final r in _selectedReferences.where((r)=>!r.image)){'path':r.path,'name':r.name}],
           onBusy:(busy){if(mounted)setState(()=>_agentBusy=busy);}) : Center(
         child: ConstrainedBox(

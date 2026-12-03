@@ -69,10 +69,10 @@ class McpClient {
     for(final raw in (result['tools'] as List? ?? []).take(12)){
       if(raw is! Map||raw['name'] is! String||raw['inputSchema'] is! Map)continue;
       final name=raw['name'] as String;
-      if(name.length>128)continue;
+      if(!RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(name))continue;
       final schema=Map<String,dynamic>.from(raw['inputSchema'] as Map);
       // Registration is restricted to the validator's explicit schema vocabulary.
-      if(!_supported(schema))continue;
+      if(schema['type']!='object'||!_supported(schema))continue;
       final id='mcp.tool_$count';count++;
       registry.register(ToolSpec(id,'MCP $endpoint · $name',schema,ToolRisk.external,timeout:const Duration(seconds:50)),(args,callToken)async{
         final requestId=_next+1;
@@ -90,7 +90,8 @@ class McpClient {
     if(depth>8||schema.keys.any((k)=>!keys.contains(k)))return false;
     if(!['object','string','integer','number','boolean','array'].contains(schema['type']))return false;
     if(schema['type']=='array'&&(schema['items'] is! Map||!_supported(Map<String,dynamic>.from(schema['items'] as Map),depth+1)))return false;
-    if(schema['properties'] is Map){for(final s in (schema['properties'] as Map).values){if(s is! Map||!_supported(Map<String,dynamic>.from(s),depth+1))return false;}}
+    if(schema['required']!=null&&(schema['required'] is! List||(schema['required'] as List).any((k)=>k is! String||!(schema['properties'] as Map? ?? {}).containsKey(k))))return false;
+    if(schema['properties'] is Map){if((schema['properties'] as Map).keys.any((k)=>k is! String||!RegExp(r'^[A-Za-z_][A-Za-z0-9_-]{0,63}$').hasMatch(k)))return false;for(final s in (schema['properties'] as Map).values){if(s is! Map||!_supported(Map<String,dynamic>.from(s),depth+1))return false;}}
     return true;
   }
 }

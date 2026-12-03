@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
+    paths-ignore: ['docs/**', 'licenses/**', '*.md']
 permissions:
   contents: write
 concurrency:
@@ -95,6 +96,12 @@ jobs:
           dart run tool/linux_engine_smoke.dart /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
           python3 tool/cpu_baseline_smoke.py "$PWD/build/smoke-model.gguf"
           if pgrep -x llama-server; then echo 'Engine leaked after unloading'; exit 1; fi
+      - name: Record native artifact inventory
+        run: python3 tool/audit/native_inventory.py --linux-root /usr/lib/zaskia --out build/audit/native-linux.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-native-audit
+          path: build/audit/
       - name: Verify real local agent file task
         if: github.ref == 'refs/heads/codex/chat-agent-integration'
         run: |
