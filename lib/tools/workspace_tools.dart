@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
-import '../core/cancellation.dart';
 import '../documents/document_service.dart';
 import '../security/workspace_access.dart';
 import 'tool_registry.dart';

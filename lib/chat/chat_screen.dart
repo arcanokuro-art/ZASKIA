@@ -1,3 +1,5 @@
+import '../agent/agent_panel.dart';
+import '../core/inference_broker.dart';
 import '../assistants/assistant_store.dart';
 import '../assistants/assistants_screen.dart';
 import '../documents/document_service.dart';
@@ -120,6 +122,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   _Mode _mode = _Mode.chat;
   bool _picking = false;
   bool _generating = false;
+  bool _agentMode=false,_agentBusy=false;
   final _runtime = ModelRuntime();
 
   @override
@@ -131,6 +134,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _note.text = data['note'] as String? ?? '';
     if(data['assistant'] is Map)_assistant=AssistantProfile.fromJson(data['assistant'] as Map);
     _mode = _Mode.values.byName(data['mode'] as String? ?? 'chat');
+    _agentMode=data['executionMode']=='agent';
     _messages.addAll(_restore(data['messages'], _Message.fromJson));
     _showHome=_messages.isEmpty&&_composer.text.isEmpty;
     _branches.addAll(data['branches'] as List? ?? []);
@@ -168,6 +172,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     try {
       await store.save(Project(project.id, project.name, DateTime.now().millisecondsSinceEpoch, {
         'assistant':_assistant?.toJson(),
+        'executionMode':_agentMode?'agent':'chat',
         'draft': _composer.text,
         'note': _note.text,
         'mode': _mode.name,
@@ -402,7 +407,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final history=context.messages;
       if(context.omittedTurns>0)_notice('Se omitieron turnos anteriores para respetar el contexto.');
       var completed=false;
-      await for (final data in _runtime.stream('/api/chat', {
+      await for (final data in InferenceBroker.of(_runtime).stream({
         'model': _runtime.model, 'messages': history, 'stream': true,
         if(_assistant!=null)'options':{'temperature':_assistant!.temperature},
       })) {
@@ -610,7 +615,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       )),
       automaticallyImplyLeading: !_inProject,
       title: Align(alignment:Alignment.centerLeft,child:TextButton(
-        onPressed:_generating?null:_chooseAi,
+        onPressed:_generating||_agentBusy?null:_chooseAi,
         style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.onSurface,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12)),
         child:Row(mainAxisSize:MainAxisSize.min,children:[
           const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:9),
@@ -619,6 +624,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
         ]))),
       actions: [
+        PopupMenuButton<bool>(tooltip:S.t('Modo de trabajo'),enabled:!_generating&&!_agentBusy,
+          icon:Icon(_agentMode?Icons.smart_toy_outlined:Icons.chat_bubble_outline),
+          onSelected:(value){setState(()=>_agentMode=value);_save();},
+          itemBuilder:(_)=>[PopupMenuItem(value:false,child:Text(S.t('Modo Chat'))),PopupMenuItem(value:true,child:Text(S.t('Modo Agente')))]),
         if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
         if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
         Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating,
@@ -650,7 +659,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 280 : 308) : 0,
           child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
         ),
-        Expanded(child: Center(
+        Expanded(child: _agentMode ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
+          project:widget.project?.id??'standalone',instructions:_assistant?.instructions??'',
+          documents:[for(final r in _selectedReferences.where((r)=>!r.image)){'path':r.path,'name':r.name}],
+          onBusy:(busy){if(mounted)setState(()=>_agentBusy=busy);}) : Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 880 : 720),
           child: Column(children: [
