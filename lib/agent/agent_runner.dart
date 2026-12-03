@@ -144,8 +144,9 @@ class AgentRunner {
         await _event(task,'tool_start',{'tool':id,'arguments':args});
         try{
           final result=await tools.execute(id,args,token,allowReads:allowReads,approve:(spec,args)async{
-            task.status='approval';await store.save(task);onChange?.call();
-            final accepted=await approve(spec,args);task.status='running';return accepted;
+            task.status='approval';await store.save(task);token.check();onChange?.call();
+            final accepted=await approve(spec,args);token.check();task.status='running';
+            await _event(task,'approval',{'tool':spec.id,'granted':accepted});return accepted;
           });
           await _event(task,'tool_result',{'tool':id,'result':result});
           final encoded=jsonEncode(result);
