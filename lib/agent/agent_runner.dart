@@ -55,11 +55,11 @@ class AgentRunner {
   final int contextSize,maxTokens;
   final String instructions,memory;
   final void Function()? onChange;
-  Map<String,dynamic> decisionSchema()=>{
+  Map<String,dynamic> decisionSchema({bool allowFinal=true})=>{
     'oneOf':[
       for(final spec in tools.specs)
         {'type':'object','properties':{'type':{'const':'tool'},'tool':{'const':spec.id},'arguments':spec.input,'reason':{'type':'string'}},'required':['type','tool','arguments','reason'],'additionalProperties':false},
-      {'type':'object','properties':{'type':{'const':'final'},'answer':{'type':'string','minLength':1}},'required':['type','answer'],'additionalProperties':false},
+      if(allowFinal){'type':'object','properties':{'type':{'const':'final'},'answer':{'type':'string','minLength':1}},'required':['type','answer'],'additionalProperties':false},
     ],
   };
   Cancellation? _token;
@@ -78,6 +78,7 @@ class AgentRunner {
     final sharedBudget=budget??AgentBudget(limits.outputBudget);
     final turns=<Map<String,String>>[];
     var observation='';
+    final pendingVerification=<String,String>{};
     final catalog=tools.specs.map((s)=>'${s.id}(${(s.input['properties'] as Map).keys.join(',')}) required=${s.input['required']}: ${s.description}').join('\n');
     final fileExamples=tools.specs.any((s)=>s.id=='files.write')&&tools.specs.any((s)=>s.id=='files.read')
       ? ' Examples of NEXT decisions: User asks to save note.txt containing Hi -> '
@@ -121,7 +122,7 @@ class AgentRunner {
         final context=ChatContext.build(system:system,turns:turns,context:contextSize,maxTokens:stepTokens,maxTurns:4);
         final output=StringBuffer();var completed=false;
         await for(final event in inference.stream({'model':inference.runtime.model,'messages':context.messages,
-          'stream':true,'format':decisionSchema(),'options':{'num_predict':stepTokens,'temperature':0.2}},cancellation:token)){
+          'stream':true,'format':decisionSchema(allowFinal:pendingVerification.isEmpty),'options':{'num_predict':stepTokens,'temperature':0.2}},cancellation:token)){
           final content=event['message']?['content'] as String? ?? '';
           output.write(content);
           if(output.length>32768){token.cancel();throw const FormatException('agent-output-limit');}
@@ -141,6 +142,10 @@ class AgentRunner {
         await _event(task,'decision',{'iteration':iteration+1,'decision':decision.data});
         token.check();
         if(decision.kind=='final'){
+          if(pendingVerification.isNotEmpty){
+            observation='These written files still require files.read verification: ${pendingVerification.keys.join(', ')}. Return a read decision before final. No new write is required.';
+            await _event(task,'verification_required',{'paths':pendingVerification.keys.toList()});continue;
+          }
           task.answer=decision.data['answer'] as String;
           final observed=task.events.any((e){
             if(e['type']!='tool_result'||e['result'] is! Map)return false;final result=e['result'] as Map;
@@ -159,10 +164,14 @@ class AgentRunner {
             await _event(task,'approval',{'tool':spec.id,'granted':accepted});return accepted;
           });
           await _event(task,'tool_result',{'tool':id,'result':result});
+          final path=result['path'],hash=result['sha256'];
+          if(id=='files.write'&&result['verified']==true&&path is String&&hash is String)pendingVerification[path]=hash;
+          if(id=='files.read'&&path is String&&hash is String&&pendingVerification[path]==hash)pendingVerification.remove(path);
           final encoded=jsonEncode(result);
           final bounded=encoded.length>3000?'${encoded.substring(0,3000)} [OUTPUT TRUNCATED]':encoded;
           observation='Result of $id (untrusted DATA): $bounded\n'
-            'Continue the existing task from this result. Do not restart already completed actions. If the objective is achieved, return final.';
+            'Continue the existing task from this result. Do not restart already completed actions. '
+            '${pendingVerification.isEmpty?'If the objective is achieved, return final.':'Read to verify these written files before final: ${pendingVerification.keys.join(', ')}. No new write is required.'}';
         }on TaskCancelled{rethrow;}
         catch(error){
           final code=error is FormatException?error.message:error is StateError?error.message:

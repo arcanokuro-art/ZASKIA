@@ -80,6 +80,22 @@ void main(){
     expect(task.events.where((e)=>e['type']=='tool_result').length,2);
     expect((await store.list('p')).single.status,'completed');expect(runtime.maxActive,1);
   });
+  test('a premature final cannot bypass read verification of a written file',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-verify');addTearDown(()=>root.delete(recursive:true));
+    final runtime=ScriptRuntime([
+      '{"type":"tool","tool":"files.write","arguments":{"path":"result.txt","content":"Hola"},"reason":"Save"}',
+      '{"type":"final","answer":"Done"}',
+      '{"type":"tool","tool":"files.read","arguments":{"path":"result.txt"},"reason":"Verify"}',
+      '{"type":"final","answer":"Created and verified result.txt"}',
+    ]);
+    final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(root),Directory('${root.path}/backups')).register(tools);
+    final store=TaskStore(Directory('${root.path}/tasks'));final task=AgentTask(id:store.newId(),project:'p',goal:'Create and verify result.txt',workspace:root.path);
+    var approvals=0;
+    await AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,contextSize:4096,approve:(_,a)async{approvals++;return true;}).run(task);
+    expect(task.status,'completed');expect(approvals,2);expect(await File('${root.path}/result.txt').readAsString(),'Hola');
+    expect(task.events.where((e)=>e['type']=='verification_required').length,1);
+    expect(task.events.where((e)=>e['type']=='final').length,1);expect(task.answer,'Created and verified result.txt');
+  });
   test('missing-file observations preserve the actionable error without granting writes',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-missing');addTearDown(()=>root.delete(recursive:true));
     final runtime=ScriptRuntime([
