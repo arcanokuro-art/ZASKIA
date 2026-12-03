@@ -18,7 +18,7 @@ jobs:
           flutter-version: '3.32.8'
           channel: stable
           cache: true
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: command -v pdftotext || (sudo apt-get update -o Acquire::Retries=0 -o Acquire::http::Timeout=20 && sudo apt-get install -y poppler-utils)
       - run: flutter pub get
       - name: Record exact dependencies and license evidence
         run: |
