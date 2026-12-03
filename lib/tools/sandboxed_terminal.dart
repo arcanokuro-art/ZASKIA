@@ -1,3 +1,4 @@
+import '../core/cancellation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,13 +23,20 @@ class SandboxedTerminal {
       '--clearenv','--setenv','PATH','/usr/bin:/bin','--setenv','HOME','/tmp','--setenv','LANG','C.UTF-8',
       '--',command,...args];
   }
-  Future<bool> probe()async{
+  Future<bool> probe({Cancellation? cancellation})async{
     if(!Platform.isLinux||!await File(executable).exists()||!await File('/usr/bin/prlimit').exists())return false;
+    final token=cancellation??Cancellation();Process? process;Timer? timer;void Function()? unlisten;
     try{
-      final result=await Process.run(executable,await arguments('/usr/bin/true',[]),includeParentEnvironment:false,
-        environment:{'PATH':'/usr/bin:/bin'}).timeout(const Duration(seconds:5));
-      return _available=result.exitCode==0;
+      token.check();
+      process=await Process.start(executable,await arguments('/usr/bin/true',[]),includeParentEnvironment:false,environment:{'PATH':'/usr/bin:/bin'});
+      final running=process;
+      unawaited(running.stdout.drain<void>());unawaited(running.stderr.drain<void>());
+      unlisten=token.listen(()=>running.kill(ProcessSignal.sigkill));
+      timer=Timer(const Duration(seconds:5),()=>running.kill(ProcessSignal.sigkill));
+      final code=await running.exitCode;
+      return _available=!token.cancelled&&code==0;
     }catch(_){return false;}
+    finally{timer?.cancel();unlisten?.call();process?.kill(ProcessSignal.sigkill);}
   }
   void register(ToolRegistry registry){
     if(!_available)throw StateError('sandbox-unavailable');

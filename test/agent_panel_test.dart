@@ -11,7 +11,7 @@ void main(){
       tester.view.physicalSize=Size(width,1000);tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
       final dir=Directory.systemTemp.createTempSync('zaskia-panel');addTearDown(()=>dir.deleteSync(recursive:true));
-      await tester.pumpWidget(MaterialApp(home:Scaffold(body:AgentPanel(runtime:ModelRuntime(),project:'p',directory:dir))));
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:AgentPanel(runtime:ModelRuntime(),project:'p',directory:dir,sandboxProbe:(_)async=>false))));
       for(var n=0;n<30;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
       await tester.pumpAndSettle();
       expect(find.text('Modo Agente'),findsOneWidget);expect(find.text('¿Qué quieres lograr?'),findsOneWidget);

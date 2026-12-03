@@ -485,7 +485,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _newChat() async {
-    if (_picking || _generating) return;
+    if (_picking || _generating || _agentBusy) return;
     if (_inProject) {
       widget.onNewConversation?.call();
       return;
@@ -518,7 +518,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _chooseAi()async{
-    if(_generating||_picking)return;
+    if(_generating||_picking||_agentBusy)return;
     final used=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>MyAiScreen(runtime:_runtime)));
     if(mounted)setState((){if(used==true&&_runtime.ready)_showHome=false;});
   }
@@ -528,6 +528,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _focus.requestFocus();
   }
   void _openInfo(String title) {
+    if(_agentBusy){_notice('Detén la tarea antes de cambiar de pantalla.');return;}
     if(title=='Inicio'){if(!_generating)setState(()=>_showHome=true);return;}
     if(title=='Mis IA'){_chooseAi();return;}
     if(title=='Asistentes'){_chooseAssistant();return;}
@@ -568,13 +569,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     projects: widget.projects,
     activeId: widget.project?.id,
     onSelect: (project) {
-      if (_picking || _generating) return;
+      if (_picking || _generating || _agentBusy) return;
       if (temporary) Navigator.pop(context);
       if(project.id==widget.project?.id){setState(()=>_showHome=false);return;}
       widget.onSelectConversation?.call(project.id);
     },
     onAction: (project, action) {
-      if (_picking || _generating) return;
+      if (_picking || _generating || _agentBusy) return;
       if (temporary) Navigator.pop(context);
       widget.onConversationAction?.call(project, action);
     },
@@ -585,7 +586,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   );
 
   Future<void> _chooseAssistant()async{
-    if(_generating)return;
+    if(_generating||_agentBusy)return;
     final selected=await Navigator.push<AssistantProfile>(context,MaterialPageRoute(builder:(_)=>const AssistantsScreen()));
     if(selected==null||!mounted)return;
     setState(()=>_assistant=selected.id=='none'?null:selected);await _save();
@@ -635,8 +636,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           onSelected:(value){setState(()=>_agentMode=value);_save();},
           itemBuilder:(_)=>[PopupMenuItem(value:false,child:Text(S.t('Modo Chat'))),PopupMenuItem(value:true,child:Text(S.t('Modo Agente')))]),
         if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
-        if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
-        Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating,
+        if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking||_agentBusy?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
+        Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating&&!_agentBusy,
           onSelected:(value)async{
             if(value=='search'){
               final c=TextEditingController(text:_query);

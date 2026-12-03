@@ -26,12 +26,13 @@ import 'task_store.dart';
 
 class AgentPanel extends StatefulWidget {
   const AgentPanel({super.key,required this.runtime,required this.project,
-    this.instructions='',this.documents=const [],this.onBusy,this.directory});
+    this.instructions='',this.documents=const [],this.onBusy,this.directory,this.sandboxProbe});
   final ModelRuntime runtime;
   final String project,instructions;
   final List<Map<String,String>> documents;
   final ValueChanged<bool>? onBusy;
   final Directory? directory;
+  final Future<bool> Function(WorkspaceAccess)? sandboxProbe;
   @override State<AgentPanel> createState()=>_AgentPanelState();
 }
 class _AgentPanelState extends State<AgentPanel> {
@@ -48,6 +49,7 @@ class _AgentPanelState extends State<AgentPanel> {
   bool _allowReads=false,_analyst=false,_terminal=false;
   bool _terminalAvailable=false,_mcp=false;
   Cancellation? _preparing;
+  final _lifecycle=Cancellation();
   String? _error;
   String get _scope=>sha256.convert(utf8.encode(widget.project)).toString();
   bool get _busy=>_starting||_runner?.running==true;
@@ -57,15 +59,16 @@ class _AgentPanelState extends State<AgentPanel> {
       final support=widget.directory??await getApplicationSupportDirectory();
       _root=await Directory('${support.path}/agent').create(recursive:true);
       _store=TaskStore(Directory('${_root!.path}/tasks'));
-      _library=AgentLibrary(File('${_root!.path}/library.json'));await _library!.load();
+      _library=AgentLibrary(File('${_root!.path}/library.json'));await _library!.load();if(!mounted)return;
       _scheduleTimer=Timer.periodic(const Duration(seconds:2),(_)=>_tick());
       _workspace=await Directory('${_root!.path}/workspaces/$_scope').create(recursive:true);
-      _terminalAvailable=await SandboxedTerminal(await WorkspaceAccess.open(_workspace!)).probe();
+      final workspace=await WorkspaceAccess.open(_workspace!);if(!mounted)return;
+      _terminalAvailable=await (widget.sandboxProbe?.call(workspace)??SandboxedTerminal(workspace).probe(cancellation:_lifecycle));
       final tasks=await _store!.list(widget.project);
       if(mounted)setState(()=>_tasks=tasks);
     }catch(_){if(mounted)setState(()=>_error='No se pudo abrir el espacio de trabajo.');}
   }
-  @override void dispose(){_scheduleTimer?.cancel();_preparing?.cancel();_runner?.cancel();_goal.dispose();super.dispose();}
+  @override void dispose(){_lifecycle.cancel();_scheduleTimer?.cancel();_preparing?.cancel();_runner?.cancel();_goal.dispose();super.dispose();}
   Future<void> _chooseFolder()async{
     final folder=await FilePicker.platform.getDirectoryPath(dialogTitle:S.t('Carpeta de trabajo'));
     if(folder==null||!mounted)return;
@@ -106,7 +109,7 @@ class _AgentPanelState extends State<AgentPanel> {
       final tools=ToolRegistry();
       final skill=_library?.skills.where((s)=>s.id==_skillId&&s.enabled).firstOrNull;
       final task=AgentTask(id:_store!.newId(),project:widget.project,goal:goal,workspace:access.root,model:widget.runtime.selectedName,skill:skill?.name??'');
-      if(_terminal){final terminal=SandboxedTerminal(access);if(!await terminal.probe())throw StateError('sandbox-unavailable');terminal.register(tools);}
+      if(_terminal){final terminal=SandboxedTerminal(access);if(!await terminal.probe(cancellation:_preparing))throw StateError('sandbox-unavailable');terminal.register(tools);}
       WorkspaceTools(access,Directory('${_root!.path}/backups/${task.id}')).register(tools);
       if(widget.documents.isNotEmpty&&AppSettings.instance.get<bool>('allowAttachments')){
         final documents=List<Map<String,String>>.from(widget.documents);
