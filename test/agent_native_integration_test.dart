@@ -15,7 +15,8 @@ import 'package:zaskia/tools/tool_registry.dart';
 import 'package:zaskia/tools/workspace_tools.dart';
 
 void main(){
-  TestWidgetsFlutterBinding.ensureInitialized();
+  // Plain integration test: a widgets binding would replace real loopback HTTP.
+  // Explicit state files keep cleanup independent of path_provider/plugins.
   final fixture=Platform.environment['ZASKIA_AGENT_FIXTURE'];
   test('real local model creates and verifies a real file with scoped tools',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-native-agent');
