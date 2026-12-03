@@ -1,3 +1,8 @@
+import 'package:zaskia/agent/agent_runner.dart';
+import 'package:zaskia/agent/delegation.dart';
+import 'package:zaskia/agent/task_store.dart';
+import 'package:zaskia/core/inference_broker.dart';
+import 'support/script_runtime.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +46,23 @@ void main(){
     final args=await terminal.arguments('/usr/bin/git',['diff']);
     expect(args,contains('--unshare-all'));expect(args,contains('--clearenv'));expect(args,contains('/work'));
     expect(args.join(' '),isNot(contains(Platform.environment['HOME']??'NO_HOME')));
+  });
+  test('delegated analyst cannot inherit writable tools and shares the inference budget',()async{
+    final dir=await Directory.systemTemp.createTemp('zaskia-analyst');
+    final state=await Directory.systemTemp.createTemp('zaskia-analyst-state');
+    addTearDown(()=>dir.delete(recursive:true));addTearDown(()=>state.delete(recursive:true));
+    final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(dir),Directory('${state.path}/backups')).register(tools);
+    final runtime=ScriptRuntime([
+      '{"type":"tool","tool":"files.write","arguments":{"path":"forbidden.txt","content":"bad"},"reason":"Attempt"}',
+      '{"type":"final","answer":"Writing is unavailable in this analysis."}',
+    ]);
+    final budget=AgentBudget(4096);final store=TaskStore(Directory('${state.path}/tasks'));
+    registerAnalyst(tools:tools,inference:InferenceBroker(runtime),store:store,project:'p',workspace:dir.path,budget:budget,
+      approve:(_,a)async=>true,allowReads:true,contextSize:4096,maxTokens:256);
+    final result=await tools.execute('agent.analyze',{'goal':'Analyze only.'},Cancellation(),allowReads:true,approve:(_,a)async=>true);
+    expect(result['readOnly'],true);expect(await File('${dir.path}/forbidden.txt').exists(),false);
+    expect((await store.list('p')).single.events.any((e)=>e['type']=='tool_error'&&e['code']=='tool-unknown'),true);
+    expect(budget.used,greaterThan(0));expect(runtime.maxActive,1);
   });
   test('MCP restricts endpoint and requires permission even for read-only claims',()async{
     for(final address in ['http://169.254.169.254/mcp','https://example.com/mcp','http://u:p@127.0.0.1/mcp','http://127.0.0.1/mcp?token=x']){expect(()=>McpClient.validate(address),throwsFormatException);}

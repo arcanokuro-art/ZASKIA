@@ -1,27 +1,14 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/agent/agent_runner.dart';
 import 'package:zaskia/agent/task_store.dart';
 import 'package:zaskia/core/cancellation.dart';
 import 'package:zaskia/core/inference_broker.dart';
-import 'package:zaskia/runtime/model_runtime.dart';
+import 'support/script_runtime.dart';
 import 'package:zaskia/security/workspace_access.dart';
 import 'package:zaskia/tools/tool_registry.dart';
 import 'package:zaskia/tools/workspace_tools.dart';
 
-class ScriptRuntime extends ModelRuntime {
-  ScriptRuntime(this.replies);
-  final List<String> replies;
-  int active=0,maxActive=0,stops=0;
-  final List<Map<String,dynamic>> requests=[];
-  @override Stream<Map<String,dynamic>> stream(String endpoint,Map<String,dynamic> body)async*{
-    requests.add(body);active++;if(active>maxActive)maxActive=active;
-    try{await Future<void>.delayed(const Duration(milliseconds:10));yield {'message':{'content':replies.removeAt(0)},'done':true};}
-    finally{active--;}
-  }
-  @override void stop(){stops++;}
-}
 void main(){
   test('strict structured decisions never execute raw commands or extra fields',(){
     expect(()=>AgentDecision.parse('rm -rf /'),throwsFormatException);
