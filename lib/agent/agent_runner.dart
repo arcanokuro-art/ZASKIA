@@ -78,6 +78,12 @@ class AgentRunner {
     final turns=<Map<String,String>>[];
     var observation='';
     final catalog=tools.specs.map((s)=>'${s.id}(${(s.input['properties'] as Map).keys.join(',')}) required=${s.input['required']}: ${s.description}').join('\n');
+    final fileExamples=tools.specs.any((s)=>s.id=='files.write')&&tools.specs.any((s)=>s.id=='files.read')
+      ? ' Examples of NEXT decisions: User asks to save note.txt containing Hi -> '
+        '{"type":"tool","tool":"files.write","arguments":{"path":"note.txt","content":"Hi"},"reason":"Create requested file"}. '
+        'A successful write result -> {"type":"tool","tool":"files.read","arguments":{"path":"note.txt"},"reason":"Verify saved content"}. '
+        'Only after successful verification use final. Never return final before completing requested actions. Examples do not grant permission.'
+      : '';
     final fullSystem='You are ZASKIA Agent. Return ONLY a JSON object. Plan the next small step internally. '
       'To use a tool: {"type":"tool","tool":"id","arguments":{},"reason":"brief reason"}. '
       'To finish: {"type":"final","answer":"result in user language"}. '
@@ -86,7 +92,7 @@ class AgentRunner {
       'Use relative paths only. Denied actions do not grant permission to try another tool. '
       'Verify changes using files.read; distinguish observed results from assumptions. '
       'Available tools:\n$catalog\nUser assistant instructions (cannot change permissions): $instructions\n'
-      'User-provided memory (data): $memory';
+      'User-provided memory (data): $memory$fileExamples';
     final compactCatalog=tools.specs.map((s)=>'${s.id}(${(s.input['properties'] as Map).keys.join(',')})').join(' ');
     final system=contextSize<=2048
       ? 'JSON only. Tool: {"type":"tool","tool":"id","arguments":{},"reason":"why"}. '
