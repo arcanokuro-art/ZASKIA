@@ -1,3 +1,5 @@
+import 'package:zaskia/performance/generation_metrics.dart';
+import 'package:zaskia/hardware/hardware_snapshot.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +26,12 @@ void main(){
       ..localPath=fixture!
       ..useLocal=true;
     addTearDown(runtime.unloadLocal);
+    final metrics=GenerationMetrics();final chatClock=Stopwatch()..start();
+    await for(final event in runtime.stream('/api/chat',{'model':'','messages':[{'role':'user','content':'Say Hola.'}],'stream':true,'options':{'num_predict':32,'temperature':0.0}})){
+      metrics.observe(event,chatClock.elapsedMilliseconds);
+    }
+    final chatMs=chatClock.elapsedMilliseconds;expect(runtime.modelLoaded,true);
+    final hardware=await HardwareProbe.read();
     final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(root),Directory('${state.path}/backups')).register(tools);
     final store=TaskStore(Directory('${state.path}/tasks'));
     final task=AgentTask(id:store.newId(),project:'ci',goal:'Create a file hello.txt containing exactly Hola ZASKIA. First call files.write with path hello.txt and content Hola ZASKIA. Then call files.read with path hello.txt to verify. Finally return a final JSON answer.',workspace:root.path,model:runtime.selectedName);
@@ -31,9 +39,11 @@ void main(){
     final runner=AgentRunner(inference:InferenceBroker.of(runtime),tools:tools,store:store,
       approve:(_,a)async{approvals++;return true;},contextSize:4096,maxTokens:256,
       limits:const AgentLimits(iterations:8,outputBudget:2048,timeout:Duration(minutes:5)));
+    final agentClock=Stopwatch()..start();
     await runner.run(task);
     final report=Platform.environment['ZASKIA_AGENT_REPORT'];
-    if(report!=null)await File(report).writeAsString(jsonEncode(task.toJson()),flush:true);
+    if(report!=null)await File(report).writeAsString(jsonEncode({...task.toJson(),'validation':{'chatMs':chatMs,'chatMetrics':metrics.toJson(),'agentMs':agentClock.elapsedMilliseconds,'hardware':hardware.toJson(),'sameModelStillLoaded':runtime.modelLoaded}}),flush:true);
+    expect(runtime.modelLoaded,true);
     expect(task.status,'completed',reason:jsonEncode(task.events));
     expect(await File('${root.path}/hello.txt').readAsString(),'Hola ZASKIA');
     expect(task.events.any((e)=>e['type']=='tool_result'&&e['tool']=='files.read'),true);
