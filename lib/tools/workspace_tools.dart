@@ -35,7 +35,7 @@ class WorkspaceTools {
       final bytes=await file.readAsBytes();token.check();
       final text=utf8.decode(bytes,allowMalformed:true);final start=min(args['offset'] as int? ?? 0,text.length);
       final end=min(start+4000,text.length);
-      return {'path':args['path'],'text':text.substring(start,end),'sha256':digest(bytes),'totalChars':text.length,'nextOffset':end<text.length?end:null};
+      return {'sha256':digest(bytes),'path':args['path'],'totalChars':text.length,'nextOffset':end<text.length?end:null,'text':text.substring(start,end)};
     });
     registry.register(ToolSpec('files.write','Create/replace UTF-8 file. Existing files require expectedSha256 from read.',
       object({'path':string(),'content':string(32768),'expectedSha256':string(64)},['path','content']),ToolRisk.write), (args,token)async{
