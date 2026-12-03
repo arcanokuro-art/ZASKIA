@@ -1,5 +1,5 @@
 """Inventory exact resolved Dart packages; does not infer unverified license IDs."""
-import hashlib,json,pathlib,sys,urllib.parse
+import hashlib,json,pathlib,re,urllib.parse
 root=pathlib.Path(__file__).resolve().parents[2]
 config=root/'.dart_tool/package_config.json'
 deps=json.loads((root/'build/audit/dependencies.json').read_text())
@@ -20,7 +20,7 @@ for p in json.loads(config.read_text())['packages']:
     components.append({'type':'library','bom-ref':p['name'],'name':p['name'],'version':v.get('version','sdk'),
       'properties':[{'name':'zaskia:source','value':v.get('source','sdk')},{'name':'zaskia:license-evidence','value':json.dumps(evidence)},
       {'name':'zaskia:license-review','value':'evidence-collected' if evidence else 'REVIEW_REQUIRED'}]})
-sbom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,'metadata':{'component':{'type':'application','name':'ZASKIA','version':'0.19.3-baseline'}},'components':components,
+sbom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,'metadata':{'component':{'type':'application','name':'ZASKIA','bom-ref':'zaskia','version':re.search(r'^version: ([^+\n]+)',(root/'pubspec.yaml').read_text(),re.M).group(1)}},'components':components,
  'dependencies':[{'ref':p['name'],'dependsOn':p.get('dependencies',[])} for p in deps['packages']]}
 (out/'sbom.cdx.json').write_text(json.dumps(sbom,indent=2)+'\n')
 print(f'{len(components)} resolved package records; license evidence copied without guessing SPDX IDs')

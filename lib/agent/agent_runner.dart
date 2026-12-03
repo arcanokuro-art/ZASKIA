@@ -6,6 +6,14 @@ import '../core/inference_broker.dart';
 import '../tools/tool_registry.dart';
 import 'task_store.dart';
 
+class AgentBudget {
+  AgentBudget(this.limit);
+  final int limit;
+  int used=0;
+  int get remaining=>limit-used;
+  void charge(int tokens){used+=tokens;if(used>limit)throw StateError('agent-budget');}
+}
+
 class AgentLimits {
   const AgentLimits({this.iterations=8,this.outputBudget=4096,this.timeout=const Duration(minutes:5)});
   final int iterations,outputBudget;
@@ -33,13 +41,15 @@ class AgentDecision {
 class AgentRunner {
   AgentRunner({required this.inference,required this.tools,required this.store,
     required this.approve,this.allowReads=false,this.limits=const AgentLimits(),this.contextSize=2048,
-    this.maxTokens=512,this.instructions='',this.memory='',this.onChange});
+    this.maxTokens=512,this.instructions='',this.memory='',this.onChange,this.budget});
   final InferenceBroker inference;
   final ToolRegistry tools;
   final TaskStore store;
   final ToolApproval approve;
   final bool allowReads;
   final AgentLimits limits;
+  final AgentBudget? budget;
+  int consumedTokens=0;
   final int contextSize,maxTokens;
   final String instructions,memory;
   final void Function()? onChange;
@@ -54,7 +64,8 @@ class AgentRunner {
     if(running)throw StateError('agent-busy');
     running=true;final token=Cancellation();_token=token;
     final deadline=Timer(limits.timeout,token.cancel);
-    var used=0,invalid=0;
+    var used=0,invalid=0;consumedTokens=0;
+    final sharedBudget=budget??AgentBudget(limits.outputBudget);
     final turns=<Map<String,String>>[];
     var observation='';
     final catalog=tools.specs.map((s)=>'${s.id}(${(s.input['properties'] as Map).keys.join(',')}) required=${s.input['required']}: ${s.description}').join('\n');
@@ -71,7 +82,8 @@ class AgentRunner {
       task.status='running';await store.save(task);onChange?.call();
       for(var iteration=0;iteration<limits.iterations;iteration++){
         token.check();
-        if(used>=limits.outputBudget)throw StateError('agent-budget');
+        if(used>=limits.outputBudget||sharedBudget.remaining<=0)throw StateError('agent-budget');
+        if(task.model.isNotEmpty&&inference.runtime.selectedName!=task.model)throw StateError('agent-model-changed');
         final available=contextSize-maxTokens.clamp(1,contextSize~/2)-ChatContext.cost(system)-ChatContext.cost(task.goal)-128;
         if(available<64)throw const FormatException('agent-context-too-small');
         final observed=observation.length>available?'${observation.substring(0,available)} [TRUNCATED]':observation;
@@ -88,7 +100,7 @@ class AgentRunner {
           if(event['done']==true)completed=true;
         }
         if(!completed)throw StateError('agent-interrupted');
-        final text=output.toString();used+=ChatContext.cost(text);
+        final text=output.toString();final cost=ChatContext.cost(text);used+=cost;consumedTokens+=cost;sharedBudget.charge(cost);
         AgentDecision decision;
         try{decision=AgentDecision.parse(text);invalid=0;}
         on FormatException{

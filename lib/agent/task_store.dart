@@ -27,6 +27,7 @@ class TaskStore {
   void validateId(String id){if(!RegExp(r'^[0-9]+-[0-9]+$').hasMatch(id))throw const FormatException('task-id');}
   Future<void> save(AgentTask task){
     validateId(task.id);final content=jsonEncode(task.toJson());
+    if(utf8.encode(content).length>2*1024*1024)throw const FormatException('task-size');
     final write=_writes.then((_)async{
       await root.create(recursive:true);final file=File('${root.path}/${task.id}.json');
       final temp=File('${file.path}.tmp');await temp.writeAsString(content,flush:true);await temp.rename(file.path);
@@ -35,16 +36,18 @@ class TaskStore {
   Future<List<AgentTask>> list(String project)async{
     await _writes;if(!await root.exists())return [];
     final tasks=<AgentTask>[];
-    await for(final file in root.list(followLinks:false)){
-      if(file is! File||!file.path.endsWith('.json')||await file.length()>4*1024*1024)continue;
+    final candidates=await root.list(followLinks:false).where((f)=>f is File&&f.path.endsWith('.json')).toList();
+    candidates.sort((a,b)=>b.path.compareTo(a.path));
+    for(final file in candidates.take(1000)){
+      if(file is! File||await file.length()>2*1024*1024)continue;
       try{
         final task=AgentTask.fromJson(Map<String,dynamic>.from(jsonDecode(await file.readAsString()) as Map));
         if(task.project!=project)continue;
         if(['running','approval'].contains(task.status)){task.status='interrupted';await save(task);}
-        tasks.add(task);
+        tasks.add(task);if(tasks.length>=25)break;
       }catch(_){/* Corrupt task does not erase other tasks or conversations. */}
     }
-    tasks.sort((a,b)=>b.id.compareTo(a.id));return tasks.take(100).toList();
+    tasks.sort((a,b)=>b.id.compareTo(a.id));return tasks;
   }
   Future<void> remove(AgentTask task)async{
     await _writes;validateId(task.id);await File('${root.path}/${task.id}.json').delete();

@@ -12,9 +12,10 @@ import '../hardware/hardware_snapshot.dart';
 import '../diagnostics/diagnostic_log.dart';
 
 class ModelRuntime {
-  ModelRuntime({AppSettings? settings}):_preferences=settings ?? AppSettings.instance;
+  ModelRuntime({AppSettings? settings,NativeTextEngine? engine}):_preferences=settings ?? AppSettings.instance,_native=engine??_sharedNative;
   final AppSettings _preferences;
-  static final _native = NativeTextEngine();
+  static final _sharedNative = NativeTextEngine();
+  final NativeTextEngine _native;
   bool _streaming=false;
   Future<HardwareSnapshot>? _hardware;
   int? _availableCores;

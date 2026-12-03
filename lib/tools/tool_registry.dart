@@ -58,6 +58,11 @@ class ToolRegistry {
     if(!RegExp(r'^[a-z][a-z0-9_.-]{0,79}$').hasMatch(spec.id)||_tools.containsKey(spec.id))throw const FormatException('tool-id');
     _tools[spec.id]=(spec,handler);
   }
+  ToolRegistry subset(bool Function(ToolSpec) include) {
+    final result=ToolRegistry();
+    for(final entry in _tools.values){if(include(entry.$1))result.register(entry.$1,entry.$2);}
+    return result;
+  }
   ToolSpec spec(String id)=>_tools[id]?.$1 ?? (throw const FormatException('tool-unknown'));
   Future<Map<String,dynamic>> execute(String id,Map<String,dynamic> arguments,Cancellation token,
       {required ToolApproval approve, bool allowReads=false}) async {
