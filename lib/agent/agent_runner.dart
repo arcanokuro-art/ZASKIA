@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import '../chat/context_builder.dart';
 import '../core/cancellation.dart';
 import '../core/inference_broker.dart';
@@ -164,9 +165,14 @@ class AgentRunner {
             'Continue the existing task from this result. Do not restart already completed actions. If the objective is achieved, return final.';
         }on TaskCancelled{rethrow;}
         catch(error){
-          final code=error is FormatException?error.message:error is StateError?error.message:'tool-failed';
+          final code=error is FormatException?error.message:error is StateError?error.message:
+            error is FileSystemException&&error.osError?.errorCode==2?'file-not-found':
+            error is FileSystemException&&error.osError?.errorCode==13?'permission-denied':'tool-failed';
           await _event(task,'tool_error',{'tool':id,'code':code});
-          observation='Tool failed: $code. No success may be claimed. Do not bypass denied permissions.';
+          observation='Tool $id failed: $code. '
+            '${code=='file-not-found'?'The requested file does not exist. No read succeeded. ':''}'
+            'Choose the next step using this actual state; do not repeat the same failed call unchanged. '
+            'No success may be claimed. Do not bypass denied permissions.';
           if(code=='permission-denied'){task.status='denied';await store.save(task);return;}
         }
       }

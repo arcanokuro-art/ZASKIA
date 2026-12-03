@@ -80,6 +80,21 @@ void main(){
     expect(task.events.where((e)=>e['type']=='tool_result').length,2);
     expect((await store.list('p')).single.status,'completed');expect(runtime.maxActive,1);
   });
+  test('missing-file observations preserve the actionable error without granting writes',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-missing');addTearDown(()=>root.delete(recursive:true));
+    final runtime=ScriptRuntime([
+      '{"type":"tool","tool":"files.read","arguments":{"path":"missing.txt"},"reason":"Inspect"}',
+      '{"type":"final","answer":"The file is missing."}',
+    ]);
+    final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(root),Directory('${root.path}/backups')).register(tools);
+    final store=TaskStore(Directory('${root.path}/tasks'));final task=AgentTask(id:store.newId(),project:'p',goal:'Read missing.txt',workspace:root.path);
+    var approvals=0;
+    await AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,contextSize:4096,approve:(_,a)async{approvals++;return true;}).run(task);
+    expect(task.status,'answer_only');expect(approvals,1);
+    expect(task.events.singleWhere((e)=>e['type']=='tool_error')['code'],'file-not-found');
+    expect(jsonEncode(runtime.requests.last['messages']),contains('file-not-found'));
+    expect(await File('${root.path}/missing.txt').exists(),false);
+  });
   test('invalid model decisions fail visibly without touching workspace',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-invalid');addTearDown(()=>root.delete(recursive:true));
     final runtime=ScriptRuntime(['shell commands are not decisions','still not JSON']);final store=TaskStore(root);
