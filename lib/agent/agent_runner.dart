@@ -175,7 +175,7 @@ class AgentRunner {
         }on TaskCancelled{rethrow;}
         catch(error){
           final code=error is FormatException?error.message:error is StateError?error.message:
-            error is FileSystemException&&error.osError?.errorCode==2?'file-not-found':
+            error is FileSystemException&&(error.osError?.errorCode==2||error.message=='workspace-missing')?'file-not-found':
             error is FileSystemException&&error.osError?.errorCode==13?'permission-denied':'tool-failed';
           await _event(task,'tool_error',{'tool':id,'code':code});
           observation='Tool $id failed: $code. '
