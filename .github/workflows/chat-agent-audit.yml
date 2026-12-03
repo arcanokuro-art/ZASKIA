@@ -1,0 +1,40 @@
+name: Chat Agent audit and tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chat-agent-integration]
+permissions:
+  contents: read
+concurrency:
+  group: chat-agent-audit
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: flutter pub get
+      - name: Record exact dependencies and license evidence
+        run: |
+          mkdir -p build/audit
+          flutter pub deps --json > build/audit/dependencies.json
+          python3 tool/audit/inventory.py
+          cp pubspec.lock build/audit/pubspec.lock
+          git rev-parse HEAD > build/audit/revision.txt
+      - name: Baseline and integration checks
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee build/audit/analyze.log
+          flutter test --reporter expanded 2>&1 | tee build/audit/tests.log
+          python3 -m unittest discover -s test -p '*_test.py' 2>&1 | tee build/audit/python-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chat-agent-audit
+          path: build/audit/
