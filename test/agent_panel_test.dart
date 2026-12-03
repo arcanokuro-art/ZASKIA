@@ -34,12 +34,16 @@ void main(){
     await tester.ensureVisible(find.text('Iniciar tarea'));await tester.tap(find.text('Iniciar tarea'));
     for(var n=0;n<100&&find.byType(AlertDialog).evaluate().isEmpty;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump(const Duration(milliseconds:20));}
     await tester.pump(const Duration(milliseconds:300));expect(find.byType(AlertDialog),findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(milliseconds:300));
     for(var n=0;n<40;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
     final files=Directory('${dir.path}/agent/tasks').listSync().whereType<File>().where((f)=>f.path.endsWith('.json')).toList();
     expect(files.length,1);final task=jsonDecode(files.single.readAsStringSync()) as Map;
     expect(task['status'],'cancelled');expect(File('${task['workspace']}/hola.txt').existsSync(),false);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
     expect(find.byType(AlertDialog),findsNothing);
     await tester.scrollUntilVisible(find.text('Tarea detenida').first,200,scrollable:find.byType(Scrollable).first);
