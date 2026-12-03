@@ -1,4 +1,4 @@
-# ZASKIA 0.19.3
+# ZASKIA 0.20.0
 
 Marca actual e imágenes oficiales: [identidad visual](docs/BRANDING.md).
 

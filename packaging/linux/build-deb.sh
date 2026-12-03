@@ -21,6 +21,9 @@ install -m644 assets/brand/launcher.png "$stage/usr/share/icons/hicolor/512x512/
 install -m644 vendor/llama.cpp/LICENSE "$stage/usr/share/doc/zaskia/llama.cpp-copyright"
 cp -a vendor/llama.cpp/licenses "$stage/usr/share/doc/zaskia/third-party-licenses"
 install -m644 vendor/llama.cpp/vendor/cpp-httplib/LICENSE "$stage/usr/share/doc/zaskia/third-party-licenses/cpp-httplib-LICENSE"
+install -m644 THIRD_PARTY_NOTICES.md "$stage/usr/share/doc/zaskia/THIRD_PARTY_NOTICES.md"
+install -m644 docs/LICENSE_AUDIT.md "$stage/usr/share/doc/zaskia/LICENSE_AUDIT.md"
+install -m644 docs/sbom-baseline.cdx.json "$stage/usr/share/doc/zaskia/sbom-baseline.cdx.json"
 install -m644 packaging/linux/README.md "$stage/usr/share/doc/zaskia/README"
 # Derive shared-library requirements from the actual binaries, on Debian 12.
 mkdir -p debian
@@ -47,7 +50,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Zaskar Startup <zaskarstartup@users.noreply.github.com>
 Depends: $deps, pkexec, poppler-utils
-Recommends: fonts-noto-cjk, git, python3-venv, zstd
+Recommends: fonts-noto-cjk, git, python3-venv, zstd, bubblewrap, util-linux
 Installed-Size: $(du -sk "$stage/usr" | cut -f1)
 Homepage: https://github.com/arcanokuro-art/ZASKIA
 Description: ZASKIA - ejecutor local de modelos de IA

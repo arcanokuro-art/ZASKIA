@@ -75,7 +75,7 @@ class ToolRegistry {
     }
     token.check();
     // Cooperative cancellation is passed to every adapter; timeout revokes the run.
-    final result=await tool.$2(arguments,token).timeout(tool.$1.timeout,onTimeout:(){token.cancel();throw TimeoutException('tool-timeout');});
+    final result=await Future.any<Map<String,dynamic>>([tool.$2(arguments,token),token.whenCancelled.then<Map<String,dynamic>>((_)=>throw TaskCancelled())]).timeout(tool.$1.timeout,onTimeout:(){token.cancel();throw TimeoutException('tool-timeout');});
     token.check();
     if(utf8.encode(jsonEncode(result)).length>65536)throw const FormatException('tool-output-limit');
     return result;

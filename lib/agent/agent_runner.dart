@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:async';
 import 'dart:convert';
 import '../chat/context_builder.dart';
@@ -53,6 +54,12 @@ class AgentRunner {
   final int contextSize,maxTokens;
   final String instructions,memory;
   final void Function()? onChange;
+  static const decisionSchema=<String,dynamic>{
+    'oneOf':[
+      {'type':'object','properties':{'type':{'const':'final'},'answer':{'type':'string'}},'required':['type','answer'],'additionalProperties':false},
+      {'type':'object','properties':{'type':{'const':'tool'},'tool':{'type':'string'},'arguments':{'type':'object','additionalProperties':true},'reason':{'type':'string'}},'required':['type','tool','arguments','reason'],'additionalProperties':false},
+    ],
+  };
   Cancellation? _token;
   bool running=false;
   void cancel()=>_token?.cancel();
@@ -84,16 +91,18 @@ class AgentRunner {
         token.check();
         if(used>=limits.outputBudget||sharedBudget.remaining<=0)throw StateError('agent-budget');
         if(task.model.isNotEmpty&&inference.runtime.selectedName!=task.model)throw StateError('agent-model-changed');
-        final available=contextSize-maxTokens.clamp(1,contextSize~/2)-ChatContext.cost(system)-ChatContext.cost(task.goal)-128;
+        final stepTokens=min(maxTokens,min(contextSize~/2,min(1024,min(sharedBudget.remaining,limits.outputBudget-used)~/2)));
+        if(stepTokens<32)throw StateError('agent-budget');
+        final available=contextSize-stepTokens.clamp(1,contextSize~/2)-ChatContext.cost(system)-ChatContext.cost(task.goal)-128;
         if(available<64)throw const FormatException('agent-context-too-small');
         final observed=observation.length>available?'${observation.substring(0,available)} [TRUNCATED]':observation;
         final user='${task.goal}\n$observed';
         turns.add({'user':user,'assistant':''});
         // The latest observation stays visible. Older turns are conservatively bounded.
-        final context=ChatContext.build(system:system,turns:turns,context:contextSize,maxTokens:maxTokens,maxTurns:4);
+        final context=ChatContext.build(system:system,turns:turns,context:contextSize,maxTokens:stepTokens,maxTurns:4);
         final output=StringBuffer();var completed=false;
         await for(final event in inference.stream({'model':inference.runtime.model,'messages':context.messages,
-          'stream':true,'options':{'num_predict':maxTokens,'temperature':0.2}},cancellation:token)){
+          'stream':true,'format':decisionSchema,'options':{'num_predict':stepTokens,'temperature':0.2}},cancellation:token)){
           final content=event['message']?['content'] as String? ?? '';
           output.write(content);
           if(output.length>32768){token.cancel();throw const FormatException('agent-output-limit');}

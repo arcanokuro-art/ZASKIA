@@ -169,7 +169,7 @@ class ModelRuntime {
       if (_cancelLocal) return;
       try { yield* _native.chat((body['messages'] as List).cast<Map<String, dynamic>>(),
         maxTokens:((body['options'] as Map)['num_predict'] as num).toInt(),
-        temperature:((body['options'] as Map)['temperature'] as num).toDouble()); } finally { _armIdle(); }
+        temperature:((body['options'] as Map)['temperature'] as num).toDouble(),schema:body['format'] is Map?Map<String,dynamic>.from(body['format'] as Map):null); } finally { _armIdle(); }
       return;
     }
     if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');

@@ -2,11 +2,11 @@ name: ZASKIA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [develop/flutter-ui-v0.1]
+    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
 permissions:
   contents: write
 concurrency:
-  group: zaskia-android-release
+  group: zaskia-android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   android:
@@ -41,7 +41,7 @@ jobs:
           cp -r assets/brand/android/mipmap-* android/app/src/main/res/
           echo 'dependencies { implementation("com.tom-roush:pdfbox-android:2.0.27.0") }' >> android/app/build.gradle.kts
       - name: Resolve dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Configure portable Android ARM64 CPU
         run: |
           python3 -m unittest discover -s test -p '*_test.py'

@@ -2,11 +2,11 @@ name: ZASKIA Debian package
 on:
   workflow_dispatch:
   push:
-    branches: [develop/flutter-ui-v0.1]
+    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
 permissions:
   contents: write
 concurrency:
-  group: zaskia-debian-release
+  group: zaskia-debian-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   debian:
@@ -36,7 +36,7 @@ jobs:
           flutter create --no-pub --platforms=linux --org com.zaskarstartup --project-name zaskia "$scaffold"
           cp -a "$scaffold/linux" linux
           sed -i 's/"zaskia"/"ZASKIA"/g; s/1280, 720/1100, 760/' linux/runner/my_application.cc
-          flutter pub get
+          flutter pub get --enforce-lockfile
       - name: Analyze and test
         run: |
           flutter analyze
@@ -95,6 +95,18 @@ jobs:
           dart run tool/linux_engine_smoke.dart /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
           python3 tool/cpu_baseline_smoke.py "$PWD/build/smoke-model.gguf"
           if pgrep -x llama-server; then echo 'Engine leaked after unloading'; exit 1; fi
+      - name: Verify real local agent file task
+        if: github.ref == 'refs/heads/codex/chat-agent-integration'
+        run: |
+          python3 tool/fetch_agent_fixture.py
+          ZASKIA_AGENT_FIXTURE="$PWD/build/agent-fixture.gguf" ZASKIA_AGENT_ENGINE=/usr/lib/zaskia/zaskia-engine ZASKIA_AGENT_REPORT="$PWD/build/agent-native-report.json" flutter test test/agent_native_integration_test.dart --reporter expanded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-native-evidence
+          path: |
+            build/agent-native-report.json
+            build/agent-fixture.json
       - uses: actions/upload-artifact@v4
         with:
           name: ZASKIA-Debian-amd64
@@ -103,6 +115,7 @@ jobs:
             ZASKIA-*-linux-amd64.deb.sha256
           if-no-files-found: error
       - name: Publish Debian prerelease
+        if: github.ref == 'refs/heads/develop/flutter-ui-v0.1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

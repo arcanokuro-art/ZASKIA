@@ -118,7 +118,7 @@ class LinuxTextEngine {
     }
   }
 
-  Stream<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages,{int maxTokens = 512,double temperature = 0.7}) async* {
+  Stream<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages,{int maxTokens = 512,double temperature = 0.7,Map<String,dynamic>? schema}) async* {
     if (_busy || _loading) throw StateError('El motor está ocupado.');
     if (loadedPath == null || _exitCode != null) throw StateError('Carga un modelo local primero.');
     _busy = true;
@@ -129,7 +129,7 @@ class LinuxTextEngine {
       final request = await client.postUrl(Uri.parse('http://127.0.0.1:$_port/v1/chat/completions'));
       request.headers.contentType = ContentType.json;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_key');
-      request.write(jsonEncode({'messages': messages, 'stream': true, 'max_tokens': maxTokens,'temperature':temperature,'stream_options':{'include_usage':true}}));
+      request.write(jsonEncode({'messages': messages, 'stream': true, 'max_tokens': maxTokens,'temperature':temperature,'stream_options':{'include_usage':true},if(schema!=null)'response_format':{'type':'json_object','schema':schema}}));
       final response = await request.close().timeout(const Duration(minutes: 3));
       if (response.statusCode != 200) {
         final error = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 10));
