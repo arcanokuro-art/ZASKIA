@@ -31,7 +31,7 @@ class AgentDecision {
     final value=jsonDecode(raw);
     if(value is! Map<String,dynamic>)throw const FormatException('decision-object');
     if(value['type']=='final'){
-      if(value.keys.any((k)=>!['type','answer'].contains(k))||value['answer'] is! String||(value['answer'] as String).trim().isEmpty)throw const FormatException('decision-final');
+      if(value.keys.any((k)=>!['type','answer'].contains(k))||value['answer'] is! String||((value['answer'] as String).trim().isEmpty||!RegExp(r'[0-9A-Za-z\u00C0-\uFFFF]').hasMatch(value['answer'] as String)))throw const FormatException('decision-final');
     }else if(value['type']=='tool'){
       if(value.keys.any((k)=>!['type','tool','arguments','reason'].contains(k))||value['tool'] is! String||value['arguments'] is! Map<String,dynamic>||value['reason'] is! String)throw const FormatException('decision-tool');
     }else{throw const FormatException('decision-kind');}
@@ -54,10 +54,11 @@ class AgentRunner {
   final int contextSize,maxTokens;
   final String instructions,memory;
   final void Function()? onChange;
-  static const decisionSchema=<String,dynamic>{
+  Map<String,dynamic> decisionSchema()=>{
     'oneOf':[
-      {'type':'object','properties':{'type':{'const':'final'},'answer':{'type':'string'}},'required':['type','answer'],'additionalProperties':false},
-      {'type':'object','properties':{'type':{'const':'tool'},'tool':{'type':'string'},'arguments':{'type':'object','additionalProperties':true},'reason':{'type':'string'}},'required':['type','tool','arguments','reason'],'additionalProperties':false},
+      for(final spec in tools.specs)
+        {'type':'object','properties':{'type':{'const':'tool'},'tool':{'const':spec.id},'arguments':spec.input,'reason':{'type':'string'}},'required':['type','tool','arguments','reason'],'additionalProperties':false},
+      {'type':'object','properties':{'type':{'const':'final'},'answer':{'type':'string','minLength':1}},'required':['type','answer'],'additionalProperties':false},
     ],
   };
   Cancellation? _token;
@@ -70,7 +71,8 @@ class AgentRunner {
   Future<void> run(AgentTask task)async{
     if(running)throw StateError('agent-busy');
     running=true;final token=Cancellation();_token=token;
-    final deadline=Timer(limits.timeout,token.cancel);
+    var timedOut=false;
+    final deadline=Timer(limits.timeout,(){timedOut=true;token.cancel();});
     var used=0,invalid=0;consumedTokens=0;
     final sharedBudget=budget??AgentBudget(limits.outputBudget);
     final turns=<Map<String,String>>[];
@@ -109,7 +111,7 @@ class AgentRunner {
         final context=ChatContext.build(system:system,turns:turns,context:contextSize,maxTokens:stepTokens,maxTurns:4);
         final output=StringBuffer();var completed=false;
         await for(final event in inference.stream({'model':inference.runtime.model,'messages':context.messages,
-          'stream':true,'format':decisionSchema,'options':{'num_predict':stepTokens,'temperature':0.2}},cancellation:token)){
+          'stream':true,'format':decisionSchema(),'options':{'num_predict':stepTokens,'temperature':0.2}},cancellation:token)){
           final content=event['message']?['content'] as String? ?? '';
           output.write(content);
           if(output.length>32768){token.cancel();throw const FormatException('agent-output-limit');}
@@ -123,14 +125,18 @@ class AgentRunner {
           invalid++;if(invalid>=2)throw const FormatException('agent-structured-output');
           turns.last['assistant']=text;
           observation='Invalid JSON decision. Return exactly one supported JSON object. No actions were executed.';
-          await _event(task,'format_error',{'iteration':iteration+1});continue;
+          await _event(task,'format_error',{'iteration':iteration+1,'response':text.length>4096?text.substring(0,4096):text});continue;
         }
         turns.last['assistant']=text;
         await _event(task,'decision',{'iteration':iteration+1,'decision':decision.data});
         token.check();
         if(decision.kind=='final'){
           task.answer=decision.data['answer'] as String;
-          task.status='completed';await _event(task,'final',{'answer':task.answer});return;
+          final observed=task.events.any((e){
+            if(e['type']!='tool_result'||e['result'] is! Map)return false;final result=e['result'] as Map;
+            return result['isError']!=true&&result['failed']!=true&&result['verified']!=false&&result['limited']!=true&&(!result.containsKey('exitCode')||result['exitCode']==0);
+          });
+          task.status=observed?'completed':'answer_only';await _event(task,'final',{'answer':task.answer,'hasToolEvidence':observed});return;
         }
         final id=decision.data['tool'] as String;
         final args=decision.data['arguments'] as Map<String,dynamic>;
@@ -154,8 +160,9 @@ class AgentRunner {
         }
       }
       task.status='limit';await store.save(task);
-    }on TaskCancelled{task.status='cancelled';await store.save(task);}
-    catch(error){task.status='error';await _event(task,'error',{'code':error is FormatException?error.message:error is StateError?error.message:error.runtimeType.toString()});}
+    }on TaskCancelled{task.status=timedOut?'limit':'cancelled';await store.save(task);}
+    catch(error){if(token.cancelled){task.status=timedOut?'limit':'cancelled';await store.save(task);}
+      else{task.status='error';await _event(task,'error',{'code':error is FormatException?error.message:error is StateError?error.message:error.runtimeType.toString()});}}
     finally{deadline.cancel();_token=null;running=false;onChange?.call();}
   }
 }

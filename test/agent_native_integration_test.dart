@@ -15,6 +15,7 @@ import 'package:zaskia/tools/tool_registry.dart';
 import 'package:zaskia/tools/workspace_tools.dart';
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
   final fixture=Platform.environment['ZASKIA_AGENT_FIXTURE'];
   test('real local model creates and verifies a real file with scoped tools',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-native-agent');
@@ -22,7 +23,7 @@ void main(){
     addTearDown(()=>root.delete(recursive:true));addTearDown(()=>state.delete(recursive:true));
     final settings=AppSettings(file:File('${state.path}/settings.json'));
     await settings.update({'context':4096,'maxTokens':256,'temperature':0.2,'threads':4,'allowNetwork':false,'requestTimeoutSeconds':180,'idleMinutes':0});
-    final runtime=ModelRuntime(settings:settings,engine:NativeTextEngine(linux:LinuxTextEngine(executable:Platform.environment['ZASKIA_AGENT_ENGINE'])))
+    final runtime=ModelRuntime(settings:settings,stateFile:File('${state.path}/runtime.json'),engine:NativeTextEngine(linux:LinuxTextEngine(executable:Platform.environment['ZASKIA_AGENT_ENGINE'])))
       ..localPath=fixture!
       ..useLocal=true;
     addTearDown(runtime.unloadLocal);

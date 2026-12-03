@@ -93,8 +93,21 @@ void main(){
     final task=AgentTask(id:store.newId(),project:'p',goal:'Saluda.',workspace:root.path);
     await AgentRunner(inference:InferenceBroker(runtime),tools:ToolRegistry(),store:store,approve:(_,a)async=>false,
       contextSize:1024,maxTokens:512).run(task);
-    expect(task.status,'completed');expect(task.answer,'Hola');
+    expect(task.status,'answer_only');expect(task.answer,'Hola');
     expect((runtime.requests.single['options'] as Map)['num_predict'],256);
+  });
+  test('a syntactic final response is not proof that a file action occurred',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-no-actions');addTearDown(()=>root.delete(recursive:true));
+    final runtime=ScriptRuntime(['{"type":"final","answer":"Done"}']);final store=TaskStore(root);
+    final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(root),Directory('${root.path}/backups')).register(tools);
+    final task=AgentTask(id:store.newId(),project:'p',goal:'Create hello.txt',workspace:root.path);
+    await AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,approve:(_,a)async=>true,contextSize:4096).run(task);
+    expect(task.status,'answer_only');expect(await File('${root.path}/hello.txt').exists(),false);
+    expect(()=>AgentDecision.parse('{"type":"final","answer":"{"}'),throwsFormatException);
+    final branches=AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,approve:(_,a)async=>false).decisionSchema()['oneOf'] as List;
+    expect(branches.length,tools.specs.length+1);
+    final write=branches.cast<Map>().singleWhere((s)=>(s['properties'] as Map)['tool']?['const']=='files.write');
+    expect((write['properties'] as Map)['arguments'],tools.spec('files.write').input);
   });
   test('interrupted tasks recover as interrupted, never replaying effects',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-recover');addTearDown(()=>root.delete(recursive:true));

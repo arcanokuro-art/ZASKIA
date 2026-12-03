@@ -6,6 +6,16 @@ import 'package:zaskia/runtime/model_runtime.dart';
 import 'package:zaskia/settings/app_settings.dart';
 
 void main() {
+  test('runtime persistence can be isolated without path provider or corrupting preferences',()async{
+    final root=await Directory.systemTemp.createTemp('runtime-state');addTearDown(()=>root.delete(recursive:true));
+    final preferences=AppSettings(file:File('${root.path}/preferences.json'));
+    await preferences.set('context',1024);
+    final state=File('${root.path}/isolated/runtime.json');
+    final runtime=ModelRuntime(settings:preferences,stateFile:state);
+    await runtime.unloadLocal();
+    expect((jsonDecode(await state.readAsString()) as Map)['useLocal'],false);
+    expect((jsonDecode(await preferences.file!.readAsString()) as Map)['context'],1024);
+  });
   test('lists models and consumes streamed chat from an HTTP engine', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

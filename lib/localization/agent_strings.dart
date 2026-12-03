@@ -79,7 +79,9 @@ const agentStrings = <String,Map<String,String>>{
     "¿Eliminar registro de tarea?": "Delete task record?",
     "Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.": "The record and its backups will be deleted. Workspace files will be kept.",
     "Exportar memoria del proyecto": "Export project memory",
-    "Detén la tarea antes de cambiar de pantalla.": "Stop the task before changing screens."
+    "Detén la tarea antes de cambiar de pantalla.": "Stop the task before changing screens.",
+    "Respuesta sin acciones": "Answer without actions",
+    "Respuesta del modelo": "Model response"
   },
   "zh": {
     "Modo Chat": "聊天模式",
@@ -161,7 +163,9 @@ const agentStrings = <String,Map<String,String>>{
     "¿Eliminar registro de tarea?": "删除任务记录？",
     "Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.": "将删除记录及其备份。工作文件将保留。",
     "Exportar memoria del proyecto": "导出项目记忆",
-    "Detén la tarea antes de cambiar de pantalla.": "切换屏幕前请停止任务。"
+    "Detén la tarea antes de cambiar de pantalla.": "切换屏幕前请停止任务。",
+    "Respuesta sin acciones": "仅回复，未执行操作",
+    "Respuesta del modelo": "模型回复"
   },
   "ko": {
     "Modo Chat": "채팅 모드",
@@ -243,7 +247,9 @@ const agentStrings = <String,Map<String,String>>{
     "¿Eliminar registro de tarea?": "작업 기록을 삭제할까요?",
     "Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.": "기록과 백업을 삭제합니다. 작업 파일은 유지됩니다.",
     "Exportar memoria del proyecto": "프로젝트 메모리 내보내기",
-    "Detén la tarea antes de cambiar de pantalla.": "화면을 전환하기 전에 작업을 중지하세요."
+    "Detén la tarea antes de cambiar de pantalla.": "화면을 전환하기 전에 작업을 중지하세요.",
+    "Respuesta sin acciones": "작업 없이 응답",
+    "Respuesta del modelo": "모델 응답"
   },
   "ja": {
     "Modo Chat": "チャットモード",
@@ -325,7 +331,9 @@ const agentStrings = <String,Map<String,String>>{
     "¿Eliminar registro de tarea?": "タスクの記録を削除しますか？",
     "Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.": "記録とそのバックアップを削除します。作業ファイルは保持されます。",
     "Exportar memoria del proyecto": "プロジェクトのメモリを書き出す",
-    "Detén la tarea antes de cambiar de pantalla.": "画面を切り替える前にタスクを停止してください。"
+    "Detén la tarea antes de cambiar de pantalla.": "画面を切り替える前にタスクを停止してください。",
+    "Respuesta sin acciones": "操作を伴わない回答",
+    "Respuesta del modelo": "モデルの回答"
   },
   "fr": {
     "Modo Chat": "Mode discussion",
@@ -407,6 +415,8 @@ const agentStrings = <String,Map<String,String>>{
     "¿Eliminar registro de tarea?": "Supprimer l’historique de la tâche ?",
     "Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.": "L’historique et ses sauvegardes seront supprimés. Les fichiers de travail seront conservés.",
     "Exportar memoria del proyecto": "Exporter la mémoire du projet",
-    "Detén la tarea antes de cambiar de pantalla.": "Arrêtez la tâche avant de changer d’écran."
+    "Detén la tarea antes de cambiar de pantalla.": "Arrêtez la tâche avant de changer d’écran.",
+    "Respuesta sin acciones": "Réponse sans action",
+    "Respuesta del modelo": "Réponse du modèle"
   }
 };

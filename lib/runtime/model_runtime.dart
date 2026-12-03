@@ -12,8 +12,9 @@ import '../hardware/hardware_snapshot.dart';
 import '../diagnostics/diagnostic_log.dart';
 
 class ModelRuntime {
-  ModelRuntime({AppSettings? settings,NativeTextEngine? engine}):_preferences=settings ?? AppSettings.instance,_native=engine??_sharedNative;
+  ModelRuntime({AppSettings? settings,NativeTextEngine? engine,File? stateFile}):_preferences=settings ?? AppSettings.instance,_native=engine??_sharedNative,_stateFile=stateFile;
   final AppSettings _preferences;
+  final File? _stateFile;
   static final _sharedNative = NativeTextEngine();
   final NativeTextEngine _native;
   bool _streaming=false;
@@ -86,7 +87,7 @@ class ModelRuntime {
   String model = '';
   HttpClient? _generation;
 
-  Future<File> _settings() async => File(
+  Future<File> _settings() async => _stateFile ?? File(
     '${(await getApplicationSupportDirectory()).path}/runtime.json',
   );
 
@@ -115,6 +116,7 @@ class ModelRuntime {
 
   Future<void> save() async {
     final file = await _settings();
+    await file.parent.create(recursive:true);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(jsonEncode({'address': address, 'model': model, 'useLocal': useLocal, 'localPath': localPath}), flush: true);
     await temporary.rename(file.path);

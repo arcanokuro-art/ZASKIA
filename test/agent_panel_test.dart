@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'support/script_runtime.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,26 @@ void main(){
       await tester.pumpWidget(const SizedBox());
     });
   }
+  testWidgets('backgrounding cancels a pending approval without writing the file',(tester)async{
+    final dir=Directory.systemTemp.createTempSync('zaskia-background');addTearDown(()=>dir.deleteSync(recursive:true));
+    final runtime=ScriptRuntime(['{"type":"tool","tool":"files.write","arguments":{"path":"hola.txt","content":"Hola"},"reason":"Save"}'])
+      ..model='fixture'..address='http://127.0.0.1:11434';
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:AgentPanel(runtime:runtime,project:'p',directory:dir,sandboxProbe:(_)async=>false))));
+    for(var n=0;n<40;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
+    await tester.enterText(find.byType(TextField).first,'Crea hola.txt');
+    await tester.ensureVisible(find.text('Iniciar tarea'));await tester.tap(find.text('Iniciar tarea'));
+    for(var n=0;n<100&&find.byType(AlertDialog).evaluate().isEmpty;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
+    await tester.pumpAndSettle();expect(find.byType(AlertDialog),findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pumpAndSettle();
+    for(var n=0;n<40;n++){await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));await tester.pump();}
+    expect(find.byType(AlertDialog),findsNothing);
+    final files=Directory('${dir.path}/agent/tasks').listSync().whereType<File>().where((f)=>f.path.endsWith('.json')).toList();
+    expect(files.length,1);final task=jsonDecode(files.single.readAsStringSync()) as Map;
+    expect(task['status'],'cancelled');expect(File('${task['workspace']}/hola.txt').existsSync(),false);
+    await tester.pumpWidget(const SizedBox());tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
   test('all agent translations provide the same keys in all five secondary languages',(){
     final keys=agentStrings['en']!.keys.toSet();
     for(final language in ['zh','ko','ja','fr']){

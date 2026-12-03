@@ -35,7 +35,7 @@ class AgentPanel extends StatefulWidget {
   final Future<bool> Function(WorkspaceAccess)? sandboxProbe;
   @override State<AgentPanel> createState()=>_AgentPanelState();
 }
-class _AgentPanelState extends State<AgentPanel> {
+class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
   final _goal=TextEditingController();
   TaskStore? _store;
   Directory? _root,_workspace;
@@ -49,11 +49,12 @@ class _AgentPanelState extends State<AgentPanel> {
   bool _allowReads=false,_analyst=false,_terminal=false;
   bool _terminalAvailable=false,_mcp=false;
   Cancellation? _preparing;
+  BuildContext? _approvalContext;
   final _lifecycle=Cancellation();
   String? _error;
   String get _scope=>sha256.convert(utf8.encode(widget.project)).toString();
   bool get _busy=>_starting||_runner?.running==true;
-  @override void initState(){super.initState();_initialize();}
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_initialize();}
   Future<void> _initialize()async{
     try{
       final support=widget.directory??await getApplicationSupportDirectory();
@@ -68,7 +69,15 @@ class _AgentPanelState extends State<AgentPanel> {
       if(mounted)setState(()=>_tasks=tasks);
     }catch(_){if(mounted)setState(()=>_error='No se pudo abrir el espacio de trabajo.');}
   }
-  @override void dispose(){_lifecycle.cancel();_scheduleTimer?.cancel();_preparing?.cancel();_runner?.cancel();_goal.dispose();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);_lifecycle.cancel();_scheduleTimer?.cancel();_preparing?.cancel();_runner?.cancel();_goal.dispose();super.dispose();}
+  void _cancelTask(){
+    _preparing?.cancel();_runner?.cancel();
+    final approval=_approvalContext;_approvalContext=null;
+    if(approval!=null&&approval.mounted&&ModalRoute.of(approval)?.isCurrent==true)Navigator.of(approval).pop(false);
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if((state==AppLifecycleState.paused||state==AppLifecycleState.hidden)&&!AppSettings.instance.get<bool>('backgroundWork'))_cancelTask();
+  }
   Future<void> _chooseFolder()async{
     final folder=await FilePicker.platform.getDirectoryPath(dialogTitle:S.t('Carpeta de trabajo'));
     if(folder==null||!mounted)return;
@@ -82,7 +91,7 @@ class _AgentPanelState extends State<AgentPanel> {
   };
   Future<bool> _approve(ToolSpec tool,Map<String,dynamic> args)async{
     if(!mounted)return false;
-    final decision=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx)=>AlertDialog(
+    final decision=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx){_approvalContext=ctx;return AlertDialog(
       title:Text(S.t('Permitir esta acción')),
       content:SizedBox(width:560,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(S.t(toolName(tool.id)),style:Theme.of(ctx).textTheme.titleMedium),
@@ -91,11 +100,11 @@ class _AgentPanelState extends State<AgentPanel> {
         if(tool.risk!=ToolRisk.read)...[const SizedBox(height:12),Text(S.t('Esta acción puede modificar archivos. Revisa el contenido antes de permitirla.'))],
       ]))),
       actions:[
-        TextButton(onPressed:(){_runner?.cancel();Navigator.pop(ctx,false);},child:Text(S.t('Detener tarea'))),
+        TextButton(onPressed:_cancelTask,child:Text(S.t('Detener tarea'))),
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(S.t('Denegar'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(S.t('Permitir una vez'))),
       ],
-    ));return decision==true&&mounted;
+    );});_approvalContext=null;return decision==true&&mounted;
   }
   Future<void> _start({AgentTask? resume,String? scheduledGoal})async{
     if(_busy||_store==null||_workspace==null)return;
@@ -180,7 +189,7 @@ class _AgentPanelState extends State<AgentPanel> {
     });delay.dispose();repeat.dispose();
   }
   String status(String value)=>switch(value){
-    'running'=>'Trabajando…','approval'=>'Esperando permiso','completed'=>'Tarea finalizada',
+    'answer_only'=>'Respuesta sin acciones','running'=>'Trabajando…','approval'=>'Esperando permiso','completed'=>'Tarea finalizada',
     'cancelled'=>'Tarea detenida','interrupted'=>'Tarea interrumpida','denied'=>'Permiso denegado',
     'limit'=>'Se alcanzó el límite de la tarea','error'=>'No se pudo completar la tarea',_=>'Lista para comenzar',
   };
@@ -205,7 +214,7 @@ class _AgentPanelState extends State<AgentPanel> {
       decoration:InputDecoration(labelText:S.t('¿Qué quieres lograr?'),hintText:S.t('Por ejemplo: crea una lista de estudio y guárdala en un archivo.'),border:const OutlineInputBorder())),
     Wrap(spacing:8,runSpacing:8,children:[
       FilledButton.icon(onPressed:_busy||_store==null?null:()=>_start(),icon:const Icon(Icons.play_arrow),label:Text(S.t('Iniciar tarea'))),
-      if(_busy)OutlinedButton.icon(onPressed:(){_preparing?.cancel();_runner?.cancel();},icon:const Icon(Icons.stop),label:Text(S.t('Detener tarea'))),
+      if(_busy)OutlinedButton.icon(onPressed:_cancelTask,icon:const Icon(Icons.stop),label:Text(S.t('Detener tarea'))),
     ]),
     ExpansionTile(title:Text(S.t('Opciones avanzadas')),children:[
     SwitchListTile(contentPadding:EdgeInsets.zero,value:_mcp,onChanged:_busy?null:(value)=>setState(()=>_mcp=value),title:Text(S.t('Herramientas MCP locales')),subtitle:Text(S.t('Cada llamada requiere permiso. El servidor tiene sus propios accesos.'))),
@@ -241,7 +250,7 @@ class _AgentPanelState extends State<AgentPanel> {
       ]),
       ExpansionTile(title:Text(S.t('Actividad de la tarea')),children:[
         for(final e in _selected!.events)ListTile(dense:true,
-          title:Text(e['tool'] is String?S.t(toolName(e['tool'] as String)):S.t(e['type']=='final'?'Tarea finalizada':e['type']=='decision'?'Siguiente paso':'Comprobación')),
+          title:Text(e['tool'] is String?S.t(toolName(e['tool'] as String)):S.t(e['type']=='final'?'Respuesta del modelo':e['type']=='decision'?'Siguiente paso':'Comprobación')),
           subtitle:Text(e['type']=='tool_result'?S.t('Resultado recibido'):e['type']=='tool_error'?S.t('La herramienta no completó la acción'):e['at']?.toString()??'')),
       ]),
     ],
