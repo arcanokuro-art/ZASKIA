@@ -60,7 +60,7 @@ class WorkspaceTools {
         token.check();await temporary.rename(path);
         final after=digest(await File(path).readAsBytes());
         if(after!=digest(bytes))throw const FileSystemException('file-verification');
-        return {'path':relative,'bytes':bytes.length,'sha256':after,'verified':true,if(before!=null)'backup':before};
+        return {'verified':true,'path':relative,'bytes':bytes.length,'sha256':after,if(before!=null)'backup':before};
       }finally{if(await scratch.exists())await scratch.delete(recursive:true);}
     });
     registry.register(ToolSpec('files.mkdir','Create one directory; parent must exist.',

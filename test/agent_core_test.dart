@@ -87,6 +87,15 @@ void main(){
     await AgentRunner(inference:InferenceBroker(runtime),tools:ToolRegistry(),store:store,approve:(_,a)async=>false).run(task);
     expect(task.status,'error');expect(task.events.where((e)=>e['type']=='tool_start'),isEmpty);
   });
+  test('compact protocol can complete a bounded task in a 1024-token context',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-compact');addTearDown(()=>root.delete(recursive:true));
+    final runtime=ScriptRuntime(['{"type":"final","answer":"Hola"}']);final store=TaskStore(root);
+    final task=AgentTask(id:store.newId(),project:'p',goal:'Saluda.',workspace:root.path);
+    await AgentRunner(inference:InferenceBroker(runtime),tools:ToolRegistry(),store:store,approve:(_,a)async=>false,
+      contextSize:1024,maxTokens:512).run(task);
+    expect(task.status,'completed');expect(task.answer,'Hola');
+    expect((runtime.requests.single['options'] as Map)['num_predict'],256);
+  });
   test('interrupted tasks recover as interrupted, never replaying effects',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-recover');addTearDown(()=>root.delete(recursive:true));
     final store=TaskStore(root);final task=AgentTask(id:store.newId(),project:'p',goal:'x',workspace:'x',status:'running');
