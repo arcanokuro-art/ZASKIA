@@ -6,6 +6,7 @@ on:
     paths-ignore: ['docs/**', 'licenses/**', '*.md']
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: zaskia-debian-${{ github.ref }}
   cancel-in-progress: true
@@ -129,3 +130,9 @@ jobs:
           version="$(awk '/^version: / {print $2}' pubspec.yaml)"
           export TAG="v${version%+*}"
           python3 packaging/linux/publish.py
+
+      - name: Publish fully verified integration pilot
+        if: github.ref == 'refs/heads/codex/chat-agent-integration'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/linux/publish_pilot.py

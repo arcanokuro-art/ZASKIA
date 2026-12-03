@@ -233,6 +233,7 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
       const SizedBox(height:24),Text(S.t(status(_selected!.status)),style:Theme.of(context).textTheme.titleMedium),
       if(_busy)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator()),
       if(_selected!.status=='error')Padding(padding:const EdgeInsets.only(top:12),child:Text(S.t('La IA debe poder seguir pasos estructurados. Puedes probar otro modelo o ampliar el contexto en los ajustes.'))),
+      if(_selected!.status=='answer_only')Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(S.t('El modelo respondió, pero no ejecutó acciones.'))),
       if(_selected!.answer.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:16),child:MarkdownBody(data:_selected!.answer,selectable:true)),
       for(final e in _selected!.events.where((e)=>e['type']=='tool_result'&&e['tool']=='files.write'&&(e['result'] as Map?)?['verified']==true&&(e['result'] as Map?)?['path'] is String))
         ListTile(leading:const Icon(Icons.task_alt),title:Text((e['result'] as Map)['path'] as String),subtitle:Text(S.t('Resultado comprobado en disco')),

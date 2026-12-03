@@ -81,7 +81,8 @@ const agentStrings = <String,Map<String,String>>{
     "Exportar memoria del proyecto": "Export project memory",
     "Detén la tarea antes de cambiar de pantalla.": "Stop the task before changing screens.",
     "Respuesta sin acciones": "Answer without actions",
-    "Respuesta del modelo": "Model response"
+    "Respuesta del modelo": "Model response",
+    "El modelo respondió, pero no ejecutó acciones.": "The model replied but did not perform any actions."
   },
   "zh": {
     "Modo Chat": "聊天模式",
@@ -165,7 +166,8 @@ const agentStrings = <String,Map<String,String>>{
     "Exportar memoria del proyecto": "导出项目记忆",
     "Detén la tarea antes de cambiar de pantalla.": "切换屏幕前请停止任务。",
     "Respuesta sin acciones": "仅回复，未执行操作",
-    "Respuesta del modelo": "模型回复"
+    "Respuesta del modelo": "模型回复",
+    "El modelo respondió, pero no ejecutó acciones.": "模型已回复，但未执行任何操作。"
   },
   "ko": {
     "Modo Chat": "채팅 모드",
@@ -249,7 +251,8 @@ const agentStrings = <String,Map<String,String>>{
     "Exportar memoria del proyecto": "프로젝트 메모리 내보내기",
     "Detén la tarea antes de cambiar de pantalla.": "화면을 전환하기 전에 작업을 중지하세요.",
     "Respuesta sin acciones": "작업 없이 응답",
-    "Respuesta del modelo": "모델 응답"
+    "Respuesta del modelo": "모델 응답",
+    "El modelo respondió, pero no ejecutó acciones.": "모델이 응답했지만 작업은 실행하지 않았습니다."
   },
   "ja": {
     "Modo Chat": "チャットモード",
@@ -333,7 +336,8 @@ const agentStrings = <String,Map<String,String>>{
     "Exportar memoria del proyecto": "プロジェクトのメモリを書き出す",
     "Detén la tarea antes de cambiar de pantalla.": "画面を切り替える前にタスクを停止してください。",
     "Respuesta sin acciones": "操作を伴わない回答",
-    "Respuesta del modelo": "モデルの回答"
+    "Respuesta del modelo": "モデルの回答",
+    "El modelo respondió, pero no ejecutó acciones.": "モデルは回答しましたが、操作は実行していません。"
   },
   "fr": {
     "Modo Chat": "Mode discussion",
@@ -417,6 +421,7 @@ const agentStrings = <String,Map<String,String>>{
     "Exportar memoria del proyecto": "Exporter la mémoire du projet",
     "Detén la tarea antes de cambiar de pantalla.": "Arrêtez la tâche avant de changer d’écran.",
     "Respuesta sin acciones": "Réponse sans action",
-    "Respuesta del modelo": "Réponse du modèle"
+    "Respuesta del modelo": "Réponse du modèle",
+    "El modelo respondió, pero no ejecutó acciones.": "Le modèle a répondu, mais n’a effectué aucune action."
   }
 };
