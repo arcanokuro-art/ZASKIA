@@ -28,3 +28,15 @@ Se debe versionar el lock verificado de esta integración y ampliar inventario G
 MIT/BSD suelen exigir conservación de avisos; Apache-2.0 también cubre avisos/modificaciones y patentes; LGPL puede exigir relink/fuentes de modificaciones según modo de distribución; GPL/AGPL pueden imponer copyleft y, en AGPL, condiciones de interacción por red. Estas son orientaciones de revisión, no una certificación de todas las combinaciones. No se distribuirán componentes nuevos GPL/LGPL/AGPL sin analizar la revisión y la forma de integración concreta.
 
 Modelos: pesos, cuantizaciones, datasets y permisos comerciales se comprueban por repositorio/revisión, no por formato GGUF ni por licencia del ejecutor. No se redistribuyen pesos en esta implementación. Marca: recursos aportados por Zaskar; no se reutilizan logotipos de competidores ni Nebula.
+
+## Evidencia obtenida en la rama de integración
+
+El flujo de base `47211236327` terminó correctamente y produjo 80 componentes Dart/Flutter resueltos (13 dependencias directas de ejecución y 3 de desarrollo; el resto son transitivas o componentes de SDK). El lock verificado se incorpora al repositorio y los flujos lo exigen. `docs/sbom-baseline.cdx.json` preserva ese inventario; cada nueva ejecución genera su SBOM, grafo y evidencias en el artefacto `chat-agent-audit`.
+
+Las tres carpetas de SDK `flutter_localizations`, `flutter_test` y `flutter_web_plugins` no traen LICENSE individual. No se ocultó esa falta en el SBOM: se conserva la marca de revisión y se aporta `licenses/flutter-framework-LICENSE`, de Flutter 3.32.8 / revisión `edada7c56edf4a183c1735310e123c7f923584f1`, como evidencia de la licencia del framework. El extenso aviso del motor (`sky_engine`) se conserva en el artefacto y en los avisos generados por Flutter, sin duplicarlo como código propio.
+
+Los nuevos flujos recopilan hashes de bibliotecas realmente empaquetadas, metadatos del entorno Debian y el grafo Gradle `releaseRuntimeClasspath` de Android. Estos inventarios amplían la trazabilidad; no equivalen a una certificación legal de cada licencia transitiva Maven/JNI. La distribución comercial, los pesos de cada modelo y las marcas siguen requiriendo la revisión correspondiente de sus revisiones reales.
+
+El modelo de prueba de CI es `Qwen/Qwen2.5-0.5B-Instruct-GGUF`, revisión `9217f5db79a29953eb74d5343926648285ec7e67`, archivo `qwen2.5-0.5b-instruct-q4_k_m.gguf`. El metadato oficial de esa revisión declara `apache-2.0`. Se comprueban tamaño y SHA-256 mediante el objeto LFS, se registra la evidencia y no se incluyen los pesos en APK o DEB. Esta licencia no se generaliza a otros modelos Qwen ni a todas sus variantes.
+
+La terminal invoca bubblewrap y prlimit como herramientas del sistema, sin copiar su código al núcleo Dart. Sus paquetes, licencias y avisos se mantienen mediante Debian; no se declara que la licencia MIT de llama.cpp cubra estas herramientas. El perfil MCP se implementa directamente en Dart a partir de la especificación citada, sin incorporar SDKs de terceros.

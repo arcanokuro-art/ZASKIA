@@ -52,3 +52,11 @@ Android (0.14.1): `tool/android/configure_cpu.py` adapta la dependencia fijada a
 ARMv8-A sin requisitos incondicionales CRC/dot-product. La configuración es
 idempotente y falla si cambia la estructura del plugin. Esto no reemplaza las
 pruebas físicas por fabricante, versión de Android y modelo.
+
+## Piloto Chat + Agente (rama de integración)
+
+La rama `codex/chat-agent-integration` añade un selector de modo en el encabezado, manteniendo la misma IA y la identidad visual. El agente puede completar tareas acotadas con archivos, pedir permisos, verificar escrituras y conservar un historial. Incluye habilidades, memoria del proyecto y un analista secuencial de solo lectura.
+
+La terminal requiere aislamiento Linux efectivo y no tiene red. MCP empieza con un perfil local limitado; la programación de tareas funciona únicamente con la pantalla del agente abierta y activa. No se promete equivalencia de terminal en Android ni compatibilidad de cualquier modelo.
+
+Estado, límites y evidencia: [seguimiento](docs/IMPLEMENTATION_STATUS.md), [diseño](docs/AGENT_DESIGN.md), [auditoría](docs/ARCHITECTURE_AUDIT.md) y [licencias](docs/LICENSE_AUDIT.md). El piloto se revisa en el PR #1; los instaladores son artefactos de CI de esa rama, no una publicación comercial.

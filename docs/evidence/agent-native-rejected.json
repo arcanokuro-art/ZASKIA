@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "goal": "Create a file hello.txt containing exactly Hola ZASKIA. First call files.write with path hello.txt and content Hola ZASKIA. Then call files.read with path hello.txt to verify. Finally return a final JSON answer.",
+  "status": "error",
+  "answer": "",
+  "events": [
+    {
+      "at": "2026-12-03T23:32:13.540577Z",
+      "type": "format_error",
+      "iteration": 1,
+      "response": "{\"type\":\"final\",\"answer\":\"{\" }"
+    },
+    {
+      "at": "2026-12-03T23:32:14.310909Z",
+      "type": "error",
+      "code": "agent-structured-output"
+    }
+  ],
+  "model": "agent-fixture.gguf",
+  "skill": "",
+  "validation": {
+    "chatMs": 10563,
+    "chatMetrics": {
+      "loadMs": 10147,
+      "firstTokenMs": 10404,
+      "tokens": 10,
+      "evaluationNs": 164608000.0
+    },
+    "agentMs": 3121,
+    "hardware": {
+      "os": "linux",
+      "abi": "linux_x64",
+      "architecture": "x86-64",
+      "logicalCores": 4,
+      "usableCores": 4,
+      "processor": "AMD EPYC 7763 64-Core Processor",
+      "totalMemoryBytes": 16765374464,
+      "availableMemoryBytes": 14878924800,
+      "cpuFeatures": [
+        "avx",
+        "avx2",
+        "fma",
+        "sse4_2"
+      ],
+      "memoryLimited": false,
+      "capturedAt": "2026-12-03T23:32:11.211355Z"
+    },
+    "sameModelStillLoaded": true
+  },
+  "sourceRun": 47227454570,
+  "sourceArtifact": 15785061346,
+  "sourceCommit": "c9929ae0d901e54924c604a5f64bafc1d5e203a0",
+  "fixture": {
+    "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "bytes": 491400032,
+    "license": "apache-2.0",
+    "redistributed": false
+  },
+  "interpretation": "Real HTTP and cleanup succeeded. Punctuation-only final decisions were rejected; the task was not falsely marked completed. The model still did not execute tools with abstract instructions."
+}

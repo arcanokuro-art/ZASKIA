@@ -1,0 +1,63 @@
+{
+  "sourceRun": 47219347509,
+  "sourceArtifact": 15781507548,
+  "sourceCommit": "4db9202fe5b9e4b3af0ade310876cfd6f57103f8",
+  "fixture": {
+    "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "bytes": 491400032,
+    "license": "apache-2.0",
+    "redistributed": false
+  },
+  "observedTaskStatus": "completed",
+  "observedAnswer": "{",
+  "observedEvents": [
+    {
+      "at": "2026-12-03T22:51:18.045340Z",
+      "type": "decision",
+      "iteration": 1,
+      "decision": {
+        "type": "final",
+        "answer": "{"
+      }
+    },
+    {
+      "at": "2026-12-03T22:51:18.048010Z",
+      "type": "final",
+      "answer": "{"
+    }
+  ],
+  "validation": {
+    "chatMs": 8714,
+    "chatMetrics": {
+      "loadMs": 8357,
+      "firstTokenMs": 8549,
+      "tokens": 10,
+      "evaluationNs": 170783000.0
+    },
+    "agentMs": 2180,
+    "hardware": {
+      "os": "linux",
+      "abi": "linux_x64",
+      "architecture": "x86-64",
+      "logicalCores": 4,
+      "usableCores": 4,
+      "processor": "AMD EPYC 9V74 80-Core Processor",
+      "totalMemoryBytes": 16765374464,
+      "availableMemoryBytes": 14842089472,
+      "cpuFeatures": [
+        "avx",
+        "avx2",
+        "avx512f",
+        "fma",
+        "sse4_2"
+      ],
+      "memoryLimited": false,
+      "capturedAt": "2026-12-03T22:51:15.864022Z"
+    },
+    "sameModelStillLoaded": true
+  },
+  "interpretation": "The model returned a syntactically valid final decision containing punctuation, without tool_start or tool_result. The runner incorrectly accepted completion. The real file assertion failed; no passing claim is made."
+}

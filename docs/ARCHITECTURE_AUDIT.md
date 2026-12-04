@@ -31,3 +31,8 @@ El soporte nativo existente solo admite Linux x86-64 y Android ARM64. Windows/ma
 6. Terminal solamente con aislamiento verificable. MCP, servicios y automatización se incorporan según permisos y soporte real; las credenciales y pruebas físicas no pueden inventarse.
 
 Rendimiento base: existen métricas y protocolo `zaskia-text-128-v1`, pero no se midieron RAM/temperatura/tokens/s del equipo del usuario en esta auditoría. No se atribuye el registro de 155 s a una causa sin mediciones. El modelo diminuto de CI prueba integración, no calidad de un agente ni rendimiento en 4 GB.
+
+
+## Resultado de la continuación
+
+Se conserva esta auditoría como descripción de la base. La implementación posterior y sus límites están en `AGENT_DESIGN.md` e `IMPLEMENTATION_STATUS.md`. La corrección del fallo real incluye: rechazo de final sin acciones, decisiones restringidas a herramientas y versiones observadas, objetivo persistente sin repetir órdenes, errores de archivo accionables, lectura independiente posterior a escritura y estado de pruebas aislado sin interceptar HTTP real. `VALIDATION_020.md` enlaza los trabajos y las evidencias antes/después. La integración no modifica las ramas estables ni amplía permisos de carpetas o terminal.
