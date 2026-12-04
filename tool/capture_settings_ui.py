@@ -27,9 +27,13 @@ with tempfile.TemporaryDirectory(prefix='zaskia-ui-') as private:
                 if ids:break
                 time.sleep(.2)
             if not ids:raise RuntimeError('no native application window')
-            window=ids[-1]
+            def area(window_id):
+                info=dict(line.split('=',1) for line in command('xdotool','getwindowgeometry','--shell',window_id).splitlines() if '=' in line)
+                return int(info['WIDTH'])*int(info['HEIGHT'])
+            window=max(ids,key=area)
             subprocess.run(['xdotool','windowsize',window,'1366','900','windowmove',window,'0','0'],check=True,timeout=10)
-            time.sleep(3);capture('home')
+            subprocess.run(['xdotool','windowfocus',window],check=True,timeout=10)
+            time.sleep(8);capture('home')
             click(34,860);capture('settings-general')
             click(120,230);capture('settings-appearance')
             click(95,870);capture('settings-help')
