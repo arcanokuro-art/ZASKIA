@@ -386,8 +386,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         catch(e){await DiagnosticLog.record('project-memory',e);}
       }
       if(settings.get<bool>('remember') && settings.get<String>('memory').isNotEmpty) system.writeln('\nUser-provided memory: ${settings.get<String>('memory')}');
-      final language=settings.get<String>('responseLanguage');
-      if(language!='auto')system.writeln('\nRespond in: $language');
       final text=message.text;
       final attachments=message.attachments;
       final material = StringBuffer();

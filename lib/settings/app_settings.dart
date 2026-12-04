@@ -17,7 +17,7 @@ class AppSettings extends ChangeNotifier {
     'comfyAddress': 'http://127.0.0.1:8188', 'voiceAddress': 'http://127.0.0.1:8080',
     'speechModel': '', 'transcriptionModel': '', 'voiceName': 'alloy',
     'idleMinutes': 10, 'backgroundWork': false, 'systemPrompt': '',
-    'responseLanguage': 'auto', 'enterSends': false, 'remember': false, 'memory': '',
+    'enterSends': false, 'remember': false, 'memory': '',
     'startup': 'last', 'lastProject': '', 'autoLoad': false,
     'allowNetwork': true, 'allowAttachments': true, 'largeDownloadMB': 1000,
     'maxDownloads':1, 'backupHours': 0, 'lastBackup': 0, 'profile': 'balanced', 'customProfiles': <dynamic>[],
@@ -58,7 +58,6 @@ class AppSettings extends ChangeNotifier {
     if (!['es','en','zh','ko','ja','fr'].contains(result['language'])) result['language'] = 'es';
     if (!['system','light','dark'].contains(result['theme'])) result['theme'] = 'system';
     if (!['last','new'].contains(result['startup'])) result['startup'] = 'last';
-    if (!['auto','es','en','zh','ko','ja','fr'].contains(result['responseLanguage'])) result['responseLanguage'] = 'auto';
     result['modelFolders']=(result['modelFolders'] as List).whereType<String>().where((p)=>p.isNotEmpty).toSet().toList();
     final profiles = result['customProfiles'] as List;
     result['customProfiles'] = [for(final p in profiles.take(50))

@@ -1,3 +1,4 @@
+import '../widgets/form_label.dart';
 import 'package:flutter/material.dart';
 import '../localization/strings.dart';
 import '../settings/app_settings.dart';
@@ -19,9 +20,9 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
     catch(_){if(mounted)setState(()=>_status='No se pudo guardar.');}
     finally{if(mounted)setState(()=>_busy=false);}
   }
-  Widget _number(String key,String label,int min,int max)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextFormField(
+  Widget _number(String key,String label,int min,int max)=>FormLabel(label:S.t(label),child:TextFormField(
     key:ValueKey('$key-${s.snapshot[key]}'),initialValue:'${s.snapshot[key]}',enabled:!_busy,keyboardType:TextInputType.number,
-    decoration:InputDecoration(labelText:S.t(label),helperText:'$min – $max',border:const OutlineInputBorder()),
+    decoration:InputDecoration(helperText:'$min – $max',border:const OutlineInputBorder()),
     onFieldSubmitted:(value){final n=int.tryParse(value);if(n!=null&&n>=min&&n<=max)_set(key,n);},
   ));
   @override

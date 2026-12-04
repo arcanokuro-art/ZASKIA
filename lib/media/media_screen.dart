@@ -1,3 +1,4 @@
+import '../widgets/form_label.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -126,8 +127,8 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
       if(mounted)setState(()=>_status='${S.t('Guardado')}: ${target.path}');
     }catch(e){if(mounted)setState(()=>_status=e.toString());}
   }
-  Widget _field(TextEditingController c,String label,{int lines=1})=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextField(controller:c,enabled:!_busy,maxLines:lines,decoration:InputDecoration(labelText:S.t(label),border:const OutlineInputBorder())));
-  Widget _dimension(String label,int value,ValueChanged<int> onChanged)=>DropdownButtonFormField<int>(value:value,decoration:InputDecoration(labelText:S.t(label)),items:[for(final n in [256,512,768,1024])DropdownMenuItem(value:n,child:Text('$n'))],onChanged:_busy?null:(v)=>onChanged(v!));
+  Widget _field(TextEditingController c,String label,{int lines=1})=>FormLabel(label:S.t(label),child:TextField(controller:c,enabled:!_busy,maxLines:lines,decoration:const InputDecoration(border:OutlineInputBorder())));
+  Widget _dimension(String label,int value,ValueChanged<int> onChanged)=>FormLabel(label:S.t(label),child:DropdownButtonFormField<int>(value:value,decoration:const InputDecoration(border:OutlineInputBorder()),items:[for(final n in [256,512,768,1024])DropdownMenuItem(value:n,child:Text('$n'))],onChanged:_busy?null:(v)=>onChanged(v!)));
   @override
   Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:Scaffold(appBar:AppBar(title:Text(S.t('Estudio multimedia'))),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:900),child:ListView(padding:const EdgeInsets.all(24),children:[
     Text(S.t('Los motores se ejecutan por separado en este equipo o en tu red. Instala sus modelos allí. En Android, 127.0.0.1 es la propia tablet; usa la IP de tu PC para conectarte a ella.')),
@@ -137,8 +138,8 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
     if(_kind=='voice')...[_field(_speechModel,'Modelo de síntesis de voz'),_field(_voiceName,'Nombre de voz'),_field(_transcriptModel,'Modelo de transcripción')]
     else ...[
       if(_kind=='image'&&_checkpoints.isNotEmpty)DropdownButtonFormField<String>(value:_checkpoint,decoration:InputDecoration(labelText:S.t('Checkpoint de imagen')),isExpanded:true,items:[for(final c in _checkpoints)DropdownMenuItem(value:c,child:Text(c,overflow:TextOverflow.ellipsis))],onChanged:_busy?null:(v)=>setState(()=>_checkpoint=v!)),
-      Text(S.t('Imagen básica: checkpoint compatible con CLIP y VAE. Para FLUX, Qwen, música o video, importa un flujo API con sus nodos y modelos instalados.')),
-      Wrap(spacing:8,children:[OutlinedButton(onPressed:_busy?null:_importWorkflow,child:Text(S.t('Importar flujo API'))),if(_workflow!=null)TextButton(onPressed:_busy?null:()=>setState(()=>_workflow=null),child:Text(S.t('Quitar flujo')))]),
+      const SizedBox(height:20),Text(S.t('Imagen básica: checkpoint compatible con CLIP y VAE. Para FLUX, Qwen, música o video, importa un flujo API con sus nodos y modelos instalados.')),
+      Wrap(spacing:8,runSpacing:8,children:[OutlinedButton(onPressed:_busy?null:_importWorkflow,child:Text(S.t('Importar flujo API'))),if(_workflow!=null)TextButton(onPressed:_busy?null:()=>setState(()=>_workflow=null),child:Text(S.t('Quitar flujo')))]),
       if(_workflow!=null)Text('${_workflow!.length} ${S.t('nodos del flujo')}'),
       Text(S.t('Variables del flujo: {{prompt}}, {{negative_prompt}}, {{seed}}, {{width}}, {{height}}, {{steps}}, {{cfg}}, {{input_image}}.')),
     ],
@@ -148,9 +149,9 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
       Text('CFG: $_cfg'),Slider(value:_cfg,min:1,max:20,divisions:38,onChanged:_busy?null:(v)=>setState(()=>_cfg=v)),
       if(_input!=null)...[Text('${S.t('Intensidad de edición')}: $_denoise'),Slider(value:_denoise,min:0,max:1,divisions:20,onChanged:_busy?null:(v)=>setState(()=>_denoise=v))],
     ],
-    Wrap(spacing:8,children:[TextButton.icon(onPressed:_busy?null:_pickInput,icon:const Icon(Icons.attach_file),label:Text(S.t(_kind=='voice'?'Seleccionar audio':'Seleccionar imagen de entrada'))),if(_input!=null)TextButton(onPressed:_busy?null:()=>setState(()=>_input=null),child:Text(S.t('Quitar')))]),
+    Wrap(spacing:8,runSpacing:8,children:[TextButton.icon(onPressed:_busy?null:_pickInput,icon:const Icon(Icons.attach_file),label:Text(S.t(_kind=='voice'?'Seleccionar audio':'Seleccionar imagen de entrada'))),if(_input!=null)TextButton(onPressed:_busy?null:()=>setState(()=>_input=null),child:Text(S.t('Quitar')))]),
     if(_input!=null)Text(File(_input!).uri.pathSegments.last),
-    Wrap(spacing:8,children:[FilledButton(onPressed:_busy?null:()=>_generate(),child:Text(S.t('Generar'))),if(_kind=='voice')OutlinedButton(onPressed:_busy||_input==null?null:()=>_generate(transcribe:true),child:Text(S.t('Transcribir audio'))),if(_busy)TextButton(onPressed:_cancel,child:Text(S.t('Cancelar')))]),
+    Wrap(spacing:8,runSpacing:8,children:[FilledButton(onPressed:_busy?null:()=>_generate(),child:Text(S.t('Generar'))),if(_kind=='voice')OutlinedButton(onPressed:_busy||_input==null?null:()=>_generate(transcribe:true),child:Text(S.t('Transcribir audio'))),if(_busy)TextButton(onPressed:_cancel,child:Text(S.t('Cancelar')))]),
     if(_busy)const LinearProgressIndicator(),SelectableText(S.t(_status)),
     if(_transcription.isNotEmpty)...[SelectableText(_transcription),TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:_transcription)),child:Text(S.t('Copiar')))],
     const Divider(height:32),Text(S.t('Galería local'),style:Theme.of(context).textTheme.titleLarge),
@@ -161,7 +162,7 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
         if(RegExp(r'\.(png|jpg|jpeg|webp)$').hasMatch(name))Image.file(f,height:240,fit:BoxFit.contain,errorBuilder:(_,e,st)=>Text(S.t('No se pudo abrir el archivo.'))),
         ListTile(title:Text(name),trailing:IconButton(tooltip:S.t('Abrir archivo'),icon:const Icon(Icons.open_in_new),onPressed:()async{if(Platform.isLinux){final opened=await launchUrl(f.uri,mode:LaunchMode.externalApplication);if(!opened&&mounted)setState(()=>_status='No se pudo abrir el archivo.');}else{final result=await OpenFilex.open(f.path);if(mounted&&result.type!=ResultType.done)setState(()=>_status=result.message);}})),
       ]);}),
-      Wrap(spacing:8,children:[TextButton(onPressed:()=>_export(job),child:Text(S.t('Exportar archivos'))),TextButton(onPressed:_busy?null:()async{final d=Directory(job['directory'] as String);final data=await _store.read(d);if(mounted)setState((){_kind=data['kind'] as String;_workflow=null;_input=null;_prompt.text=data['prompt'] as String;_negative.text=data['negative'] as String? ?? '';_width=data['width'] as int? ?? 512;_height=data['height'] as int? ?? 512;_steps=data['steps'] as int? ?? 20;_cfg=(data['cfg'] as num? ?? 7).toDouble();_denoise=(data['denoise'] as num? ?? 0.7).toDouble();if(data['seed']!=null)_seed.text='${data['seed']}';});final f=File('${d.path}/workflow-template.json');if(await f.exists()){final workflow=ComfyEngine.parseWorkflow(await f.readAsString());if(mounted)setState(()=>_workflow=workflow);}},child:Text(S.t('Reutilizar')))]),
+      Wrap(spacing:8,runSpacing:8,children:[TextButton(onPressed:()=>_export(job),child:Text(S.t('Exportar archivos'))),TextButton(onPressed:_busy?null:()async{final d=Directory(job['directory'] as String);final data=await _store.read(d);if(mounted)setState((){_kind=data['kind'] as String;_workflow=null;_input=null;_prompt.text=data['prompt'] as String;_negative.text=data['negative'] as String? ?? '';_width=data['width'] as int? ?? 512;_height=data['height'] as int? ?? 512;_steps=data['steps'] as int? ?? 20;_cfg=(data['cfg'] as num? ?? 7).toDouble();_denoise=(data['denoise'] as num? ?? 0.7).toDouble();if(data['seed']!=null)_seed.text='${data['seed']}';});final f=File('${d.path}/workflow-template.json');if(await f.exists()){final workflow=ComfyEngine.parseWorkflow(await f.readAsString());if(mounted)setState(()=>_workflow=workflow);}},child:Text(S.t('Reutilizar')))]),
     ]))),
   ])))));
 }

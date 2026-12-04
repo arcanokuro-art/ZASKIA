@@ -1,3 +1,4 @@
+import 'settings_help.dart';
 import '../branding/brand.dart';
 import '../uninstall/uninstall_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -31,7 +32,22 @@ class SettingsScreen extends StatefulWidget {
 }
 class _SettingsScreenState extends State<SettingsScreen> {
   final s=AppSettings.instance;
-  String _query='', _status='';
+  String _query='', _status='', _category='General';
+  final _contentScroll=ScrollController();
+  static const _groups=<String,List<String>>{
+    'General':['Idioma','Inicio'],
+    'Apariencia':['Apariencia'],
+    'Conversación':['Conversación','Memoria'],
+    'Modelos y almacenamiento':['Modelos y almacenamiento'],
+    'Motores y conexiones':['Motores y conexiones'],
+    'Rendimiento y energía':['Perfiles de uso','Rendimiento y energía','Mi equipo'],
+    'Permisos y privacidad':['Permisos y privacidad'],
+    'Respaldos y datos':['Respaldos y datos','Desinstalación'],
+    'Actualizaciones':['Actualizaciones'],
+    'Diagnóstico':['Diagnóstico'],
+  };
+  @override void dispose(){_contentScroll.dispose();super.dispose();}
+  void _choose(String value){setState(()=>_category=value);if(_contentScroll.hasClients)_contentScroll.jumpTo(0);}
   bool _advanced=false,_working=false;
   Map<String,String> _device={};
   String _storage='';
@@ -83,14 +99,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     title:Text(S.t(label)),subtitle:help==null?null:Text(S.t(help)),value:s.get<bool>(key),
     onChanged:_working?null:(v)=>_run(()=>s.set(key,v)));
   Widget _select(String key,String label,Map<dynamic,String> options)=>Padding(
-    padding:const EdgeInsets.all(12),child:DropdownButtonFormField<dynamic>(
-      value:options.containsKey(s.snapshot[key])?s.snapshot[key]:options.keys.first,
-      isExpanded:true,decoration:InputDecoration(labelText:S.t(label),border:const OutlineInputBorder()),
-      items:[for(final e in options.entries)DropdownMenuItem(value:e.key,child:Text(S.t(e.value)))],
-      onChanged:_working?null:(v)async{
-        if(key=='backupHours' && v!=0 && s.get<String>('backupFolder').isEmpty){await _folder('backupFolder');if(s.get<String>('backupFolder').isEmpty)return;}
-        await _run(()=>s.set(key,v));
-      }));
+    padding:const EdgeInsets.symmetric(vertical:14),child:LayoutBuilder(builder:(context,box){
+      final control=DropdownButtonFormField<dynamic>(key:ValueKey('setting-$key'),
+        value:options.containsKey(s.snapshot[key])?s.snapshot[key]:options.keys.first,
+        isExpanded:true,decoration:InputDecoration(isDense:true,contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:14),border:OutlineInputBorder(borderRadius:BorderRadius.circular(10))),
+        items:[for(final e in options.entries)DropdownMenuItem(value:e.key,child:Text(S.t(e.value),maxLines:1,overflow:TextOverflow.ellipsis))],
+        onChanged:_working?null:(v)async{
+          if(key=='backupHours'&&v!=0&&s.get<String>('backupFolder').isEmpty){await _folder('backupFolder');if(s.get<String>('backupFolder').isEmpty)return;}
+          await _run(()=>s.set(key,v));
+        });
+      final labelWidget=Text(S.t(label),style:Theme.of(context).textTheme.bodyLarge);
+      if(box.maxWidth>=600&&MediaQuery.textScalerOf(context).scale(1)<=1.3){
+        return Row(crossAxisAlignment:CrossAxisAlignment.center,children:[Expanded(child:labelWidget),const SizedBox(width:24),SizedBox(width:250,child:control)]);
+      }
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[labelWidget,const SizedBox(height:10),control]);
+    }));
   Widget _slider(String key,String label,double min,double max,int divisions)=>Column(children:[
     ListTile(title:Text(S.t(label)),trailing:Text('${s.snapshot[key]}')),
     Slider(value:(s.snapshot[key] as num).toDouble().clamp(min,max).toDouble(),min:min,max:max,divisions:divisions,
@@ -100,15 +123,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
     leading:Icon(icon),title:Text(S.t(label)),subtitle:subtitle==null?null:Text(translateSubtitle?S.t(subtitle):subtitle),
     onTap:_working?null:action);
   Widget _section(String title,List<Widget> children,List<String> keys,{String tags=''}) {
-    if(!_advanced&&_query.isEmpty&&const {'Perfiles de uso','Rendimiento y energía','Modelos y almacenamiento','Motores y conexiones','Mi equipo','Diagnóstico'}.contains(title))return const SizedBox.shrink();
-    if(_query.isNotEmpty && !(S.t(title)+' '+tags).toLowerCase().contains(_query.toLowerCase()) &&
+    if(_query.isEmpty&&!_groups[_category]!.contains(title))return const SizedBox.shrink();
+    if(_query.isNotEmpty&&!(S.t(title)+' '+tags).toLowerCase().contains(_query.toLowerCase())&&
       !('$title $tags').toLowerCase().contains(_query.toLowerCase()))return const SizedBox.shrink();
-    return Card(margin:const EdgeInsets.only(bottom:20),child:Padding(padding:const EdgeInsets.all(12),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.stretch,children:[Row(children:[Expanded(child:Text(S.t(title),style:Theme.of(context).textTheme.titleLarge)),
-      if(keys.isNotEmpty)IconButton(tooltip:S.t('Restablecer este apartado'),icon:const Icon(Icons.restart_alt),onPressed:_working?null:()async{
-        if(await _confirm('¿Restablecer este apartado?'))await _run(()=>s.reset(keys));
-      })]),...children])));
+    return Padding(key:ValueKey('section-$title'),padding:const EdgeInsets.only(bottom:28),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[Expanded(child:Text(S.t(title),style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w600))),
+        if(keys.isNotEmpty)IconButton(tooltip:S.t('Restablecer este apartado'),icon:const Icon(Icons.restart_alt,size:20),onPressed:_working?null:()async{
+          if(await _confirm('¿Restablecer este apartado?'))await _run(()=>s.reset(keys));
+        })]),const SizedBox(height:12),...children,const SizedBox(height:16),const Divider(height:1),]));
   }
+  Widget _search()=>TextField(key:const ValueKey('settings-search'),decoration:InputDecoration(
+    prefixIcon:const Icon(Icons.search,size:20),hintText:S.t('Buscar ajustes'),isDense:true,
+    border:OutlineInputBorder(borderRadius:BorderRadius.circular(12)),contentPadding:const EdgeInsets.symmetric(vertical:12,horizontal:12)),
+    onChanged:(v){setState(()=>_query=v);if(_contentScroll.hasClients)_contentScroll.jumpTo(0);});
+  Widget _help({bool compact=false})=>PopupMenuButton<SettingsHelpTopic>(tooltip:S.t('Ayuda'),position:PopupMenuPosition.over,
+    onSelected:(topic)=>showSettingsHelp(context,topic,openUrl:_openUrl),
+    itemBuilder:(_)=>[for(final topic in SettingsHelpTopic.values)PopupMenuItem(height:48*MediaQuery.textScalerOf(context).scale(1).clamp(1,2),value:topic,child:Text(S.t(topic.label)))],
+    child:compact?const Padding(padding:EdgeInsets.all(12),child:Icon(Icons.help_outline)):Padding(padding:const EdgeInsets.all(14),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.help_outline,size:21),const SizedBox(width:12),Text(S.t('Ayuda')),const Spacer(),const Icon(Icons.expand_more,size:18)])));
+  Widget _navigation()=>SizedBox(width:252,child:DecoratedBox(decoration:BoxDecoration(
+    color:Theme.of(context).colorScheme.surfaceContainer.withValues(alpha:0.55),
+    border:Border(right:BorderSide(color:Theme.of(context).dividerColor))),child:Column(children:[
+      Padding(padding:const EdgeInsets.all(16),child:_search()),
+      Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:10),children:[
+        for(final category in _groups.keys)Padding(padding:const EdgeInsets.only(bottom:4),child:ListTile(
+          key:ValueKey('settings-nav-$category'),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),selected:category==_category,
+          selectedTileColor:Theme.of(context).colorScheme.secondaryContainer,
+          title:Text(S.t(category)),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:2),
+          onTap:()=>_choose(category))),
+      ])),const Divider(height:1),_help(),
+    ])));
+  Widget _pane()=>ListView(controller:_contentScroll,padding:EdgeInsets.all(MediaQuery.sizeOf(context).width<600?20:32),children:[
+    Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:820),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(_working)const LinearProgressIndicator(),
+      if(_status.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:16),child:Text(S.t(_status),semanticsLabel:S.t(_status))),
+      if(s.error!=null)Text(S.t(s.error!)),
+      if(_category=='Rendimiento y energía'||_category=='Conversación'||_query.isNotEmpty)
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(S.t('Opciones avanzadas')),value:_advanced,onChanged:(v)=>setState(()=>_advanced=v)),
+      ..._sections(),
+    ]))),
+  ]);
   Future<void> _export()async{
     final folder=await FilePicker.platform.getDirectoryPath();if(folder==null)return;
     await _run(()async{await BackupService.export('$folder/ZASKIA-${DateTime.now().millisecondsSinceEpoch}.zaskia');});
@@ -140,19 +194,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
   @override
   Widget build(BuildContext context)=>AnimatedBuilder(animation:s,builder:(context,_)=>Scaffold(
-    appBar:AppBar(title:Text(S.t('Configuración'))),
-    body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:900),child:ListView(
-      padding:const EdgeInsets.all(20),children:[
-      TextField(decoration:InputDecoration(prefixIcon:const Icon(Icons.search),labelText:S.t('Buscar ajustes')),
-        onChanged:(v)=>setState(()=>_query=v)),
-      if(_working)const LinearProgressIndicator(),
-      if(_status.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(S.t(_status))),
-      if(s.error!=null)Text(S.t(s.error!)),
-      SwitchListTile(title:Text(S.t('Opciones avanzadas')),value:_advanced,onChanged:(v)=>setState(()=>_advanced=v)),
+    appBar:AppBar(title:Text(S.t('Configuración'))),body:LayoutBuilder(builder:(context,box){
+      if(box.maxWidth>=900)return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[_navigation(),Expanded(child:_pane())]);
+      return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(20,12,20,0),child:_search()),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:12),child:Row(children:[
+          Expanded(child:DropdownButtonFormField<String>(value:_category,isExpanded:true,
+            decoration:InputDecoration(isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10))),
+            items:[for(final category in _groups.keys)DropdownMenuItem(value:category,child:Text(S.t(category),overflow:TextOverflow.ellipsis))],onChanged:(v){if(v!=null)_choose(v);})),
+          const SizedBox(width:12),SizedBox(width:48,child:_help(compact:true)),
+        ])),Expanded(child:_pane()),
+      ]);
+    }),
+  ));
+  List<Widget> _sections()=>[
       _section('Idioma',[
         _select('language','Idioma de la interfaz',{'es':'Español','en':'English','zh':'中文（简体）','ko':'한국어','ja':'日本語','fr':'Français'}),
-        _select('responseLanguage','Idioma de las respuestas',{'auto':'Según la conversación','es':'Español','en':'English','zh':'中文（简体）','ko':'한국어','ja':'日本語','fr':'Français'}),
-      ],['language','responseLanguage']),
+      ],['language']),
       _section('Apariencia',[
         _select('theme','Tema',{'system':'Sistema','light':'Claro','dark':'Oscuro'}),
         _slider('textScale','Tamaño del texto',0.8,1.8,10),_toggle('compact','Barra lateral compacta'),
@@ -212,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _section('Permisos y privacidad',[
         _toggle('allowNetwork','Permitir conexiones de red',help:'Controla Hugging Face, Ollama y búsqueda de actualizaciones.'),
         _toggle('allowAttachments','Permitir archivos en las conversaciones'),
-        Text(S.t('Las IA no pueden realizar acciones en tu equipo por su cuenta.')),
+        Text(S.t('Las escrituras del agente requieren tu permiso.')),
       ],['allowNetwork','allowAttachments']),
       _section('Respaldos y datos',[
         Text(S.t('Copias locales sin cifrar: chats, adjuntos y ajustes. No incluyen modelos. Límite: 32 MB de adjuntos.')),
@@ -253,6 +310,5 @@ class _SettingsScreenState extends State<SettingsScreen> {
         })),
         Text(S.t('El registro no guarda mensajes, respuestas ni credenciales.')),
       ],[]),
-    ]))),
-  ));
+    ];
 }

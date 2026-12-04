@@ -94,6 +94,8 @@ class ZaskiaApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         hintStyle: TextStyle(color: muted),
+        helperMaxLines: 4, errorMaxLines: 4,
+        contentPadding: const EdgeInsets.symmetric(horizontal:16,vertical:16),
       ),
     );
   }
