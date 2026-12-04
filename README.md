@@ -1,4 +1,6 @@
-# ZASKIA 0.20.0
+# ZASKIA 0.20.1
+
+Ajustes por categorías, Ayuda y corrección de formularios: [versión 0.20.1](docs/SETTINGS_0201.md).
 
 Marca actual e imágenes oficiales: [identidad visual](docs/BRANDING.md).
 
@@ -30,8 +32,8 @@ El flujo `linux-deb.yml` compila y prueba dentro de Debian 12 y publica el insta
 - `lib/updates`: consulta de Releases y descarga externa; instalación manual.
 - `lib/runtime`: aplica hilos, contexto, temperatura y límite de respuesta a los motores.
 
-Los respaldos programados funcionan mientras la app está abierta. Los agentes y
-la ejecución de comandos todavía no están implementados y no tienen permisos ficticios.
+Los respaldos programados funcionan mientras la app está abierta. El Modo Agente del piloto 0.20 permite herramientas acotadas con permisos explícitos;
+la terminal solo se habilita con aislamiento Linux efectivo. Véase el alcance en docs/AGENT_DESIGN.md.
 Las copias `.zaskia` se importan como conversaciones adicionales y conservan adjuntos.
 Los modelos no se incluyen. Se limita cada respaldo a 64 MB descomprimidos y 32 MB de adjuntos.
 

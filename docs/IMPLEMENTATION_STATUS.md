@@ -36,3 +36,8 @@ Las filas describen un piloto funcional en evolución, no afirman que estén ter
 Se comprobó que el último commit remoto era `4db9202fe5b9e4b3af0ade310876cfd6f57103f8`, sin commits posteriores al retomar. La inferencia simple había funcionado; la tarea real de archivo no. Se corrigió la aceptación de finalización sin acciones, se reforzó el esquema de decisión, se aisló la persistencia sin un binding de widgets que intercepte el HTTP nativo y se corrigió la cancelación de permisos al pausar. La prueba de archivos con GGUF permanece como puerta obligatoria de publicación.
 
 Una ejecución nativa pendiente o fallida no se cuenta como aprobada. La publicación no comercial usa un tag piloto de revisión y requiere que los controles de la misma revisión terminen correctamente. Los bloqueos y fases pendientes de la tabla anterior siguen vigentes; esta continuación no declara terminada toda la hoja de ruta.
+
+
+## Ajustes 0.20.1
+
+La reorganización de configuración, Ayuda y formularios se registra en SETTINGS_0201.md. No amplía el alcance de las fases de agente, MCP, hardware o respaldo de esta tabla. El idioma de las respuestas se elimina de la UI y de las preferencias admitidas; los seis idiomas de interfaz se conservan.
