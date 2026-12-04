@@ -1,0 +1,22 @@
+{
+  "revision": "133a8033f9ea5be50d40071bb89724b787806347",
+  "app": "installed Debian package",
+  "size": [
+    1366,
+    900
+  ],
+  "theme": "light",
+  "textScale": 1.0,
+  "isolatedUserData": true,
+  "networkEnabled": false,
+  "purpose": "visual review; coordinate navigation, not semantic assertions",
+  "sourceRun": 47268867824,
+  "sourceArtifact": 15810166828,
+  "reviewed": [
+    "settings-general",
+    "settings-appearance",
+    "settings-help",
+    "engine-manager"
+  ],
+  "visualReview": "No overlapping labels in the reviewed screenshots. Layout and navigation match the intended categories, help menu and separated engine fields. This does not certify every physical device."
+}

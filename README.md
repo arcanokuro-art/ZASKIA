@@ -1,4 +1,6 @@
-# ZASKIA 0.19.3
+# ZASKIA 0.20.1
+
+Ajustes por categorías, Ayuda y corrección de formularios: [versión 0.20.1](docs/SETTINGS_0201.md).
 
 Marca actual e imágenes oficiales: [identidad visual](docs/BRANDING.md).
 
@@ -30,8 +32,8 @@ El flujo `linux-deb.yml` compila y prueba dentro de Debian 12 y publica el insta
 - `lib/updates`: consulta de Releases y descarga externa; instalación manual.
 - `lib/runtime`: aplica hilos, contexto, temperatura y límite de respuesta a los motores.
 
-Los respaldos programados funcionan mientras la app está abierta. Los agentes y
-la ejecución de comandos todavía no están implementados y no tienen permisos ficticios.
+Los respaldos programados funcionan mientras la app está abierta. El Modo Agente del piloto 0.20 permite herramientas acotadas con permisos explícitos;
+la terminal solo se habilita con aislamiento Linux efectivo. Véase el alcance en docs/AGENT_DESIGN.md.
 Las copias `.zaskia` se importan como conversaciones adicionales y conservan adjuntos.
 Los modelos no se incluyen. Se limita cada respaldo a 64 MB descomprimidos y 32 MB de adjuntos.
 
@@ -52,3 +54,11 @@ Android (0.14.1): `tool/android/configure_cpu.py` adapta la dependencia fijada a
 ARMv8-A sin requisitos incondicionales CRC/dot-product. La configuración es
 idempotente y falla si cambia la estructura del plugin. Esto no reemplaza las
 pruebas físicas por fabricante, versión de Android y modelo.
+
+## Piloto Chat + Agente (rama de integración)
+
+La rama `codex/chat-agent-integration` añade un selector de modo en el encabezado, manteniendo la misma IA y la identidad visual. El agente puede completar tareas acotadas con archivos, pedir permisos, verificar escrituras y conservar un historial. Incluye habilidades, memoria del proyecto y un analista secuencial de solo lectura.
+
+La terminal requiere aislamiento Linux efectivo y no tiene red. MCP empieza con un perfil local limitado; la programación de tareas funciona únicamente con la pantalla del agente abierta y activa. No se promete equivalencia de terminal en Android ni compatibilidad de cualquier modelo.
+
+Estado, límites y evidencia: [seguimiento](docs/IMPLEMENTATION_STATUS.md), [diseño](docs/AGENT_DESIGN.md), [auditoría](docs/ARCHITECTURE_AUDIT.md) y [licencias](docs/LICENSE_AUDIT.md). El piloto se revisa en el PR #1; los instaladores son artefactos de CI de esa rama, no una publicación comercial.

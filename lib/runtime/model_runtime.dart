@@ -12,9 +12,11 @@ import '../hardware/hardware_snapshot.dart';
 import '../diagnostics/diagnostic_log.dart';
 
 class ModelRuntime {
-  ModelRuntime({AppSettings? settings}):_preferences=settings ?? AppSettings.instance;
+  ModelRuntime({AppSettings? settings,NativeTextEngine? engine,File? stateFile}):_preferences=settings ?? AppSettings.instance,_native=engine??_sharedNative,_stateFile=stateFile;
   final AppSettings _preferences;
-  static final _native = NativeTextEngine();
+  final File? _stateFile;
+  static final _sharedNative = NativeTextEngine();
+  final NativeTextEngine _native;
   bool _streaming=false;
   Future<HardwareSnapshot>? _hardware;
   int? _availableCores;
@@ -85,7 +87,7 @@ class ModelRuntime {
   String model = '';
   HttpClient? _generation;
 
-  Future<File> _settings() async => File(
+  Future<File> _settings() async => _stateFile ?? File(
     '${(await getApplicationSupportDirectory()).path}/runtime.json',
   );
 
@@ -114,6 +116,7 @@ class ModelRuntime {
 
   Future<void> save() async {
     final file = await _settings();
+    await file.parent.create(recursive:true);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(jsonEncode({'address': address, 'model': model, 'useLocal': useLocal, 'localPath': localPath}), flush: true);
     await temporary.rename(file.path);
@@ -168,7 +171,7 @@ class ModelRuntime {
       if (_cancelLocal) return;
       try { yield* _native.chat((body['messages'] as List).cast<Map<String, dynamic>>(),
         maxTokens:((body['options'] as Map)['num_predict'] as num).toInt(),
-        temperature:((body['options'] as Map)['temperature'] as num).toDouble()); } finally { _armIdle(); }
+        temperature:((body['options'] as Map)['temperature'] as num).toDouble(),schema:body['format'] is Map?Map<String,dynamic>.from(body['format'] as Map):null); } finally { _armIdle(); }
       return;
     }
     if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');

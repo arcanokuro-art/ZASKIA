@@ -1,3 +1,4 @@
+import '../widgets/form_label.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -64,8 +65,8 @@ class _EnginesScreenState extends State<EnginesScreen> {
       final partial=File('${file.path}.part');try{await File(path).copy(partial.path);await partial.rename(file.path);}catch(_){if(await partial.exists())await partial.delete();rethrow;}
     });
   }
-  Widget _endpoint(String label,TextEditingController c,String kind)=>Column(children:[
-    TextField(controller:c,enabled:!_working,decoration:InputDecoration(labelText:S.t(label),border:const OutlineInputBorder())),
+  Widget _endpoint(String label,TextEditingController c,String kind)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    FormLabel(label:S.t(label),child:TextField(controller:c,enabled:!_working,decoration:const InputDecoration(border:OutlineInputBorder()))),
     TextButton(onPressed:_working?null:()=>_run(()=>_check(kind)),child:Text(S.t('Comprobar y guardar conexión'))),
   ]);
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:manager,builder:(context,_)=>PopScope(canPop:!_working,child:Scaffold(appBar:AppBar(title:Text(S.t('Gestor de motores'))),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:850),child:ListView(padding:const EdgeInsets.all(24),children:[
@@ -73,11 +74,13 @@ class _EnginesScreenState extends State<EnginesScreen> {
     if(!manager.canManage)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(S.t('En Android puedes usar texto local o conectar motores de tu PC. Su instalación y arranque se administran desde Linux. 127.0.0.1 apunta a la propia tablet.'))),
     if(manager.canManage)Text(S.t('Requisitos para instalar: git, python3-venv, zstd y conexión a Internet. ComfyUI administrado utiliza CPU.')),
     if(_working||manager.busy)const LinearProgressIndicator(),
-    SelectableText(S.t(_status)),if(manager.status.isNotEmpty)Text(S.t(manager.status)),
-    for(final k in EngineKind.values)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    if(_status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:SelectableText(S.t(_status))),if(manager.status.isNotEmpty)Text(S.t(manager.status)),
+    const SizedBox(height:20),
+    for(final k in EngineKind.values)Card(margin:const EdgeInsets.only(bottom:20),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Text(k==EngineKind.ollama?'Ollama':'ComfyUI',style:Theme.of(context).textTheme.titleLarge),
       Text(manager.running(k)?S.t('Ejecutándose en este equipo'):_installed[k]==null?S.t('No instalado por ZASKIA'):'${S.t('Versión instalada')}: ${_installed[k]!['active']['version']}'),
-      if(manager.canManage)Wrap(spacing:8,children:[
+      const SizedBox(height:16),
+      if(manager.canManage)Wrap(spacing:8,runSpacing:8,children:[
         OutlinedButton(onPressed:_working||manager.busy||manager.running(k)?null:()=>_install(k),child:Text(S.t('Instalar o actualizar'))),
         FilledButton(onPressed:_working||manager.busy||manager.running(k)||_installed[k]==null?null:()=>_start(k),child:Text(S.t('Iniciar'))),
         TextButton(onPressed:!manager.running(k)?null:()=>manager.stop(k),child:Text(S.t('Detener'))),

@@ -1,0 +1,43 @@
+# Seguimiento Chat + Agente — piloto 0.20.0+31
+
+Base estable preservada: 0.19.3+30 (`c09e44afc6a31b90687642ca2d1b76cf95094ca3`). Rama de integración: `codex/chat-agent-integration`. PR de revisión: https://github.com/arcanokuro-art/ZASKIA/pull/1 . No se ha fusionado ni publicado una versión comercial.
+
+| Fase | Implementado en el piloto | Alcance pendiente / límite |
+|---|---|---|
+| 0 Auditoría | Ambas ramas, módulos, dependencias fijadas, 80 componentes Dart/SDK, licencias de referencias con revisiones, SBOM y recopilación nativa | Revisión exhaustiva Maven/JNI y de cada instalación Python opcional; decisiones de licencia propia no autorizadas |
+| 1 Inferencia | Motor compartido, FIFO, cancelación por propietario, streaming/contexto existentes, JSON con esquema en Linux/Ollama, protocolo compacto | Android valida decisiones sin gramática forzada; llamadas `tool_calls` nativas de proveedores no implementadas |
+| 2 Chat | Conversaciones, asistentes, documentos, multimedia y parámetros conservados; memoria de proyecto compartida | No se afirma compatibilidad semántica de todos los modelos; mejoras generales de Chat fuera del cambio no inventadas |
+| 3 Herramientas | Registro, validación, permisos, riesgo/plataformas, límites, cancelación; archivos, documentos, terminal y perfil MCP | Subconjunto estricto de JSON Schema; rechaza esquemas que no sabe validar |
+| 4 Agente | Ciclo real de decisiones/herramientas/resultados; corrección de errores; límites; historial; retomar explícitamente | No es autonomía ilimitada ni garantía de resolución semántica de cualquier objetivo |
+| 5 Seguridad | Raíz de carpeta, rechazo de escapes/enlaces, permiso para escrituras, hash previo, respaldo, verificación, cancelación, registro | No se certifica defensa formal ante procesos hostiles simultáneos con el mismo usuario; operaciones ya confirmadas no se deshacen automáticamente |
+| 6 Espacios | Leer/listar/buscar/crear carpetas/escribir; PDF/texto con fuentes; exportar archivos, tarea y memoria | Texto acotado a 64 KiB por herramienta de archivo; no hay eliminación arbitraria ni suite universal de formatos de oficina |
+| 7 Programación | Edición de texto y ejecución autorizada de herramientas de programación/Git dentro de sandbox Linux sin red | Sin terminal Android/Windows/macOS; GitHub autenticado y gestión de credenciales pendientes |
+| 8 Memoria | Memoria personal existente, memoria de proyecto editable/compartida, historial local recuperable, exportación/eliminación | Sin índice semántico vectorial; el respaldo clásico no incluye automáticamente toda carpeta externa ni todos los nuevos espacios |
+| 9 MCP | Perfil local HTTP 2025-11-25, JSON/SSE, sesión, descubrimiento, llamadas, validación y permisos | Sin OAuth/credenciales, stdio, MCP 2026-07-28, paginación/reanudación completas, sampling o elicitation |
+| 10 Habilidades | Crear/editar/activar/desactivar/importar/exportar; importadas desactivadas; no amplían permisos | Procedimientos textuales, no plugins ejecutables ni tienda de extensiones |
+| 11 Subagentes | Analista opcional, secuencial, un nivel, solo lectura, mismo motor/budget/raíz y cancelación vinculada | No paralelismo, nuevos modelos ni especialistas multimedia simulados |
+| 12 Automatización | Programación única/recurrente por proyecto, sin recuperar en bucle intervalos perdidos | Solo ruta visible y app activa; sin servicio en segundo plano o notificaciones con app cerrada |
+| 13 Hardware | Conserva Linux x86-64 y Android ARM64; protocolo compacto y límites para recursos modestos | No certifica 4 GB para cualquier modelo, GPU, Windows/macOS nativos ni la lista completa de SoC; requieren desarrollo y pruebas físicas |
+| 14 Distribución | Flujos aislados de compilación, pruebas, firma Android existente, DEB y artefactos; prueba real GGUF aprobada (escritura y lectura con el mismo modelo) | APK ARM64 y DEB amd64 aprobados y piloto no comercial publicado; evidencia en VALIDATION_020.md. Pruebas físicas y nuevas plataformas pendientes |
+
+## Verificación
+
+- Base: CI `47211236327`, 69 pruebas Flutter y 4 Python aprobadas.
+- Primera integración de archivos/cola/UI: CI `47213254584`, sin errores.
+- Habilidades/MCP/planificador/analista inicial: CI `47215923211`, sin errores.
+- Cierre de interfaz: se detectó un temporizador pendiente y se corrigió con cancelación del proceso de sondeo y pruebas de ciclo de vida.
+- Revisión de código `1ccfe267c707e8a4edb829b4f09b14cecdbfc4de`: 93 pruebas Flutter y 7 Python; tarea real GGUF de archivo aprobada con dos permisos y hashes coincidentes.
+- Última revisión: consultar `docs/VALIDATION_020.md` y los artefactos de CI antes de instalar.
+
+Las filas describen un piloto funcional en evolución, no afirman que estén terminadas todas las capacidades del documento maestro. Los bloqueos físicos (nuevas plataformas/SoC), credenciales y decisiones de redistribución no se sustituyen por resultados inventados.
+
+## Continuación solicitada tras la interrupción
+
+Se comprobó que el último commit remoto era `4db9202fe5b9e4b3af0ade310876cfd6f57103f8`, sin commits posteriores al retomar. La inferencia simple había funcionado; la tarea real de archivo no. Se corrigió la aceptación de finalización sin acciones, se reforzó el esquema de decisión, se aisló la persistencia sin un binding de widgets que intercepte el HTTP nativo y se corrigió la cancelación de permisos al pausar. La prueba de archivos con GGUF permanece como puerta obligatoria de publicación.
+
+Una ejecución nativa pendiente o fallida no se cuenta como aprobada. La publicación no comercial usa un tag piloto de revisión y requiere que los controles de la misma revisión terminen correctamente. Los bloqueos y fases pendientes de la tabla anterior siguen vigentes; esta continuación no declara terminada toda la hoja de ruta.
+
+
+## Ajustes 0.20.1
+
+La reorganización de configuración, Ayuda y formularios se registra en SETTINGS_0201.md. No amplía el alcance de las fases de agente, MCP, hardware o respaldo de esta tabla. El idioma de las respuestas se elimina de la UI y de las preferencias admitidas; los seis idiomas de interfaz se conservan.

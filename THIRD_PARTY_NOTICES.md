@@ -1,0 +1,12 @@
+# Avisos de terceros de ZASKIA
+
+ZASKIA utiliza Flutter/Dart, plugins de Flutter, llama.cpp, llama_flutter_android y PDFBox-Android. Las licencias de terceros no cambian la licencia del código propio de Zaskar Startup.
+
+- Flutter y Dart: conservar licencias y avisos de las revisiones compiladas. Flutter incorpora un LicenseRegistry accesible mediante la página de licencias de Flutter.
+- Los paquetes Dart resueltos y sus textos LICENSE/NOTICE se inventarían por CI mediante `tool/audit/inventory.py`. Consultar `docs/LICENSE_AUDIT.md` para alcance y exclusiones.
+- Linux incluye llama.cpp `b1b770d90d94cad9e9ea5b993bdbc383a522fb28`, MIT, y sus avisos de terceros en `/usr/share/doc/zaskia/third-party-licenses`. La dependencia poppler-utils conserva sus avisos de Debian.
+- Android utiliza llama_flutter_android 0.2.6 y PDFBox-Android 2.0.27.0; conservar avisos propios y transitivos en el artefacto.
+- Jan, Hermes, Ollama y ComfyUI se estudian como referencias o se conectan como procesos opcionales; no se ha copiado su código al agente nuevo. Sus licencias de referencia y revisiones están en `licenses/references/`.
+- Los modelos se descargan aparte y se rigen por las licencias de sus propietarios. Los recursos visuales oficiales fueron proporcionados por Zaskar Startup.
+
+Este archivo no es una declaración de auditoría completa ni concede derechos sobre marcas, modelos o software de terceros.

@@ -5,7 +5,8 @@ import 'linux_text_engine.dart';
 import 'package:llama_flutter_android/llama_flutter_android.dart';
 
 class NativeTextEngine {
-  final _linux = LinuxTextEngine();
+  NativeTextEngine({LinuxTextEngine? linux}):_linux=linux??LinuxTextEngine();
+  final LinuxTextEngine _linux;
   LlamaController? _controller;
   String? _androidPath;
   String? get loadedPath => Platform.isLinux ? _linux.loadedPath : _androidPath;
@@ -51,11 +52,11 @@ class NativeTextEngine {
     if (controller != null) await controller.dispose();
   }
 
-  Stream<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages,{int maxTokens=512,double temperature=0.7}) async* {
+  Stream<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages,{int maxTokens=512,double temperature=0.7,Map<String,dynamic>? schema}) async* {
     if (busy) throw StateError('El motor ya está generando.');
     if (Platform.isLinux) {
       busy = true;
-      try { yield* _linux.chat(messages,maxTokens:maxTokens.clamp(1,_context ~/ 2).toInt(),temperature:temperature); } finally { busy = false; }
+      try { yield* _linux.chat(messages,maxTokens:maxTokens.clamp(1,_context ~/ 2).toInt(),temperature:temperature,schema:schema); } finally { busy = false; }
       return;
     }
     final controller = _controller;

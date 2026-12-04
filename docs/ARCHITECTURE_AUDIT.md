@@ -1,0 +1,38 @@
+# Auditoría inicial Chat + Agente — 2026-12-03
+
+Base: `c09e44afc6a31b90687642ca2d1b76cf95094ca3`, versión 0.19.3+30.
+Ramas activas consultadas: `develop/flutter-ui-v0.1` (producto) y `main` (`0d2519fa9065d38bf6725cabbb916ac3a0c0adc5`, solo README desactualizado).
+Trabajo aislado: `codex/chat-agent-integration`. No se sobrescriben los cambios locales de trabajos anteriores ni se modifica la rama base.
+
+## Módulos y reutilización
+
+- Flutter/Dart: ChatScreen, ProjectStore JSON por conversación, AssistantStore con tres perfiles, DocumentService con extracción local y recuperación léxica. Reutilizables; las citas muestran fragmentos, no prueban automáticamente cada afirmación del modelo.
+- ModelRuntime coordina llama.cpp nativo y Ollama por HTTP; NativeTextEngine es estático. Linux inicia llama-server CPU con clave efímera en loopback; Android usa llama_flutter_android 0.2.6 con CPU ARM64. Sin aceleración GPU habilitada en la base.
+- Ventanas conservadoras de contexto (`ChatContext`); los tokens estimados no son tokenización exacta. El motor rechaza generación simultánea; falta una cola común y propiedad de cancelación para agentes.
+- Catálogo incremental y caché por mtime/tamaño; deduplicación canónica. Importar copia explícitamente un archivo. Cambiar modo no debe importar, copiar ni cargar otro motor.
+- Hugging Face, descargas reanudables/verificadas, gestores Linux de Ollama y ComfyUI. ComfyUI instala dependencias Python dinámicas: no hay lock completo de ese entorno opcional.
+- Settings JSON, diagnósticos, perfiles hardware, métricas carga/primera salida/velocidad cuando el backend la informa, benchmark optativo. Respaldos actuales cubren proyectos/adjuntos/configuración; no incluyen asistentes ni futuros archivos externos de trabajo: deuda identificada.
+- Actualizaciones consultan releases; desinstalación enumera rutas administradas y usa la autorización del sistema para quitar el paquete Linux. No cambiar identificador ni firma Android.
+- UI modular visual existente; mantener marca y acceso a asistentes. No hay agente real, registro de herramientas, permisos por carpeta, sandbox de terminal, MCP o calendario de tareas en 0.19.3.
+
+## Compatibilidad comprobable
+
+CI base Linux y Android: runs 46522604270 / 46522604278, ambos success. Linux valida instalación, arranque y GGUF real de prueba, también CPU sin AVX. Pruebas Python locales: 4 aprobadas (2026-12-03). La ejecución local de Flutter fue bloqueada automáticamente al intentar acceder a metadatos de nube; no se reintentó. Las pruebas de Flutter nuevas se ejecutan en CI aislado.
+
+El soporte nativo existente solo admite Linux x86-64 y Android ARM64. Windows/macOS, Linux ARM64, GPU/VRAM y todos los fabricantes enumerados son objetivos, no compatibilidad certificada. Reportes manuales del usuario no sustituyen una matriz reproducible por dispositivo.
+
+## Riesgos / plan incremental
+
+1. Registrar dependencias resueltas y licencias exactas, conservar avisos y no elegir licencia propia.
+2. Núcleo de inferencia compartido con cola y cancelación por propietario; protocolo estructurado validado antes de cualquier efecto.
+3. Herramientas con límites, raíz autorizada, rechazo de enlaces/rutas fuera del espacio, confirmación puntual para escribir y registro persistente de cada acción.
+4. Agente acotado y cancelable con tareas reales, verificación de archivos y recuperación explícita. No ejecutar comandos producidos como texto libre.
+5. UI Chat/Agente sin segunda biblioteca ni motor. Memoria/proyectos se reutilizan sin migraciones destructivas.
+6. Terminal solamente con aislamiento verificable. MCP, servicios y automatización se incorporan según permisos y soporte real; las credenciales y pruebas físicas no pueden inventarse.
+
+Rendimiento base: existen métricas y protocolo `zaskia-text-128-v1`, pero no se midieron RAM/temperatura/tokens/s del equipo del usuario en esta auditoría. No se atribuye el registro de 155 s a una causa sin mediciones. El modelo diminuto de CI prueba integración, no calidad de un agente ni rendimiento en 4 GB.
+
+
+## Resultado de la continuación
+
+Se conserva esta auditoría como descripción de la base. La implementación posterior y sus límites están en `AGENT_DESIGN.md` e `IMPLEMENTATION_STATUS.md`. La corrección del fallo real incluye: rechazo de final sin acciones, decisiones restringidas a herramientas y versiones observadas, objetivo persistente sin repetir órdenes, errores de archivo accionables, lectura independiente posterior a escritura y estado de pruebas aislado sin interceptar HTTP real. `VALIDATION_020.md` enlaza los trabajos y las evidencias antes/después. La integración no modifica las ramas estables ni amplía permisos de carpetas o terminal.
