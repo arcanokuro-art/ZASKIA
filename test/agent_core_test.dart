@@ -140,6 +140,14 @@ void main(){
     expect(branches.length,tools.specs.length+1);
     final write=branches.cast<Map>().singleWhere((s)=>(s['properties'] as Map)['tool']?['const']=='files.write');
     expect((write['properties'] as Map)['arguments'],tools.spec('files.write').input);
+    final runner=AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,approve:(_,a)async=>false);
+    Map input(Set<String> hashes){
+      final choices=runner.decisionSchema(observedHashes:hashes)['oneOf'] as List;
+      return ((choices.cast<Map>().singleWhere((s)=>(s['properties'] as Map)['tool']?['const']=='files.write')['properties'] as Map)['arguments'] as Map)['properties'] as Map;
+    }
+    expect(input({}).containsKey('expectedSha256'),false);
+    expect((input({'observed-digest'})['expectedSha256'] as Map)['enum'],['observed-digest']);
+
   });
   test('interrupted tasks recover as interrupted, never replaying effects',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-recover');addTearDown(()=>root.delete(recursive:true));

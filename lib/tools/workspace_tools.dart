@@ -38,7 +38,7 @@ class WorkspaceTools {
       return {'sha256':digest(bytes),'path':args['path'],'totalChars':text.length,'nextOffset':end<text.length?end:null,'text':text.substring(start,end)};
     });
     registry.register(ToolSpec('files.write','Create/replace UTF-8 file. Existing files require expectedSha256 from read.',
-      object({'path':string(),'content':string(32768),'expectedSha256':string(64)},['path','content']),ToolRisk.write), (args,token)async{
+      object({'path':string(),'content':string(32768),'expectedSha256':{...string(64),'description':'Only for replacing an existing file, using its exact files.read sha256. Omit for a new file. Never invent a hash.'}},['path','content']),ToolRisk.write), (args,token)async{
       final relative=args['path'] as String;
       var path=await access.resolve(relative,creating:true);
       final target=File(path);final bytes=utf8.encode(args['content'] as String);
@@ -50,7 +50,7 @@ class WorkspaceTools {
         if(args['expectedSha256']!=before)throw const FormatException('file-conflict-read-first');
         await backups.create(recursive:true);
         await File('${backups.path}/$before').writeAsBytes(original,flush:true);
-      }else if(args['expectedSha256']!=null){throw const FormatException('file-conflict');}
+      }else if(args['expectedSha256']!=null){throw const FormatException('file-create-omit-hash');}
       final scratch=await target.parent.createTemp('.zaskia-tmp-');
       try {
         final temporary=await File('${scratch.path}/content').writeAsBytes(bytes,flush:true);
