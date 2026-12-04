@@ -27,7 +27,8 @@ Future<void> showSettingsHelp(BuildContext context,SettingsHelpTopic topic,{requ
     _=>'',
   };
   if(topic==SettingsHelpTopic.report){
-    final device=await DeviceInfo.read();final log=await DiagnosticLog.read();
+    Map<String,String> device={};String log='';
+    try{device=await DeviceInfo.read();log=await DiagnosticLog.read();}catch(_){log=S.t('No se pudo completar la operación.');}
     body='ZASKIA ${UpdateService.version}\n${device.entries.map((e)=>'${e.key}: ${e.value}').join('\n')}\n$log';
     if(!context.mounted)return;
   }
@@ -38,9 +39,11 @@ Future<void> showSettingsHelp(BuildContext context,SettingsHelpTopic topic,{requ
       SelectableText(topic==SettingsHelpTopic.report?body:S.t(body)),
     ]))),actions:[
       if(topic==SettingsHelpTopic.report)TextButton(onPressed:()async{
-        final bytes=Uint8List.fromList(utf8.encode(body));
-        final path=await FilePicker.platform.saveFile(fileName:'ZASKIA-diagnostico.txt',bytes:bytes);
-        if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await File(path).writeAsBytes(bytes);
+        try{
+          final bytes=Uint8List.fromList(utf8.encode(body));
+          final path=await FilePicker.platform.saveFile(fileName:'ZASKIA-diagnostico.txt',bytes:bytes);
+          if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await File(path).writeAsBytes(bytes);
+        }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(S.t('No se pudo completar la operación.'))));}
       },child:Text(S.t('Exportar diagnóstico'))),
       if(topic==SettingsHelpTopic.report)TextButton(onPressed:()=>openUrl('https://github.com/arcanokuro-art/ZASKIA/issues/new'),child:Text(S.t('Abrir reporte en GitHub'))),
       TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(S.t('Cerrar'))),

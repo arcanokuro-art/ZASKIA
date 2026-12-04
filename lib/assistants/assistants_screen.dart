@@ -1,3 +1,4 @@
+import '../widgets/form_label.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 import 'assistant_store.dart';
@@ -17,8 +18,8 @@ class _AssistantsScreenState extends State<AssistantsScreen>{
     final result=await showDialog<AssistantProfile>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>AlertDialog(
       title:Text(S.t(original==null?'Crear asistente':'Editar asistente')),
       content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:name,maxLength:80,decoration:InputDecoration(labelText:S.t('Nombre'))),
-        TextField(controller:instructions,maxLength:8000,minLines:4,maxLines:8,decoration:InputDecoration(labelText:S.t('Instrucciones'))),
+        FormLabel(label:S.t('Nombre'),child:TextField(controller:name,maxLength:80,decoration:const InputDecoration(border:OutlineInputBorder()))),
+        FormLabel(label:S.t('Instrucciones'),child:TextField(controller:instructions,maxLength:8000,minLines:4,maxLines:8,decoration:const InputDecoration(border:OutlineInputBorder()))),
         Text('Creatividad: ${temp.toStringAsFixed(1)}'),Slider(value:temp,min:0,max:2,divisions:20,onChanged:(v)=>update(()=>temp=v)),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(S.t('Cancelar'))),
       FilledButton(onPressed:(){if(name.text.trim().isNotEmpty)Navigator.pop(ctx,AssistantProfile(original?.id??'custom-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),instructions.text.trim(),temperature:temp));},child:Text(S.t('Guardar')))])));
@@ -37,7 +38,7 @@ class _AssistantsScreenState extends State<AssistantsScreen>{
       if(error.isNotEmpty)Text(error),if(profiles==null&&error.isEmpty)const LinearProgressIndicator(),
       for(final p in profiles??<AssistantProfile>[])Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(S.t(p.name),style:Theme.of(context).textTheme.titleMedium),const SizedBox(height:8),Text(p.instructions,maxLines:3,overflow:TextOverflow.ellipsis),
-        const SizedBox(height:12),Wrap(spacing:8,children:[FilledButton(onPressed:()=>Navigator.pop(context,p),child:Text(S.t('Usar'))),
+        const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[FilledButton(onPressed:()=>Navigator.pop(context,p),child:Text(S.t('Usar'))),
           TextButton(onPressed:()=>_edit(p),child:Text(S.t('Editar'))),TextButton(onPressed:()=>_delete(p),child:Text(S.t('Eliminar')))]),
       ]))),
       TextButton(onPressed:()=>Navigator.pop(context,const AssistantProfile('none','Sin asistente','')),child:Text(S.t('Conversar sin asistente'))),

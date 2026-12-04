@@ -1,3 +1,5 @@
+import 'package:zaskia/localization/strings.dart';
+import 'package:zaskia/widgets/form_label.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,11 +43,16 @@ void main(){
   for(final width in [360.0,768.0,1366.0]){
     testWidgets('settings and engine forms fit width $width with enlarged text',(tester)async{
       await setup(tester);tester.view.physicalSize=Size(width,900);
+      await tester.runAsync(()=>AppSettings.instance.set('language','fr'));
       Widget app(Widget screen)=>MaterialApp(builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.8)),child:child!),home:screen);
       await tester.pumpWidget(app(SettingsScreen(runtime:ModelRuntime())));await tester.pump();
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(app(EnginesScreen(runtime:ModelRuntime())));await tester.pump();
-      await tester.drag(find.byType(ListView).first,const Offset(0,-500));await tester.pump();
+      await tester.scrollUntilVisible(find.text(S.t('Dirección de Ollama')),200,scrollable:find.byType(Scrollable).first);
+      final label=find.text(S.t('Dirección de Ollama'));
+      final group=find.ancestor(of:label,matching:find.byType(FormLabel));
+      final field=find.descendant(of:group,matching:find.byType(TextField));
+      expect(tester.getRect(field).top-tester.getRect(label).bottom,greaterThanOrEqualTo(9));
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox());
     });

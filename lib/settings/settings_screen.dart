@@ -34,6 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final s=AppSettings.instance;
   String _query='', _status='', _category='General';
   final _contentScroll=ScrollController();
+  final _searchController=TextEditingController();
   static const _groups=<String,List<String>>{
     'General':['Idioma','Inicio'],
     'Apariencia':['Apariencia'],
@@ -46,8 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'Actualizaciones':['Actualizaciones'],
     'Diagnóstico':['Diagnóstico'],
   };
-  @override void dispose(){_contentScroll.dispose();super.dispose();}
-  void _choose(String value){setState(()=>_category=value);if(_contentScroll.hasClients)_contentScroll.jumpTo(0);}
+  @override void dispose(){_contentScroll.dispose();_searchController.dispose();super.dispose();}
+  void _choose(String value){setState((){_category=value;_query='';_searchController.clear();});if(_contentScroll.hasClients)_contentScroll.jumpTo(0);}
   bool _advanced=false,_working=false;
   Map<String,String> _device={};
   String _storage='';
@@ -133,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if(await _confirm('¿Restablecer este apartado?'))await _run(()=>s.reset(keys));
         })]),const SizedBox(height:12),...children,const SizedBox(height:16),const Divider(height:1),]));
   }
-  Widget _search()=>TextField(key:const ValueKey('settings-search'),decoration:InputDecoration(
+  Widget _search()=>TextField(key:const ValueKey('settings-search'),controller:_searchController,decoration:InputDecoration(
     prefixIcon:const Icon(Icons.search,size:20),hintText:S.t('Buscar ajustes'),isDense:true,
     border:OutlineInputBorder(borderRadius:BorderRadius.circular(12)),contentPadding:const EdgeInsets.symmetric(vertical:12,horizontal:12)),
     onChanged:(v){setState(()=>_query=v);if(_contentScroll.hasClients)_contentScroll.jumpTo(0);});
