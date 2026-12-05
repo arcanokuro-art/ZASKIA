@@ -28,6 +28,11 @@ void main() {
     await tester.tap(find.byTooltip('Inicio'));
     await tester.pumpAndSettle();
     expect(find.text('Borrador intacto'), findsOneWidget);
+    tester.view.physicalSize = const Size(600,768);
+    await tester.pumpAndSettle();
+    WorkspaceCommands.instance.run(WorkspaceCommand.sidebar);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Ajustes'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('desktop File menu dispatches the existing new-chat command', (tester) async {

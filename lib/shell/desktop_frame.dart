@@ -68,15 +68,15 @@ class _DesktopFrameState extends State<DesktopFrame> {
       const SingleActivator(LogicalKeyboardKey.f11): () => _act('fullscreen'),
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.back),
     }, child: frame);
-    if (!Platform.isLinux) return shortcuts;
-    return LayoutBuilder(builder: (context, size) => Listener(
+    if (!Platform.isLinux) return Overlay.wrap(child: shortcuts);
+    return Overlay.wrap(child: LayoutBuilder(builder: (context, size) => Listener(
       onPointerDown: (event) {
         final edge = _resizeEdge(event.localPosition, size.biggest);
         // Reserve a narrow resize band; never intercept the control buttons.
         if (edge != null && !(event.localPosition.dy < 38 && event.localPosition.dx >= size.maxWidth - 140)) _channel.invokeMethod<void>('resize', edge);
       },
       child: shortcuts,
-    ));
+    )));
   }
 }
 

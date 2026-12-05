@@ -158,7 +158,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         WorkspaceCommand.importChat: _importConversation,
         WorkspaceCommand.exportChat: _exportConversation,
         WorkspaceCommand.settings: () => _openDestination('Ajustes'),
-        WorkspaceCommand.sidebar: () => setState(() => _sidebarOpen = !_sidebarOpen),
+        WorkspaceCommand.sidebar: _toggleSidebar,
         WorkspaceCommand.references: () {
           _returnToChat();
           if (MediaQuery.sizeOf(context).width >= 1250) {
@@ -544,6 +544,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _save();
   }
 
+  void _toggleSidebar() {
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      setState(() => _sidebarOpen = !_sidebarOpen);
+    } else if (_scaffold.currentState?.isDrawerOpen == true) {
+      _scaffold.currentState?.closeDrawer();
+    } else {
+      _scaffold.currentState?.openDrawer();
+    }
+  }
   void _returnToChat() => _sectionNavigator.currentState?.popUntil((route) => route.isFirst);
   Future<T?> _pushSection<T>(Widget page) async {
     final navigator = _sectionNavigator.currentState;
@@ -821,7 +830,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: colors.surfaceContainer,
             borderRadius: BorderRadius.circular(28),

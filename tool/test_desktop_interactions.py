@@ -34,6 +34,8 @@ try:
                 time.sleep(6)
                 def state(): return run('xprop','-id',window,'_NET_WM_STATE')
                 original=geometry(window)
+                run('xdotool','mousemove','--window',window,str(original['WIDTH']-104),'19')
+                time.sleep(1)  # Exercise tooltip hover before clicking, like the reported video.
                 click(window,original['WIDTH']-104,19)
                 wait_for(lambda: 'Iconic' in run('xprop','-id',window,'WM_STATE'),'minimize button did not iconify the window')
                 results.append('minimize: native WM_STATE Iconic')
@@ -66,6 +68,13 @@ try:
                 app.wait(timeout=10)
                 if app.returncode != 0: raise AssertionError(f'close exit code {app.returncode}')
                 results.append('close: native process exited normally')
+                log.flush()
+                text=(out/'window-interactions.log').read_text()
+                assert 'No Overlay widget found' not in text, 'window hover or menu has no overlay'
+                assert 'Another exception was thrown' not in text, 'Flutter raised an exception during interaction'
+            except Exception:
+                run('import','-window',window,str(out/'window-failure.png'))
+                raise
             finally:
                 if app.poll() is None:
                     app.terminate()

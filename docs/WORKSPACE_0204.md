@@ -15,7 +15,7 @@ El escritorio no usa transiciones móviles entre secciones. El panel principal t
 
 ## Controles de ventana y evidencia requerida
 
-GTK despacha minimizar fuera del callback de puntero. La banda de redimensionado no intercepta los controles de ventana. Se mantiene arrastre, maximizar/restaurar, pantalla completa y cierre normal. Win32 conserva su implementación separada y admite F11.
+La prueba nativa encontró `No Overlay widget found` al pasar el cursor por los controles: el frame se construía fuera del Overlay del Navigator. El frame proporciona ahora su propio Overlay para tooltips y menús. La regresión reproduce MaterialApp.builder y mueve un puntero real de tipo mouse antes de abrir el menú. GTK despacha minimizar fuera del callback de puntero. La banda de redimensionado no intercepta los controles de ventana. Se mantiene arrastre, maximizar/restaurar, pantalla completa y cierre normal. Win32 conserva su implementación separada y admite F11.
 
 `tool/test_desktop_interactions.py` exige un gestor de ventanas real (Openbox sobre Xvfb/X11), pulsa los controles y comprueba WM_STATE/EWMH, arrastre, tamaño, pantalla completa y cierre del proceso. Un mock del canal no sustituye esta prueba. Las capturas están separadas de las pruebas de interacción.
 
