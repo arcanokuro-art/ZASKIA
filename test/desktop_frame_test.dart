@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/shell/desktop_frame.dart';
+import 'package:zaskia/shell/workspace_commands.dart';
 
 void main() {
   const channel = MethodChannel('zaskia/window');
@@ -42,11 +43,33 @@ void main() {
     expect(tester.takeException(), isNull);
     await mouse.moveTo(const Offset(10,300));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Archivo'));
+    final press = await tester.startGesture(tester.getCenter(find.text('Archivo')), kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 200));
+    await press.up();
     await tester.pumpAndSettle();
-    expect(find.text('Nuevo chat'), findsOneWidget);
+    expect(find.text('Nuevo chat').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await mouse.removePointer();
+  });
+  testWidgets('desktop shortcuts remain active while a popup menu has focus', (tester) async {
+    var created = 0;
+    final owner = Object();
+    WorkspaceCommands.instance.attach(owner, {WorkspaceCommand.newChat: () => created++});
+    addTearDown(() => WorkspaceCommands.instance.detach(owner));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, (call) async => call.method == 'initialize' ? true : null);
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(MaterialApp(builder: (context, child) => DesktopFrame(child: child!),
+      home: const Scaffold(body: Text('content'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archivo')); await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(created, 1);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('runner without window support retains native chrome', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

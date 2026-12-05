@@ -486,6 +486,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState((){_messages.clear();_messages.addAll(selected.map((m)=>_Message.fromJson(Map<String,dynamic>.from(m as Map))));});await _save();
   }
   Future<void> _exportConversation()async{
+    if (_generating || _agentBusy || _picking) return;
     final folder=await FilePicker.platform.getDirectoryPath();if(folder==null)return;
     try{final name=widget.project?.name??'ZASKIA';final stamp=DateTime.now().millisecondsSinceEpoch;final messages=_messages.map((m)=>m.toJson()).toList();
       await File('$folder/ZASKIA-$stamp.json').writeAsString(jsonEncode({'schema':1,'name':name,'messages':messages,'branches':_branches}),flush:true);
@@ -494,7 +495,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }catch(_){if(mounted)_notice('No se pudo completar la operación.');}
   }
   Future<void> _importConversation()async{
-    if(_generating||widget.store==null)return;
+    if(_generating||_agentBusy||_picking||widget.store==null)return;
     final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json']);final path=picked?.files.single.path;if(path==null)return;
     try{if(await File(path).length()>16*1024*1024)throw const FormatException('Archivo demasiado grande.');final messages=ConversationExport.parse(await File(path).readAsString());
       final p=await widget.store!.create(S.t('Conversación importada'));await widget.store!.save(Project(p.id,p.name,p.updated,{'messages':messages}));widget.onSelectConversation?.call(p.id);
@@ -588,7 +589,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (_generating) { _notice('Detén la generación antes de cambiar el motor.'); return; }
     final page=switch(title){
       'Gestor de motores'=>EnginesScreen(runtime:_runtime),
-      'Guía de inicio'=>OnboardingScreen(runtime:_runtime,onFinished:()async{Navigator.pop(context);}),
+      'Guía de inicio'=>OnboardingScreen(runtime:_runtime,onFinished:()async{_sectionNavigator.currentState?.pop();}),
       'Descargas'=>const DownloadsScreen(),
       'Estudio multimedia'=>const MediaScreen(),
       'Configuración de ejecución'=>ExecutionScreen(runtime:_runtime),

@@ -60,23 +60,25 @@ class _DesktopFrameState extends State<DesktopFrame> {
         ]))),
       Expanded(child: widget.child),
     ]);
-    final shortcuts = CallbackShortcuts(bindings: {
+    final bindings = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.newChat),
       const SingleActivator(LogicalKeyboardKey.comma, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.settings),
       const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.search),
       const SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.sidebar),
       const SingleActivator(LogicalKeyboardKey.f11): () => _act('fullscreen'),
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.back),
-    }, child: frame);
-    if (!Platform.isLinux) return Overlay.wrap(child: shortcuts);
-    return Overlay.wrap(child: LayoutBuilder(builder: (context, size) => Listener(
+    };
+    final content = !Platform.isLinux ? frame : LayoutBuilder(builder: (context, size) => Listener(
       onPointerDown: (event) {
         final edge = _resizeEdge(event.localPosition, size.biggest);
         // Reserve a narrow resize band; never intercept the control buttons.
         if (edge != null && !(event.localPosition.dy < 38 && event.localPosition.dx >= size.maxWidth - 140)) _channel.invokeMethod<void>('resize', edge);
       },
-      child: shortcuts,
-    )));
+      child: frame,
+    ));
+    // Pop-up menu entries are siblings of the frame inside Overlay; shortcuts
+    // must enclose that Overlay to remain available while a menu has focus.
+    return CallbackShortcuts(bindings: bindings, child: Overlay.wrap(child: content));
   }
 }
 
