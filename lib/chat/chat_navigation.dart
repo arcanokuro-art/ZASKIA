@@ -2,14 +2,16 @@ import '../branding/brand.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 import '../workspace/project_store.dart';
+import '../workspace/local_search.dart';
 import 'conversation_menu.dart';
 
 /// Compact application rail plus a dedicated conversation browser.
 class ChatNavigation extends StatelessWidget {
   const ChatNavigation({super.key,required this.onNewChat,required this.onOpenPage,
     required this.projects,required this.activeId,required this.onSelect,
-    required this.onAction,this.homeSelected=false});
+    required this.onAction,this.homeSelected=false,this.agentSelected=false});
   final bool homeSelected;
+  final bool agentSelected;
   final VoidCallback onNewChat;
   final ValueChanged<String> onOpenPage;
   final List<Project> projects;
@@ -22,57 +24,111 @@ class ChatNavigation extends StatelessWidget {
       delegate:_HistorySearch(projects:projects,label:S.t('Buscar conversaciones')));
     if(selected!=null)onSelect(selected);
   }
-  Widget _destination(BuildContext context,String title,IconData icon){
-    final colors=Theme.of(context).colorScheme;
-    final selected=title=='Inicio'&&homeSelected;
-    return Padding(padding:const EdgeInsets.symmetric(vertical:3,horizontal:5),child:Tooltip(
-      message:S.t(title),child:Material(color:selected?colors.surfaceContainerHighest:Colors.transparent,
-      borderRadius:BorderRadius.circular(10),child:InkWell(borderRadius:BorderRadius.circular(10),
-      onTap:()=>onOpenPage(title),child:Padding(padding:const EdgeInsets.symmetric(vertical:10),
-      child:Column(children:[Icon(icon,size:21,color:selected?colors.onSurface:colors.onSurfaceVariant),
-        const SizedBox(height:5),Text(S.t(title),maxLines:1,overflow:TextOverflow.ellipsis,
-        style:TextStyle(fontSize:10,fontWeight:selected?FontWeight.w600:FontWeight.w400,color:colors.onSurfaceVariant))]))))));
-  }
-  @override Widget build(BuildContext context){
-    final colors=Theme.of(context).colorScheme;
-    return ColoredBox(color:colors.surfaceContainer,child:SafeArea(child:Row(children:[
-      SizedBox(width:68,child:Column(children:[
-        const Padding(padding:EdgeInsets.symmetric(vertical:18),child:BrandIcon(size:42)),
-        Expanded(child:SingleChildScrollView(child:Column(children:[
-          _destination(context,'Inicio',Icons.home_outlined),
-          _destination(context,'Mis IA',Icons.auto_awesome_outlined),
-          _destination(context,'Asistentes',Icons.person_outline),
-          _destination(context,'Descargas',Icons.downloading_outlined),
-        ]))),
-        _destination(context,'Ajustes',Icons.tune_rounded),
-        const SizedBox(height:10),
-      ])),
-      VerticalDivider(width:1,thickness:1,color:colors.outline.withValues(alpha:0.12)),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Padding(padding:const EdgeInsets.fromLTRB(16,18,8,12),child:Row(children:[
-          Expanded(child:const Align(alignment:Alignment.centerLeft,child:BrandWordmark(width:104))),
-          IconButton(tooltip:S.t('Buscar conversaciones'),onPressed:()=>_search(context),icon:const Icon(Icons.search_rounded,size:20)),
-        ])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:OutlinedButton.icon(
-          onPressed:onNewChat,icon:const Icon(Icons.edit_square,size:17),label:Text(S.t('Nuevo chat')),
-          style:OutlinedButton.styleFrom(alignment:Alignment.centerLeft,padding:const EdgeInsets.symmetric(horizontal:12,vertical:15),
-            backgroundColor:colors.surface,side:BorderSide(color:colors.outline.withValues(alpha:0.18)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10))))),
-        Padding(padding:const EdgeInsets.fromLTRB(16,24,12,8),child:Text(S.t('Conversaciones'),style:TextStyle(fontSize:11,fontWeight:FontWeight.w600,color:colors.onSurfaceVariant))),
-        Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(8,0,8,16),children:[
-          for(final project in projects.where((p)=>!p.archived&&p.folder==null))_conversation(context,project),
-          for(final folder in projects.where((p)=>!p.archived).map((p)=>p.folder).nonNulls.toSet())
-            ExpansionTile(key:PageStorageKey(folder),leading:const Icon(Icons.folder_outlined,size:18),title:Text(folder),
-              initiallyExpanded:projects.any((p)=>p.id==activeId&&p.folder==folder),
-              children:[for(final p in projects.where((p)=>!p.archived&&p.folder==folder))_conversation(context,p)]),
-          if(projects.any((p)=>p.archived))ExpansionTile(leading:const Icon(Icons.archive_outlined,size:18),title:Text(S.t('Archivados')),
-            children:[for(final p in projects.where((p)=>p.archived))_conversation(context,p)]),
-        ])),
-      ])),
-    ])));
+  Widget _destination(BuildContext context, String title, IconData icon) => ListTile(
+    dense: true,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    leading: Icon(icon, size: 19),
+    title: Text(S.t(title), maxLines: 1, overflow: TextOverflow.ellipsis),
+    selected: (title == 'Inicio' && homeSelected) ||
+        (title == 'Modo Agente' && agentSelected),
+    selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+    onTap: () => onOpenPage(title),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final open = projects.where((project) => !project.archived).toList();
+    final folders = open.map((project) => project.folder).nonNulls.toSet();
+    final archived = projects.where((project) => project.archived).toList();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        border: Border(right: BorderSide(color: theme.dividerColor)),
+      ),
+      child: SafeArea(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 10, 12),
+            child: Row(children: [
+              const BrandIcon(size: 30),
+              const SizedBox(width: 8),
+              Expanded(child: Text('ZASKIA', style: theme.textTheme.titleMedium)),
+              IconButton(
+                tooltip: S.t('Buscar conversaciones'),
+                onPressed: () => _search(context),
+                icon: const Icon(Icons.search_rounded),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: FilledButton.tonalIcon(
+              onPressed: onNewChat,
+              icon: const Icon(Icons.add),
+              label: Text(S.t('Nuevo chat')),
+            ),
+          ),
+          Expanded(child: ListView(
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 16),
+            children: [
+              _destination(context, 'Inicio', Icons.dashboard_outlined),
+              _destination(context, 'Modo Agente', Icons.bolt_outlined),
+              _destination(context, 'Mis IA', Icons.hub_outlined),
+              _destination(context, 'Estudio multimedia', Icons.perm_media_outlined),
+              ExpansionTile(
+                leading: const Icon(Icons.widgets_outlined, size: 19),
+                title: Text(S.t('Más opciones')),
+                children: [
+                  _destination(context, 'Asistentes', Icons.person_outline),
+                  _destination(context, 'Descargas', Icons.downloading_outlined),
+                ],
+              ),
+              const Divider(height: 24),
+              if (folders.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                  child: Text(S.t('Proyectos'), style: theme.textTheme.labelMedium),
+                ),
+                for (final folder in folders)
+                  ExpansionTile(
+                    key: PageStorageKey(folder),
+                    leading: const Icon(Icons.folder_outlined, size: 18),
+                    title: Text(folder),
+                    initiallyExpanded: open.any((p) => p.id == activeId && p.folder == folder),
+                    children: [
+                      for (final project in open.where((p) => p.folder == folder))
+                        _conversation(context, project),
+                    ],
+                  ),
+              ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                child: Text(S.t('Conversaciones'), style: theme.textTheme.labelMedium),
+              ),
+              for (final project in open.where((p) => p.folder == null))
+                _conversation(context, project),
+              if (archived.isNotEmpty)
+                ExpansionTile(
+                  leading: const Icon(Icons.archive_outlined, size: 18),
+                  title: Text(S.t('Archivados')),
+                  children: [for (final project in archived) _conversation(context, project)],
+                ),
+            ],
+          )),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: _destination(context, 'Ajustes', Icons.tune_rounded),
+          ),
+        ]),
+      ),
+    );
   }
   Widget _conversation(BuildContext context,Project project)=>ListTile(
     dense:true,contentPadding:const EdgeInsets.only(left:10,right:2),
-    selected:project.id==activeId&&!homeSelected,
+    selected:project.id==activeId&&!homeSelected&&!agentSelected,
     selectedTileColor:Theme.of(context).colorScheme.surfaceContainerHighest,
     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
     leading:project.locked?const Icon(Icons.lock_outline,size:15):project.pinned?const Icon(Icons.push_pin_outlined,size:15):null,
@@ -85,7 +141,7 @@ class _HistorySearch extends SearchDelegate<Project?>{
   @override List<Widget> buildActions(BuildContext context)=>[IconButton(tooltip:S.t('Limpiar'),onPressed:(){query='';},icon:const Icon(Icons.close))];
   @override Widget buildLeading(BuildContext context)=>IconButton(tooltip:S.t('Volver'),onPressed:()=>close(context,null),icon:const Icon(Icons.arrow_back));
   Widget _results(BuildContext context){
-    final matches=projects.where((p)=>p.name.toLowerCase().contains(query.trim().toLowerCase())).toList();
+    final matches=projects.where((p)=>LocalSearch.contains(p.name, query.trim())).toList();
     if(matches.isEmpty)return Center(child:Text(S.t('No se encontraron conversaciones.')));
     return ListView(children:[for(final p in matches)ListTile(
       leading:Icon(p.locked?Icons.lock_outline:p.archived?Icons.archive_outlined:Icons.chat_bubble_outline),

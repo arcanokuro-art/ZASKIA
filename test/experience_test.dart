@@ -22,12 +22,18 @@ void main(){
     await tester.tap(find.text('Elegir una IA'));expect(selected,true);
     expect(find.text('Gestor de motores'),findsNothing);
   });
-  testWidgets('sidebar has four primary destinations and keeps chat history separate',(tester)async{
+  testWidgets('workspace sidebar exposes the agent and keeps secondary tools collapsed',(tester)async{
     final opened=<String>[];
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:ChatNavigation(onNewChat:(){},onOpenPage:opened.add,projects:const [],activeId:null,onSelect:(_){},onAction:(_,a){}))));
-    for(final title in ['Inicio','Mis IA','Descargas','Ajustes'])expect(find.text(title),findsOneWidget);
-    for(final title in ['Gestor de motores','Configuración de ejecución','Estudio multimedia','Guía de inicio'])expect(find.text(title),findsNothing);
-    await tester.tap(find.text('Mis IA'));expect(opened,['Mis IA']);
+    for (final title in ['Inicio', 'Modo Agente', 'Mis IA', 'Estudio multimedia', 'Ajustes', 'Conversaciones']) {
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('Descargas'), findsNothing);
+    await tester.tap(find.text('Más opciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Descargas'), findsOneWidget);
+    await tester.tap(find.text('Modo Agente'));
+    expect(opened, ['Modo Agente']);
   });
   testWidgets('media entry explains prerequisites instead of claiming readiness',(tester)async{
     await tester.pumpWidget(const MaterialApp(home:MediaEntryScreen(kind:'music')));

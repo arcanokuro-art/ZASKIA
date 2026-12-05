@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-/// Private, CPU-only llama.cpp process shipped alongside the Linux application.
+/// Private, CPU-only llama.cpp process shipped alongside the desktop application.
 class LinuxTextEngine {
   LinuxTextEngine({String? executable}) : _executable = executable ??
-      '${File(Platform.resolvedExecutable).parent.path}/zaskia-engine';
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}'
+      '${Platform.isWindows ? 'llama-server.exe' : 'zaskia-engine'}';
   final String _executable;
   Process? _process;
   int? _exitCode;
@@ -36,7 +37,9 @@ class LinuxTextEngine {
     _loading = true;_abortLoad=false;cpuBackend=null;
     try {
       if (!await File(_executable).exists()) {
-        throw StateError('Falta el motor Linux. Reinstala el paquete .deb de ZASKIA.');
+        throw StateError(Platform.isWindows
+            ? 'Falta el motor de Windows. Extrae todos los archivos del ZIP de ZASKIA.'
+            : 'Falta el motor Linux. Reinstala el paquete .deb de ZASKIA.');
       }
       final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       _port = socket.port;
@@ -73,7 +76,7 @@ class LinuxTextEngine {
           await response.drain<void>();
           if (response.statusCode == 200) {
             // Read the actual loaded library: startup logging can be suppressed.
-            try {
+            if (Platform.isLinux) try {
               final maps = await File('/proc/${process.pid}/maps').readAsString();
               cpuBackend = RegExp(r'libggml-cpu[^/\s]*\.so').firstMatch(maps)?.group(0) ?? cpuBackend;
             } on FileSystemException { /* Keep the backend reported by stderr. */ }
@@ -113,7 +116,7 @@ class LinuxTextEngine {
     try {
       await process.exitCode.timeout(const Duration(seconds: 3));
     } on TimeoutException {
-      process.kill(ProcessSignal.sigkill);
+      process.kill(Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill);
       await process.exitCode;
     }
   }

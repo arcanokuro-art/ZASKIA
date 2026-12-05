@@ -45,6 +45,12 @@ jobs:
           flutter test
       - name: Build Linux application
         run: flutter build linux --release
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build and test Rust search
+        run: |
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          install -m755 native/search/target/release/libzaskia_search.so build/linux/x64/release/bundle/
       - uses: actions/cache/restore@v4
         id: engine-cache
         with:

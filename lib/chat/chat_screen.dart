@@ -1,3 +1,4 @@
+import '../workspace/local_search.dart';
 import '../agent/agent_library.dart';
 import 'package:path_provider/path_provider.dart';
 import '../agent/agent_panel.dart';
@@ -277,7 +278,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           final file = await _picker.pickImage(source: ImageSource.camera);
           selected = [if (file != null) _photo(file)];
         case _Action.photos:
-          if (Platform.isLinux) {
+          if (Platform.isLinux || Platform.isWindows) {
             final result = await FilePicker.platform.pickFiles(allowMultiple: true, type: FileType.image);
             selected = [for (final file in result?.files ?? <PlatformFile>[])
               if (file.path case final String path) _Attachment(file.name, path, image: true)];
@@ -435,7 +436,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
-  List<_Message> get _visibleMessages=>_query.isEmpty?_messages:_messages.where((m)=>'${m.text} ${m.answer}'.toLowerCase().contains(_query.toLowerCase())).toList();
+  List<_Message> get _visibleMessages=>_query.isEmpty?_messages:_messages.where((m)=>LocalSearch.contains('${m.text} ${m.answer}', _query)).toList();
   Future<void> _revise(_Message message,{bool edit=false})async{
     final c=TextEditingController(text:message.text);
     final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -522,7 +523,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
   void _converse(){
     if(!_runtime.ready){_chooseAi();return;}
-    setState(()=>_showHome=false);
+    setState(() {
+      _showHome = false;
+      _agentMode = false;
+    });
+    _save();
     _focus.requestFocus();
   }
   void _openInfo(String title) {
@@ -559,7 +564,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Widget _navigation({required bool temporary}) => ChatNavigation(
-    homeSelected:_showHome,
+    homeSelected: _showHome,
+    agentSelected: _agentMode && !_showHome,
     onNewChat: () {
       if (temporary) Navigator.pop(context);
       _newChat();
@@ -579,6 +585,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     },
     onOpenPage: (title) {
       if (temporary) Navigator.pop(context);
+      if (title == 'Modo Agente') {
+        if (!_generating && !_agentBusy && !_picking) {
+          setState(() {
+            _showHome = false;
+            _agentMode = true;
+          });
+          _save();
+        }
+        return;
+      }
       _openInfo(title);
     },
   );
@@ -623,7 +639,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         onPressed:_generating||_agentBusy?null:_chooseAi,
         style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.onSurface,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12)),
         child:Row(mainAxisSize:MainAxisSize.min,children:[
-          const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:9),
+          Icon(_agentMode && !_showHome ? Icons.bolt_outlined : Icons.auto_awesome_outlined, size: 18),
+          const SizedBox(width: 9),
           Flexible(child:Text(_runtime.ready?friendlyAiName(_runtime.selectedName):S.t('Elegir una IA'),maxLines:1,overflow:TextOverflow.ellipsis,
             style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600))),
           const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
@@ -631,8 +648,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       actions: [
         PopupMenuButton<bool>(tooltip:S.t('Modo de trabajo'),enabled:!_generating&&!_agentBusy,
           icon:Icon(_agentMode?Icons.smart_toy_outlined:Icons.chat_bubble_outline),
-          onSelected:(value){setState(()=>_agentMode=value);_save();},
+          onSelected: (value) {
+            setState(() {
+              _agentMode = value;
+              _showHome = false;
+            });
+            _save();
+          },
           itemBuilder:(_)=>[PopupMenuItem(value:false,child:Text(S.t('Modo Chat'))),PopupMenuItem(value:true,child:Text(S.t('Modo Agente')))]),
+        if (wide && !_showHome && widget.project != null)
+          Container(
+            constraints: const BoxConstraints(maxWidth: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            child: Text(widget.project!.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
         if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking||_agentBusy?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
         Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating&&!_agentBusy,
@@ -664,7 +694,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 280 : 308) : 0,
           child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
         ),
-        Expanded(child: _agentMode ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
+        Expanded(child: _agentMode && !_showHome ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
           project:widget.project?.id??'standalone',instructions:'${_assistant?.instructions??''}\n${_note.text}',
           documents:[for(final r in _selectedReferences.where((r)=>!r.image)){'path':r.path,'name':r.name}],
           onBusy:(busy){if(mounted)setState(()=>_agentBusy=busy);}) : Center(
