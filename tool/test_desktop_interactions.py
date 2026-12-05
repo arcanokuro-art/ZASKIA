@@ -65,7 +65,9 @@ try:
                 time.sleep(.5)
                 count=lambda:len(list(data.rglob('projects/*.json')))
                 before=count()
-                click(window,76,19)
+                run('xdotool','mousemove','--window',window,'76','19','mousedown','1')
+                time.sleep(.2)
+                run('xdotool','mouseup','1')
                 time.sleep(1)
                 run('import','-window','root',str(out/'desktop-file-menu.png'))
                 # Click the first menu entry. This must reach the real store;

@@ -18,8 +18,8 @@ class _DesktopMenusState extends State<DesktopMenus> {
     final focus = _focusNodes.putIfAbsent(title, FocusNode.new);
     return MenuAnchor(controller: controller, childFocusNode: focus,
       style: const MenuStyle(alignment: AlignmentDirectional.bottomStart),
-      onOpen: () { _opened = title; },
-      onClose: () { if (_opened == title) _opened = null; },
+      onOpen: () { debugPrint('ZASKIA menu opened: $title'); _opened = title; },
+      onClose: () { debugPrint('ZASKIA menu closed: $title'); if (_opened == title) _opened = null; },
       menuChildren: children,
       builder: (context, controller, child) => MouseRegion(
         onEnter: (_) {
@@ -32,6 +32,7 @@ class _DesktopMenusState extends State<DesktopMenus> {
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface,
             shape: const RoundedRectangleBorder(), padding: const EdgeInsets.symmetric(horizontal: 14)),
           onPressed: () {
+            debugPrint('ZASKIA menu pressed: $title; open=${controller.isOpen}');
             if (controller.isOpen) { controller.close(); }
             else { _controllers[_opened]?.close(); controller.open(); }
           },
