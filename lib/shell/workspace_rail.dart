@@ -23,13 +23,15 @@ class WorkspaceRail extends StatelessWidget {
       child: SafeArea(child: Column(children: [
         const SizedBox(height: 16), const BrandIcon(size: 32),
         const SizedBox(height: 20),
+        Expanded(child: SingleChildScrollView(child: Column(children: [
         destination('Inicio', Icons.chat_bubble_outline, selected: !agent),
         destination('Modo Agente', Icons.smart_toy_outlined, selected: agent),
         destination('Mis IA', Icons.hub_outlined),
         destination('Estudio multimedia', Icons.perm_media_outlined),
         destination('Asistentes', Icons.person_outline),
         destination('Descargas', Icons.downloading_outlined),
-        const Spacer(), destination('Ajustes', Icons.tune_rounded),
+        ]))),
+        destination('Ajustes', Icons.tune_rounded),
         const SizedBox(height: 12),
       ])));
   }
