@@ -11,6 +11,8 @@ class S {
   static bool has(String lang,String key) => lang=='es' || settingsStrings[lang]?.containsKey(key)==true || agentStrings[lang]?.containsKey(key)==true || experienceStrings[lang]?.containsKey(key)==true || onboardingStrings[lang]?.containsKey(key)==true || featureStrings[lang]?.containsKey(key)==true || _values[lang]?.containsKey(key)==true;
   static const _values = <String, Map<String,String>>{
   "en": {
+    "Minimizar": "Minimize",
+    "Maximizar o restaurar": "Maximize or restore",
     "Configuración": "Settings",
     "Ajustes": "Settings",
     "Buscar ajustes": "Search settings",
@@ -357,6 +359,8 @@ class S {
     "Carga incluida": "Load included"
   },
   "zh": {
+    "Minimizar": "最小化",
+    "Maximizar o restaurar": "最大化或还原",
     "Configuración": "设置",
     "Ajustes": "设置",
     "Buscar ajustes": "搜索设置",
@@ -703,6 +707,8 @@ class S {
     "Carga incluida": "包含加载"
   },
   "ko": {
+    "Minimizar": "최소화",
+    "Maximizar o restaurar": "최대화 또는 복원",
     "Configuración": "설정",
     "Ajustes": "설정",
     "Buscar ajustes": "설정 검색",
@@ -1049,6 +1055,8 @@ class S {
     "Carga incluida": "로드 포함"
   },
   "ja": {
+    "Minimizar": "最小化",
+    "Maximizar o restaurar": "最大化または元に戻す",
     "Configuración": "設定",
     "Ajustes": "設定",
     "Buscar ajustes": "設定を検索",
@@ -1395,6 +1403,8 @@ class S {
     "Carga incluida": "読み込みを含む"
   },
   "fr": {
+    "Minimizar": "Réduire",
+    "Maximizar o restaurar": "Agrandir ou restaurer",
     "Configuración": "Paramètres",
     "Ajustes": "Paramètres",
     "Buscar ajustes": "Rechercher un réglage",

@@ -1,4 +1,5 @@
 import 'branding/brand.dart';
+import 'shell/desktop_frame.dart';
 import 'dart:async';
 import 'engines/engine_manager.dart';
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ class ZaskiaApp extends StatelessWidget {
       textScaler:TextScaler.linear(MediaQuery.textScalerOf(context).scale(AppSettings.instance.get<double>('textScale'))),
       disableAnimations:AppSettings.instance.get<bool>('reduceMotion'),
       highContrast:AppSettings.instance.get<bool>('contrast'),
-    ),child:child!),
+    ),child:DesktopFrame(child: child!)),
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
@@ -47,8 +48,8 @@ class ZaskiaApp extends StatelessWidget {
     final background = dark ? Brand.obsidian : Colors.white;
     final foreground = dark ? Colors.white : Brand.obsidian;
     final muted = AppSettings.instance.get<bool>('contrast') ? foreground : dark ? const Color(0xFFB3B3B3) : const Color(0xFF616161);
-    final panel = dark ? const Color(0xFF1D1D1D) : const Color(0xFFF5F5F5);
-    final bubble = dark ? const Color(0xFF292929) : const Color(0xFFE8E8E8);
+    final panel = dark ? const Color(0xFF111722) : const Color(0xFFF5F5F5);
+    final bubble = dark ? const Color(0xFF202938) : const Color(0xFFE8E8E8);
     final colors = ColorScheme(
       brightness: brightness,
       primary: Brand.cyan,

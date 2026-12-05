@@ -2,7 +2,7 @@ name: ZASKIA Debian package
 on:
   workflow_dispatch:
   push:
-    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
+    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', 'licenses/**', '*.md']
 permissions:
   contents: write
@@ -38,6 +38,7 @@ jobs:
           flutter create --no-pub --platforms=linux --org com.zaskarstartup --project-name zaskia "$scaffold"
           cp -a "$scaffold/linux" linux
           sed -i 's/"zaskia"/"ZASKIA"/g; s/1280, 720/1100, 760/' linux/runner/my_application.cc
+          python3 tool/configure_desktop_frame.py
           flutter pub get --enforce-lockfile
       - name: Analyze and test
         run: |
@@ -45,6 +46,12 @@ jobs:
           flutter test
       - name: Build Linux application
         run: flutter build linux --release
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build and test Rust search
+        run: |
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          install -m755 native/search/target/release/libzaskia_search.so build/linux/x64/release/bundle/
       - uses: actions/cache/restore@v4
         id: engine-cache
         with:
@@ -83,11 +90,10 @@ jobs:
           ! ldd /usr/lib/zaskia/llama-server | grep 'not found'
           xvfb-run -a bash -e -c 'zaskia >build/linux-startup.log 2>&1 & app=$!; sleep 8; kill -0 "$app"; kill "$app"; wait "$app" || true'
           cat build/linux-startup.log
-      - name: Capture installed settings and engine layout
-        if: github.ref == 'refs/heads/codex/chat-agent-integration'
-        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/capture_settings_ui.py
+      - name: Capture installed workspace in light, dark and tablet layouts
+        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/capture_workspace_ui.py
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref == 'refs/heads/codex/chat-agent-integration'
+        if: always()
         with:
           name: ui-layout-evidence
           path: build/audit/ui/
@@ -112,7 +118,6 @@ jobs:
           name: linux-native-audit
           path: build/audit/
       - name: Verify real local agent file task
-        if: github.ref == 'refs/heads/codex/chat-agent-integration'
         run: |
           python3 tool/fetch_agent_fixture.py
           ZASKIA_AGENT_FIXTURE="$PWD/build/agent-fixture.gguf" ZASKIA_AGENT_ENGINE=/usr/lib/zaskia/zaskia-engine ZASKIA_AGENT_REPORT="$PWD/build/agent-native-report.json" flutter test test/agent_native_integration_test.dart --reporter expanded
