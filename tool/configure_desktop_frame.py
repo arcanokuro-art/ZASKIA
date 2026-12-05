@@ -52,7 +52,7 @@ static void zaskia_bind_pointer(GtkWidget* widget, gpointer data) {
     g_signal_connect(widget, "event", G_CALLBACK(zaskia_pointer_event), data);
   }
   if (GTK_IS_CONTAINER(widget))
-    gtk_container_foreach(GTK_CONTAINER(widget), zaskia_bind_pointer, data);
+    gtk_container_forall(GTK_CONTAINER(widget), zaskia_bind_pointer, data);
 }
 
 static void zaskia_window_call(FlMethodChannel*, FlMethodCall* call, gpointer data) {
