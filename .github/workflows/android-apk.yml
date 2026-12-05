@@ -2,7 +2,7 @@ name: ZASKIA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
+    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', 'licenses/**', '*.md']
 permissions:
   contents: write

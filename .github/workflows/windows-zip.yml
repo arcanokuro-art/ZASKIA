@@ -5,7 +5,7 @@ on:
     branches: [codex/chat-agent-integration]
     paths-ignore: ['docs/**', '*.md']
   push:
-    branches: [codex/chat-agent-integration]
+    branches: [codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', '*.md']
 permissions:
   contents: read
