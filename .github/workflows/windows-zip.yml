@@ -27,6 +27,7 @@ jobs:
           flutter create --no-pub --platforms=windows --org com.zaskarstartup --project-name zaskia $scaffold
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item "$scaffold/windows" windows -Recurse
+          python tool/configure_windows_frame.py
       - name: Resolve dependencies and build Windows app
         shell: pwsh
         run: |

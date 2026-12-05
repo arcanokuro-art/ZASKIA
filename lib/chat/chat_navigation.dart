@@ -1,9 +1,9 @@
-import '../branding/brand.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 import '../workspace/project_store.dart';
 import '../workspace/local_search.dart';
 import 'conversation_menu.dart';
+import '../shell/workspace_rail.dart';
 
 /// Compact application rail plus a dedicated conversation browser.
 class ChatNavigation extends StatelessWidget {
@@ -24,17 +24,6 @@ class ChatNavigation extends StatelessWidget {
       delegate:_HistorySearch(projects:projects,label:S.t('Buscar conversaciones')));
     if(selected!=null)onSelect(selected);
   }
-  Widget _destination(BuildContext context, String title, IconData icon) => ListTile(
-    dense: true,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    leading: Icon(icon, size: 19),
-    title: Text(S.t(title), maxLines: 1, overflow: TextOverflow.ellipsis),
-    selected: (title == 'Inicio' && homeSelected) ||
-        (title == 'Modo Agente' && agentSelected),
-    selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
-    onTap: () => onOpenPage(title),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -42,7 +31,9 @@ class ChatNavigation extends StatelessWidget {
     final open = projects.where((project) => !project.archived).toList();
     final folders = open.map((project) => project.folder).nonNulls.toSet();
     final archived = projects.where((project) => project.archived).toList();
-    return DecoratedBox(
+    return Row(children: [
+      WorkspaceRail(onOpen: onOpenPage, agent: agentSelected),
+      Expanded(child: DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
         border: Border(right: BorderSide(color: theme.dividerColor)),
@@ -52,8 +43,6 @@ class ChatNavigation extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 10, 12),
             child: Row(children: [
-              const BrandIcon(size: 30),
-              const SizedBox(width: 8),
               Expanded(child: Text('ZASKIA', style: theme.textTheme.titleMedium)),
               IconButton(
                 tooltip: S.t('Buscar conversaciones'),
@@ -73,19 +62,6 @@ class ChatNavigation extends StatelessWidget {
           Expanded(child: ListView(
             padding: const EdgeInsets.fromLTRB(10, 14, 10, 16),
             children: [
-              _destination(context, 'Inicio', Icons.dashboard_outlined),
-              _destination(context, 'Modo Agente', Icons.bolt_outlined),
-              _destination(context, 'Mis IA', Icons.hub_outlined),
-              _destination(context, 'Estudio multimedia', Icons.perm_media_outlined),
-              ExpansionTile(
-                leading: const Icon(Icons.widgets_outlined, size: 19),
-                title: Text(S.t('Más opciones')),
-                children: [
-                  _destination(context, 'Asistentes', Icons.person_outline),
-                  _destination(context, 'Descargas', Icons.downloading_outlined),
-                ],
-              ),
-              const Divider(height: 24),
               if (folders.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
@@ -117,14 +93,10 @@ class ChatNavigation extends StatelessWidget {
                 ),
             ],
           )),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: _destination(context, 'Ajustes', Icons.tune_rounded),
-          ),
         ]),
       ),
-    );
+    )),
+    ]);
   }
   Widget _conversation(BuildContext context,Project project)=>ListTile(
     dense:true,contentPadding:const EdgeInsets.only(left:10,right:2),
@@ -132,7 +104,7 @@ class ChatNavigation extends StatelessWidget {
     selectedTileColor:Theme.of(context).colorScheme.surfaceContainerHighest,
     shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8)),
     leading:project.locked?const Icon(Icons.lock_outline,size:15):project.pinned?const Icon(Icons.push_pin_outlined,size:15):null,
-    title:Text(project.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)),
+    title:Text(project.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14)),
     onTap:()=>onSelect(project),trailing:ConversationMenu(project:project,onAction:(action)=>onAction(project,action)));
 }
 class _HistorySearch extends SearchDelegate<Project?>{

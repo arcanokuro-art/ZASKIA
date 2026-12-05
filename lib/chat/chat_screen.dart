@@ -1,4 +1,5 @@
 import '../workspace/local_search.dart';
+import '../shell/workspace_rail.dart';
 import '../agent/agent_library.dart';
 import 'package:path_provider/path_provider.dart';
 import '../agent/agent_panel.dart';
@@ -585,6 +586,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     },
     onOpenPage: (title) {
       if (temporary) Navigator.pop(context);
+      _openDestination(title);
+    },
+  );
+
+  void _openDestination(String title) {
       if (title == 'Modo Agente') {
         if (!_generating && !_agentBusy && !_picking) {
           setState(() {
@@ -595,9 +601,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         }
         return;
       }
-      _openInfo(title);
-    },
-  );
+    if (title == 'Inicio') {
+      if (_generating || _agentBusy || _picking) return;
+      setState(() { _agentMode = false; _showHome = true; });
+      _save();
+      return;
+    }
+    _openInfo(title);
+  }
 
   Future<void> _chooseAssistant()async{
     if(_generating||_agentBusy)return;
@@ -646,16 +657,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
         ]))),
       actions: [
-        PopupMenuButton<bool>(tooltip:S.t('Modo de trabajo'),enabled:!_generating&&!_agentBusy,
-          icon:Icon(_agentMode?Icons.smart_toy_outlined:Icons.chat_bubble_outline),
-          onSelected: (value) {
-            setState(() {
-              _agentMode = value;
-              _showHome = false;
-            });
-            _save();
-          },
-          itemBuilder:(_)=>[PopupMenuItem(value:false,child:Text(S.t('Modo Chat'))),PopupMenuItem(value:true,child:Text(S.t('Modo Agente')))]),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: false, label: wide ? Text(S.t('Modo Chat')) : null, icon: const Icon(Icons.chat_bubble_outline, size: 18), tooltip: S.t('Modo Chat')),
+              ButtonSegment(value: true, label: wide ? Text(S.t('Modo Agente')) : null, icon: const Icon(Icons.smart_toy_outlined, size: 18), tooltip: S.t('Modo Agente')),
+            ],
+            selected: {_agentMode},
+            onSelectionChanged: _generating || _agentBusy ? null : (values) {
+              setState(() { _agentMode = values.first; _showHome = false; });
+              _save();
+            },
+          )),
         if (wide && !_showHome && widget.project != null)
           Container(
             constraints: const BoxConstraints(maxWidth: 200),
@@ -691,9 +705,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     body: SafeArea(
       child: Row(children: [
         SizedBox(
-          width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 280 : 308) : 0,
+          width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 300 : 320) : 0,
           child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
         ),
+        if (wide && !_sidebarOpen) WorkspaceRail(agent: _agentMode, onOpen: _openDestination),
         Expanded(child: _agentMode && !_showHome ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
           project:widget.project?.id??'standalone',instructions:'${_assistant?.instructions??''}\n${_note.text}',
           documents:[for(final r in _selectedReferences.where((r)=>!r.image)){'path':r.path,'name':r.name}],
