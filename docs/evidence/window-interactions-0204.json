@@ -1,0 +1,15 @@
+{
+  "revision": "830c7e13a990a64c7992e2372bbffba47cd7090a",
+  "backend": "X11 + Openbox",
+  "checks": [
+    "minimize: native WM_STATE Iconic",
+    "maximize/restore: native EWMH state",
+    "drag: native position changed",
+    "F11: native fullscreen on/off",
+    "resize: 1100x700",
+    "File > New chat: project JSON created by the real menu",
+    "Ctrl+N: project JSON created by keyboard shortcut",
+    "close: native process exited normally"
+  ],
+  "waylandTested": false
+}

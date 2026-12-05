@@ -40,7 +40,7 @@ class HardwareProbe {
   }
   static bool supportsNativeRuntime() {
     final arch=HardwareSnapshot.architectureOf(Abi.current().toString());
-    return (Platform.isLinux&&arch=='x86-64')||(Platform.isAndroid&&arch=='ARM64');
+    return ((Platform.isLinux||Platform.isWindows)&&arch=='x86-64')||(Platform.isAndroid&&arch=='ARM64');
   }
   static Future<HardwareSnapshot> read({HardwareRead? reader,String? os,String? abi,int? cores})async {
     final read=reader??_file;

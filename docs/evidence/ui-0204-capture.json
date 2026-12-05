@@ -1,0 +1,35 @@
+[
+  {
+    "theme": "light",
+    "size": [
+      1366,
+      768
+    ],
+    "app": "installed Debian package",
+    "revision": "830c7e13a990a64c7992e2372bbffba47cd7090a",
+    "isolatedUserData": true,
+    "networkEnabled": false
+  },
+  {
+    "theme": "dark",
+    "size": [
+      1366,
+      768
+    ],
+    "app": "installed Debian package",
+    "revision": "830c7e13a990a64c7992e2372bbffba47cd7090a",
+    "isolatedUserData": true,
+    "networkEnabled": false
+  },
+  {
+    "theme": "light",
+    "size": [
+      800,
+      900
+    ],
+    "app": "installed Debian package",
+    "revision": "830c7e13a990a64c7992e2372bbffba47cd7090a",
+    "isolatedUserData": true,
+    "networkEnabled": false
+  }
+]

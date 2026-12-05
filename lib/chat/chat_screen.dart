@@ -1,3 +1,6 @@
+import '../experience/media_entry_screen.dart';
+import '../workspace/local_search.dart';
+import '../shell/workspace_rail.dart';
 import '../agent/agent_library.dart';
 import 'package:path_provider/path_provider.dart';
 import '../agent/agent_panel.dart';
@@ -6,9 +9,11 @@ import '../assistants/assistant_store.dart';
 import '../assistants/assistants_screen.dart';
 import '../documents/document_service.dart';
 import '../performance/generation_metrics.dart';
-import '../experience/home_panel.dart';
+import '../shell/workspace_welcome.dart';
+import '../shell/work_mode_switch.dart';
+import '../shell/workspace_commands.dart';
+import '../settings/settings_help.dart';
 import '../experience/my_ai_screen.dart';
-import '../experience/media_entry_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../engines/engines_screen.dart';
 import '../media/media_screen.dart';
@@ -107,6 +112,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _composer = TextEditingController();
   final _note = TextEditingController();
   final _references = <ProjectReference>[];
+  final _sectionNavigator = GlobalKey<NavigatorState>();
+  final _scaffold = GlobalKey<ScaffoldState>();
   bool _saveFailed = false;
   bool _sidebarOpen = true;
   bool _detailsOpen=false;
@@ -144,10 +151,32 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _references.addAll(_restore(data['references'], ProjectReference.fromJson));
     _recoverImages();
     _loadRuntime();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      WorkspaceCommands.instance.attach(this, {
+        WorkspaceCommand.newChat: () { _returnToChat(); _newChat(); },
+        WorkspaceCommand.importChat: _importConversation,
+        WorkspaceCommand.exportChat: _exportConversation,
+        WorkspaceCommand.settings: () => _openDestination('Ajustes'),
+        WorkspaceCommand.sidebar: _toggleSidebar,
+        WorkspaceCommand.references: () {
+          _returnToChat();
+          if (MediaQuery.sizeOf(context).width >= 1250) {
+            setState(() => _detailsOpen = !_detailsOpen);
+          } else { _scaffold.currentState?.openEndDrawer(); }
+        },
+        WorkspaceCommand.search: _searchConversation,
+        WorkspaceCommand.home: () => _openDestination('Inicio'),
+        WorkspaceCommand.agent: () => _openDestination('Modo Agente'),
+        WorkspaceCommand.back: () => _sectionNavigator.currentState?.maybePop(),
+        WorkspaceCommand.help: () => showSettingsHelp(context, SettingsHelpTopic.center, openUrl: (_) async {}),
+      });
+    });
   }
 
   @override
   void dispose() {
+    WorkspaceCommands.instance.detach(this);
     WidgetsBinding.instance.removeObserver(this);
     _runtime.stop();
     _composer.dispose();
@@ -277,7 +306,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           final file = await _picker.pickImage(source: ImageSource.camera);
           selected = [if (file != null) _photo(file)];
         case _Action.photos:
-          if (Platform.isLinux) {
+          if (Platform.isLinux || Platform.isWindows) {
             final result = await FilePicker.platform.pickFiles(allowMultiple: true, type: FileType.image);
             selected = [for (final file in result?.files ?? <PlatformFile>[])
               if (file.path case final String path) _Attachment(file.name, path, image: true)];
@@ -338,7 +367,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (!_canSend) return;
     final text = _composer.text.trim();
     if (_mode != _Mode.chat) {
-      await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaEntryScreen(kind:'image',initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path)));
+      await _pushSection<void>(MediaEntryScreen(kind:'image',initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path));
       return;
     }
     if (!_runtime.ready) { await _chooseAi(); if(!mounted || !_runtime.ready)return; }
@@ -435,7 +464,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
-  List<_Message> get _visibleMessages=>_query.isEmpty?_messages:_messages.where((m)=>'${m.text} ${m.answer}'.toLowerCase().contains(_query.toLowerCase())).toList();
+  List<_Message> get _visibleMessages=>_query.isEmpty?_messages:_messages.where((m)=>LocalSearch.contains('${m.text} ${m.answer}', _query)).toList();
   Future<void> _revise(_Message message,{bool edit=false})async{
     final c=TextEditingController(text:message.text);
     final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -457,6 +486,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState((){_messages.clear();_messages.addAll(selected.map((m)=>_Message.fromJson(Map<String,dynamic>.from(m as Map))));});await _save();
   }
   Future<void> _exportConversation()async{
+    if (_generating || _agentBusy || _picking) return;
     final folder=await FilePicker.platform.getDirectoryPath();if(folder==null)return;
     try{final name=widget.project?.name??'ZASKIA';final stamp=DateTime.now().millisecondsSinceEpoch;final messages=_messages.map((m)=>m.toJson()).toList();
       await File('$folder/ZASKIA-$stamp.json').writeAsString(jsonEncode({'schema':1,'name':name,'messages':messages,'branches':_branches}),flush:true);
@@ -465,7 +495,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }catch(_){if(mounted)_notice('No se pudo completar la operación.');}
   }
   Future<void> _importConversation()async{
-    if(_generating||widget.store==null)return;
+    if(_generating||_agentBusy||_picking||widget.store==null)return;
     final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json']);final path=picked?.files.single.path;if(path==null)return;
     try{if(await File(path).length()>16*1024*1024)throw const FormatException('Archivo demasiado grande.');final messages=ConversationExport.parse(await File(path).readAsString());
       final p=await widget.store!.create(S.t('Conversación importada'));await widget.store!.save(Project(p.id,p.name,p.updated,{'messages':messages}));widget.onSelectConversation?.call(p.id);
@@ -515,15 +545,40 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _save();
   }
 
+  void _toggleSidebar() {
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      setState(() => _sidebarOpen = !_sidebarOpen);
+    } else if (_scaffold.currentState?.isDrawerOpen == true) {
+      _scaffold.currentState?.closeDrawer();
+    } else {
+      _scaffold.currentState?.openDrawer();
+    }
+  }
+  void _returnToChat() => _sectionNavigator.currentState?.popUntil((route) => route.isFirst);
+  Future<T?> _pushSection<T>(Widget page) async {
+    final navigator = _sectionNavigator.currentState;
+    if (navigator == null) return null;
+    navigator.popUntil((route) => route.isFirst);
+    return navigator.push<T>(PageRouteBuilder<T>(
+      pageBuilder: (_, __, ___) => page,
+      transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero,
+    ));
+  }
+  Future<void> _searchConversation() async {
+    final controller = TextEditingController(text: _query);
+    final text = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(S.t('Buscar en conversación')), content: TextField(controller: controller, autofocus: true),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(S.t('Limpiar'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, controller.text), child: Text(S.t('Buscar')))],
+    ));
+    controller.dispose();
+    if (text != null && mounted) { _returnToChat(); setState(() => _query = text); }
+  }
+
   Future<void> _chooseAi()async{
     if(_generating||_picking||_agentBusy)return;
-    final used=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>MyAiScreen(runtime:_runtime)));
+    final used=await _pushSection<bool>(MyAiScreen(runtime:_runtime));
     if(mounted)setState((){if(used==true&&_runtime.ready)_showHome=false;});
-  }
-  void _converse(){
-    if(!_runtime.ready){_chooseAi();return;}
-    setState(()=>_showHome=false);
-    _focus.requestFocus();
   }
   void _openInfo(String title) {
     if(_agentBusy){_notice('Detén la tarea antes de cambiar de pantalla.');return;}
@@ -534,13 +589,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (_generating) { _notice('Detén la generación antes de cambiar el motor.'); return; }
     final page=switch(title){
       'Gestor de motores'=>EnginesScreen(runtime:_runtime),
-      'Guía de inicio'=>OnboardingScreen(runtime:_runtime,onFinished:()async{Navigator.pop(context);}),
+      'Guía de inicio'=>OnboardingScreen(runtime:_runtime,onFinished:()async{_sectionNavigator.currentState?.pop();}),
       'Descargas'=>const DownloadsScreen(),
       'Estudio multimedia'=>const MediaScreen(),
       'Configuración de ejecución'=>ExecutionScreen(runtime:_runtime),
       _=>null,
     };
-    if(page!=null){Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>page));return;}
+    if(page!=null){_pushSection<void>(page);return;}
     if(title=='Importar conversación'){_importConversation();return;}
 
     if (_generating) {
@@ -548,20 +603,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       return;
     }
     if (title == 'Modelos locales') {
-      Navigator.push<void>(context, MaterialPageRoute(
-        builder: (context) => ModelsScreen(runtime: _runtime),
-      )).then((_) { if (mounted) setState(() {}); });
+      _pushSection<void>(ModelsScreen(runtime: _runtime)).then((_) { if (mounted) setState(() {}); });
       return;
     }
-    Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (context) => SettingsScreen(runtime:_runtime),
-    )).then((changed) {if(mounted){setState((){});if(changed==true)widget.onNewConversation?.call();}});
+    _pushSection<bool>(SettingsScreen(runtime:_runtime)).then((changed) {if(mounted){setState((){});if(changed==true)widget.onNewConversation?.call();}});
   }
 
   Widget _navigation({required bool temporary}) => ChatNavigation(
-    homeSelected:_showHome,
+    homeSelected: _showHome,
+    agentSelected: _agentMode && !_showHome,
     onNewChat: () {
       if (temporary) Navigator.pop(context);
+      _returnToChat();
       _newChat();
     },
     projects: widget.projects,
@@ -569,6 +622,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     onSelect: (project) {
       if (_picking || _generating || _agentBusy) return;
       if (temporary) Navigator.pop(context);
+      _returnToChat();
       if(project.id==widget.project?.id){setState(()=>_showHome=false);return;}
       widget.onSelectConversation?.call(project.id);
     },
@@ -579,13 +633,35 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     },
     onOpenPage: (title) {
       if (temporary) Navigator.pop(context);
-      _openInfo(title);
+      _openDestination(title);
     },
   );
 
+  void _openDestination(String title) {
+      if (title == 'Modo Agente') {
+        _returnToChat();
+        if (!_generating && !_agentBusy && !_picking) {
+          setState(() {
+            _showHome = false;
+            _agentMode = true;
+          });
+          _save();
+        }
+        return;
+      }
+    if (title == 'Inicio') {
+      _returnToChat();
+      if (_generating || _agentBusy || _picking) return;
+      setState(() { _agentMode = false; _showHome = true; });
+      _save();
+      return;
+    }
+    _openInfo(title);
+  }
+
   Future<void> _chooseAssistant()async{
     if(_generating||_agentBusy)return;
-    final selected=await Navigator.push<AssistantProfile>(context,MaterialPageRoute(builder:(_)=>const AssistantsScreen()));
+    final selected=await _pushSection<AssistantProfile>(const AssistantsScreen());
     if(selected==null||!mounted)return;
     setState(()=>_assistant=selected.id=='none'?null:selected);await _save();
   }
@@ -604,49 +680,54 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-    drawer: wide ? null : Drawer(child: _navigation(temporary: true)),
-    endDrawer: _inProject ? Drawer(child: _referencesPanel()) : null,
-    drawerScrimColor: Colors.black54,
+      key: _scaffold,
+      backgroundColor: colors.surfaceContainer,
+      drawer: wide ? null : Drawer(child: _navigation(temporary: true)),
+      endDrawer: _inProject ? Drawer(child: _referencesPanel()) : null,
+      body: SafeArea(child: Row(children: [
+        if (wide && _sidebarOpen) SizedBox(width: AppSettings.instance.get<bool>('compact') ? 280 : 320,
+          child: _navigation(temporary: false)),
+        if (wide && !_sidebarOpen) WorkspaceRail(agent: _agentMode, onOpen: _openDestination),
+        Expanded(child: Container(
+          margin: EdgeInsets.only(top: wide ? 4 : 0, right: wide ? 6 : 0, bottom: wide ? 6 : 0),
+          decoration: BoxDecoration(color: colors.surface,
+            borderRadius: BorderRadius.circular(wide ? 14 : 0),
+            border: Border.all(color: Theme.of(context).dividerColor)),
+          child: ClipRRect(borderRadius: BorderRadius.circular(wide ? 14 : 0),
+            child: NavigatorPopHandler<Object?>(
+              onPopWithResult: (result) => _sectionNavigator.currentState?.pop(result),
+              child: Navigator(key: _sectionNavigator,
+                pages: [MaterialPage<void>(key: const ValueKey('workspace-root'), child: _chatPane(width, wide))],
+                onDidRemovePage: (_) {},
+              ),
+            ),
+          ),
+        )),
+      ])),
+    );
+  }
+
+  Widget _chatPane(double width, bool wide) => Scaffold(
     appBar: AppBar(
-      leading: wide && _inProject ? IconButton(
-        tooltip: _sidebarOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral',
-        onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen),
-        icon: Icon(Icons.view_sidebar_outlined),
-      ) : wide ? null : Builder(builder: (context) => IconButton(
-        tooltip: S.t('Abrir menú'),
-        onPressed: () => Scaffold.of(context).openDrawer(),
-        icon: Icon(Icons.menu_rounded),
-      )),
-      automaticallyImplyLeading: !_inProject,
-      title: Align(alignment:Alignment.centerLeft,child:TextButton(
-        onPressed:_generating||_agentBusy?null:_chooseAi,
-        style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.onSurface,padding:const EdgeInsets.symmetric(horizontal:10,vertical:12)),
-        child:Row(mainAxisSize:MainAxisSize.min,children:[
-          const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:9),
-          Flexible(child:Text(_runtime.ready?friendlyAiName(_runtime.selectedName):S.t('Elegir una IA'),maxLines:1,overflow:TextOverflow.ellipsis,
-            style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600))),
-          const SizedBox(width:6),const Icon(Icons.expand_more,size:18),
-        ]))),
+      automaticallyImplyLeading: false,
+      leading: wide ? null : IconButton(tooltip: S.t('Abrir menú'),
+        onPressed: () => _scaffold.currentState?.openDrawer(), icon: const Icon(Icons.menu_rounded)),
+      toolbarHeight: 64,
+      centerTitle: true,
+      title: WorkModeSwitch(agent: _agentMode, onChanged: _generating || _agentBusy ? null : (agent) {
+        setState(() { _agentMode = agent; _showHome = false; }); _save();
+      }),
       actions: [
-        PopupMenuButton<bool>(tooltip:S.t('Modo de trabajo'),enabled:!_generating&&!_agentBusy,
-          icon:Icon(_agentMode?Icons.smart_toy_outlined:Icons.chat_bubble_outline),
-          onSelected:(value){setState(()=>_agentMode=value);_save();},
-          itemBuilder:(_)=>[PopupMenuItem(value:false,child:Text(S.t('Modo Chat'))),PopupMenuItem(value:true,child:Text(S.t('Modo Agente')))]),
-        if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{Scaffold.of(ctx).openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
+        if(_inProject)Builder(builder:(ctx)=>IconButton(tooltip:S.t('Documentos y contexto'),onPressed:(){if(width>=1250){setState(()=>_detailsOpen=!_detailsOpen);}else{_scaffold.currentState?.openEndDrawer();}},icon:const Icon(Icons.folder_open_outlined,size:20))),
         if(!wide)IconButton(tooltip:S.t('Nuevo chat'),onPressed:_generating||_picking||_agentBusy?null:_newChat,icon:const Icon(Icons.add_comment_outlined)),
         Builder(builder:(barContext)=>PopupMenuButton<String>(tooltip:S.t('Más opciones'),enabled:!_generating&&!_agentBusy,
           onSelected:(value)async{
-            if(value=='search'){
-              final c=TextEditingController(text:_query);
-              final text=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(S.t('Buscar en conversación')),content:TextField(controller:c),actions:[
-                TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(S.t('Limpiar'))),
-                TextButton(onPressed:()=>Navigator.pop(ctx,c.text),child:Text(S.t('Buscar'))),
-              ]));c.dispose();if(text!=null&&mounted)setState(()=>_query=text);
-            }else if(value=='history'){await _restoreVersion();}
+            if(value=='search'){await _searchConversation();            }else if(value=='history'){await _restoreVersion();}
             else if(value=='export'){await _exportConversation();}
             else if(value=='import'){await _importConversation();}
-            else if(value=='references'&&mounted){Scaffold.of(barContext).openEndDrawer();}
+            else if(value=='references'&&mounted){_scaffold.currentState?.openEndDrawer();}
           },
           itemBuilder:(context)=>[
             PopupMenuItem(value:'search',enabled:_messages.isNotEmpty,child:Text(S.t('Buscar en conversación'))),
@@ -658,32 +739,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         const SizedBox(width:8),
       ],
     ),
-    body: SafeArea(
-      child: Row(children: [
-        SizedBox(
-          width: wide && _sidebarOpen ? (AppSettings.instance.get<bool>('compact') ? 280 : 308) : 0,
-          child: wide && _sidebarOpen ? _navigation(temporary: false) : null,
-        ),
-        Expanded(child: _agentMode ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
+    body: Row(children: [
+        Expanded(child: _agentMode && !_showHome ? AgentPanel(key:ValueKey(widget.project?.id??'standalone'),runtime:_runtime,
           project:widget.project?.id??'standalone',instructions:'${_assistant?.instructions??''}\n${_note.text}',
           documents:[for(final r in _selectedReferences.where((r)=>!r.image)){'path':r.path,'name':r.name}],
           onBusy:(busy){if(mounted)setState(()=>_agentBusy=busy);}) : Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 880 : 720),
-          child: Column(children: [
+          child: (_showHome || _messages.isEmpty)
+            ? WorkspaceWelcome(composer: _input(context))
+            : Column(children: [
             Expanded(
-              child: _showHome
-                ? HomePanel(ready:_runtime.ready,modelName:friendlyAiName(_runtime.selectedName),
-                    onChooseAi:_chooseAi,onConverse:_converse,
-                    onMedia:(kind)=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaEntryScreen(kind:kind))))
-                : _messages.isEmpty
-                  ? Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-                      Text(S.t('Empieza tu conversación'),style:Theme.of(context).textTheme.headlineSmall),
-                      const SizedBox(height:10),
-                      Text(S.t(_runtime.ready?'Escribe tu mensaje abajo.':'Primero elige una IA para recibir respuestas.')),
-                      if(!_runtime.ready)TextButton(onPressed:_chooseAi,child:Text(S.t('Elegir una IA'))),
-                    ])))
-                : ListView.builder(
+              child: ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -697,10 +764,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ),
       )),
       if(width>=1250&&_detailsOpen&&_inProject)SizedBox(width:300,child:_referencesPanel()),
-      ]),
-    ),
+    ]),
   );
-  }
 
   Widget _message(_Message message) {
     final colors = Theme.of(context).colorScheme;
@@ -769,10 +834,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(28),
             border:Border.all(color:colors.outline.withValues(alpha:0.16)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -804,7 +869,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               PopupMenuButton<_Action>(
                 tooltip: S.t('Adjuntar o elegir herramienta'),
                 enabled: !_picking && AppSettings.instance.get<bool>('allowAttachments'),
@@ -841,7 +906,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 controller: _composer,
                 onChanged: (_) => _save(),
                 focusNode: _focus,
-                minLines: 2,
+                minLines: 1,
                 maxLines: 6,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
@@ -850,6 +915,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   contentPadding: const EdgeInsets.symmetric(vertical: 12,horizontal:4),
                 ),
               ))),
+              if (MediaQuery.sizeOf(context).width >= 700)
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 180),
+                  child: TextButton(onPressed: _generating || _agentBusy ? null : _chooseAi,
+                    style: TextButton.styleFrom(foregroundColor: colors.onSurfaceVariant),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text(_runtime.ready ? friendlyAiName(_runtime.selectedName) : S.t('Elegir una IA'),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+                      const Icon(Icons.expand_more, size: 16),
+                    ])))
+              else IconButton(tooltip: S.t('Elegir una IA'), onPressed: _generating || _agentBusy ? null : _chooseAi,
+                icon: const Icon(Icons.tune_rounded, size: 19)),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _composer,
                 builder: (context, value, child) => IconButton.filled(

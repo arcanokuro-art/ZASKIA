@@ -193,7 +193,8 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
     'cancelled'=>'Tarea detenida','interrupted'=>'Tarea interrumpida','denied'=>'Permiso denegado',
     'limit'=>'Se alcanzó el límite de la tarea','error'=>'No se pudo completar la tarea',_=>'Lista para comenzar',
   };
-  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(24),children:[
+  @override Widget build(BuildContext context)=>Center(child:ConstrainedBox(
+    constraints:const BoxConstraints(maxWidth:860),child:ListView(padding:const EdgeInsets.symmetric(horizontal:28,vertical:36),children:[
     Text(S.t('Modo Agente'),style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:8),
     Text(S.t('Describe un objetivo. ZASKIA podrá trabajar con archivos y te pedirá permiso antes de cambiarlos.')),
     const SizedBox(height:16),
@@ -262,5 +263,5 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
           PopupMenuItem(value:'export',child:Text(S.t('Exportar tarea'))),PopupMenuItem(value:'remove',child:Text(S.t('Eliminar registro'))),
         ])),
     ],
-  ]);
+  ])));
 }
