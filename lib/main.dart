@@ -71,6 +71,13 @@ class ZaskiaApp extends StatelessWidget {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.linux: _InstantPageTransitionsBuilder(),
+        TargetPlatform.windows: _InstantPageTransitionsBuilder(),
+        TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
+        TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      }),
       dividerColor: muted.withValues(alpha:0.14),
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
@@ -106,4 +113,12 @@ class _EngineLifetime extends WidgetsBindingObserver {
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     if(state==AppLifecycleState.detached)unawaited(EngineManager.instance.stopAll());
   }
+}
+
+/// Desktop section changes keep their surface opaque, without a mobile fade-over.
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+    Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
 }

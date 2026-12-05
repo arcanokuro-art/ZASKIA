@@ -73,7 +73,7 @@ class _DesktopFrameState extends State<DesktopFrame> {
       onPointerDown: (event) {
         final edge = _resizeEdge(event.localPosition, size.biggest);
         // Reserve a narrow resize band; never intercept the control buttons.
-        if (edge != null && event.localPosition.dx < size.maxWidth - 140) _channel.invokeMethod<void>('resize', edge);
+        if (edge != null && !(event.localPosition.dy < 38 && event.localPosition.dx >= size.maxWidth - 140)) _channel.invokeMethod<void>('resize', edge);
       },
       child: shortcuts,
     ));

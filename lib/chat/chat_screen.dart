@@ -1,3 +1,4 @@
+import '../experience/media_entry_screen.dart';
 import '../workspace/local_search.dart';
 import '../shell/workspace_rail.dart';
 import '../agent/agent_library.dart';
@@ -158,7 +159,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         WorkspaceCommand.exportChat: _exportConversation,
         WorkspaceCommand.settings: () => _openDestination('Ajustes'),
         WorkspaceCommand.sidebar: () => setState(() => _sidebarOpen = !_sidebarOpen),
-        WorkspaceCommand.references: () => setState(() => _detailsOpen = !_detailsOpen),
+        WorkspaceCommand.references: () {
+          _returnToChat();
+          if (MediaQuery.sizeOf(context).width >= 1250) {
+            setState(() => _detailsOpen = !_detailsOpen);
+          } else { _scaffold.currentState?.openEndDrawer(); }
+        },
         WorkspaceCommand.search: _searchConversation,
         WorkspaceCommand.home: () => _openDestination('Inicio'),
         WorkspaceCommand.agent: () => _openDestination('Modo Agente'),
@@ -361,7 +367,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (!_canSend) return;
     final text = _composer.text.trim();
     if (_mode != _Mode.chat) {
-      await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>MediaEntryScreen(kind:'image',initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path)));
+      await _pushSection<void>(MediaEntryScreen(kind:'image',initialPrompt:text,initialImage:_attachments.where((a)=>a.image).firstOrNull?.path));
       return;
     }
     if (!_runtime.ready) { await _chooseAi(); if(!mounted || !_runtime.ready)return; }
@@ -563,15 +569,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if(_generating||_picking||_agentBusy)return;
     final used=await _pushSection<bool>(MyAiScreen(runtime:_runtime));
     if(mounted)setState((){if(used==true&&_runtime.ready)_showHome=false;});
-  }
-  void _converse(){
-    if(!_runtime.ready){_chooseAi();return;}
-    setState(() {
-      _showHome = false;
-      _agentMode = false;
-    });
-    _save();
-    _focus.requestFocus();
   }
   void _openInfo(String title) {
     if(_agentBusy){_notice('Detén la tarea antes de cambiar de pantalla.');return;}
