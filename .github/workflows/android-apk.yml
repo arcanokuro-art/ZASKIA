@@ -92,17 +92,19 @@ jobs:
           s = s.replace(debug, 'signingConfig = signingConfigs.getByName("release")')
           p.write_text(s)
           PY
-      - uses: android-actions/setup-android@v3
       - uses: dtolnay/rust-toolchain@1.85.1
         with:
           targets: aarch64-linux-android
       - name: Build Rust search for Android ARM64
         run: |
           set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           ndk_version=27.0.12077973
           linker="$ANDROID_HOME/ndk/$ndk_version/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
           if [[ ! -x "$linker" ]]; then
-            sdkmanager "ndk;$ndk_version"
+            sdk_manager="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+            test -x "$sdk_manager"
+            "$sdk_manager" "ndk;$ndk_version"
           fi
           test -x "$linker"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$linker"
