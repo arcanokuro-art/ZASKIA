@@ -41,3 +41,8 @@ Una ejecución nativa pendiente o fallida no se cuenta como aprobada. La publica
 ## Ajustes 0.20.1
 
 La reorganización de configuración, Ayuda y formularios se registra en SETTINGS_0201.md. No amplía el alcance de las fases de agente, MCP, hardware o respaldo de esta tabla. El idioma de las respuestas se elimina de la UI y de las preferencias admitidas; los seis idiomas de interfaz se conservan.
+
+
+## Interfaz de escritorio 0.20.4
+
+La rama `codex/zaskia-workspace-rust-windows` conserva la integración anterior y añade navegación persistente, menús de escritorio y controles GTK/Win32. La validación reproducible de esta interfaz está en `VALIDATION_0204.md`; el diseño, módulos y límites en `WORKSPACE_0204.md`. Este cambio no declara cerradas las fases pendientes de hardware, MCP, memoria o distribución comercial de la tabla histórica. Windows se compila y prueba al arrancar; las interacciones de ventana y la tarea GGUF real se comprobaron en Linux X11. GNOME/Wayland y hardware físico adicional siguen pendientes de comprobación.

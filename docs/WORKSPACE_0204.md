@@ -23,4 +23,4 @@ Esta prueba no reproduce GNOME/Wayland ni el hardware del usuario. No se atribuy
 
 Las acciones remotas o exclusivas de ChatGPT no forman parte de esta interfaz local. Se toma su organización como referencia, con código y recursos de ZASKIA. macOS mantiene su decoración nativa; Android no muestra controles de escritorio.
 
-Validación de esta revisión: en curso al crear este documento. Consultar Actions para el SHA exacto; no se cuentan como aprobadas pruebas pendientes.
+Validación de código `830c7e13a990a64c7992e2372bbffba47cd7090a`: Linux, Android y Windows aprobados. Detalles, capturas, límites y descargas en VALIDATION_0204.md. El menú nativo crea un proyecto real y Ctrl+N crea otro; la prueba comprueba archivos `projects/<id>/project.json` y exige que exista el proyecto inicial.

@@ -1,4 +1,6 @@
-# ZASKIA 0.20.1
+# ZASKIA 0.20.4
+
+Interfaz modular de escritorio, menús funcionales, Chat/Agente centrado y controles de ventana verificados: [diseño y alcance](docs/WORKSPACE_0204.md) · [validación y descargas](docs/VALIDATION_0204.md).
 
 Ajustes por categorías, Ayuda y corrección de formularios: [versión 0.20.1](docs/SETTINGS_0201.md).
 
