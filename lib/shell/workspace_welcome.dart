@@ -16,7 +16,7 @@ class WorkspaceWelcome extends StatelessWidget {
             S.t('¿En qué te ayudo?'), textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 28, fontWeight: FontWeight.w500))),
           const SizedBox(height: 18),
-          composer,
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 688), child: composer),
           SizedBox(height: size.maxHeight > 420 ? 100 : 0),
         ],
       )),
