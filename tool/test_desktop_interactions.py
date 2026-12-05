@@ -20,7 +20,7 @@ def click(window,x,y):
 wm = subprocess.Popen(['openbox'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 results=[]
 try:
-    wait_for(lambda: '_NET_SUPPORTING_WM_CHECK' in run('xprop','-root','_NET_SUPPORTING_WM_CHECK') and 'not found' not in run('xprop','-root','_NET_SUPPORTING_WM_CHECK'), 'window manager did not start')
+    wait_for(lambda: 'window id #' in run('xprop','-root','_NET_SUPPORTING_WM_CHECK'), 'window manager did not start')
     with tempfile.TemporaryDirectory(prefix='zaskia-window-') as private:
         data=pathlib.Path(private)/'data'; settings=data/'zaskia/settings.json';settings.parent.mkdir(parents=True)
         settings.write_text(json.dumps({'language':'es','theme':'dark','textScale':1.0,'allowNetwork':False,'autoLoad':False,'startup':'new'}))
