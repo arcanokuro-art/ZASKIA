@@ -7,6 +7,9 @@ on:
   push:
     branches: [codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', '*.md']
+concurrency:
+  group: zaskia-windows-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 

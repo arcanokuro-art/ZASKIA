@@ -26,6 +26,27 @@ s = s.replace(anchor, anchor + r'''
           ShowWindow(window, SW_MINIMIZE);
         } else if (method == "maximize") {
           ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
+        } else if (method == "fullscreen") {
+          // Preserve the previous style and bounds when entering borderless fullscreen.
+          static bool fullscreen = false;
+          static WINDOWPLACEMENT previous = {sizeof(WINDOWPLACEMENT)};
+          static LONG_PTR style = 0;
+          if (!fullscreen) {
+            MONITORINFO monitor = {sizeof(MONITORINFO)};
+            GetWindowPlacement(window, &previous);
+            GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
+            style = GetWindowLongPtr(window, GWL_STYLE);
+            SetWindowLongPtr(window, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
+            SetWindowPos(window, HWND_TOP, monitor.rcMonitor.left, monitor.rcMonitor.top,
+                monitor.rcMonitor.right - monitor.rcMonitor.left,
+                monitor.rcMonitor.bottom - monitor.rcMonitor.top, SWP_FRAMECHANGED);
+          } else {
+            SetWindowLongPtr(window, GWL_STYLE, style);
+            SetWindowPlacement(window, &previous);
+            SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+          }
+          fullscreen = !fullscreen;
         } else if (method == "drag") {
           ReleaseCapture();
           SendMessage(window, WM_NCLBUTTONDOWN, HTCAPTION, 0);

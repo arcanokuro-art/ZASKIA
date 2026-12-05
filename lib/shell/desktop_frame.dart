@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../localization/strings.dart';
+import 'shell_strings.dart';
+import 'desktop_menus.dart';
+import 'workspace_commands.dart';
 
 /// Uses the runner's window channel; unsupported platforms retain native chrome.
 class DesktopFrame extends StatefulWidget {
@@ -25,7 +27,10 @@ class _DesktopFrameState extends State<DesktopFrame> {
     } on MissingPluginException { /* Native runner keeps its title bar. */ }
   }
   Future<void> _act(String action) async {
-    await _channel.invokeMethod<void>(action);
+    try { await _channel.invokeMethod<void>(action); }
+    on PlatformException catch (error) {
+      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(error.message ?? error.code)));
+    }
   }
   @override
   Widget build(BuildContext context) {
@@ -34,32 +39,43 @@ class _DesktopFrameState extends State<DesktopFrame> {
     final frame = Column(children: [
       Material(color: colors.surfaceContainer, child: SizedBox(height: 38,
         child: Row(children: [
+          IconButton(tooltip: ShellStrings.t('Mostrar u ocultar panel lateral'), iconSize: 18,
+            onPressed: () => WorkspaceCommands.instance.run(WorkspaceCommand.sidebar),
+            icon: const Icon(Icons.view_sidebar_outlined)),
+          if (MediaQuery.sizeOf(context).width >= 600)
+            DesktopMenus(onWindow: _act),
           Expanded(child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onPanStart: (_) => _act('drag'),
             onDoubleTap: () => _act('maximize'),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Align(alignment: Alignment.centerLeft,
-                child: Text('ZASKIA', style: TextStyle(fontSize: 12,
-                  letterSpacing: 1.2, color: colors.onSurfaceVariant)))),
+            child: const SizedBox.expand(),
           )),
-          IconButton(tooltip: S.t('Minimizar'), iconSize: 17,
+          IconButton(tooltip: ShellStrings.t('Minimizar'), iconSize: 17,
             onPressed: () => _act('minimize'), icon: const Icon(Icons.remove)),
-          IconButton(tooltip: S.t('Maximizar o restaurar'), iconSize: 15,
+          IconButton(tooltip: ShellStrings.t('Maximizar o restaurar'), iconSize: 15,
             onPressed: () => _act('maximize'), icon: const Icon(Icons.crop_square)),
-          IconButton(tooltip: S.t('Cerrar'), iconSize: 18,
+          IconButton(tooltip: ShellStrings.t('Cerrar'), iconSize: 18,
             onPressed: () => _act('close'), icon: const Icon(Icons.close)),
           const SizedBox(width: 4),
         ]))),
       Expanded(child: widget.child),
     ]);
-    if (!Platform.isLinux) return frame;
+    final shortcuts = CallbackShortcuts(bindings: {
+      const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.newChat),
+      const SingleActivator(LogicalKeyboardKey.comma, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.settings),
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.search),
+      const SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.sidebar),
+      const SingleActivator(LogicalKeyboardKey.f11): () => _act('fullscreen'),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => WorkspaceCommands.instance.run(WorkspaceCommand.back),
+    }, child: frame);
+    if (!Platform.isLinux) return shortcuts;
     return LayoutBuilder(builder: (context, size) => Listener(
       onPointerDown: (event) {
         final edge = _resizeEdge(event.localPosition, size.biggest);
-        if (edge != null) _channel.invokeMethod<void>('resize', edge);
+        // Reserve a narrow resize band; never intercept the control buttons.
+        if (edge != null && event.localPosition.dx < size.maxWidth - 140) _channel.invokeMethod<void>('resize', edge);
       },
-      child: frame,
+      child: shortcuts,
     ));
   }
 }

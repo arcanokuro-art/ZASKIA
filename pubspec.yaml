@@ -1,7 +1,7 @@
 name: zaskia
 description: ZASKIA - IA local de Zaskar Startup
 publish_to: none
-version: 0.20.3+34
+version: 0.20.4+35
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:

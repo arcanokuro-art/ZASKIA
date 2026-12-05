@@ -19,12 +19,22 @@ static void zaskia_window_call(FlMethodChannel*, FlMethodCall* call, gpointer da
     fl_method_call_respond(call, response, nullptr);
     return;
   } else if (g_strcmp0(method, "minimize") == 0) {
-    gtk_window_iconify(window);
+    // Dispatch outside Flutter's pointer callback; GTK/Wayland can then finish
+    // the current input sequence before the compositor changes window state.
+    g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, [](gpointer value) -> gboolean {
+      gtk_window_iconify(GTK_WINDOW(value));
+      return G_SOURCE_REMOVE;
+    }, g_object_ref(window), g_object_unref);
   } else if (g_strcmp0(method, "maximize") == 0) {
     GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(window));
     if (native && (gdk_window_get_state(native) & GDK_WINDOW_STATE_MAXIMIZED))
       gtk_window_unmaximize(window);
     else gtk_window_maximize(window);
+  } else if (g_strcmp0(method, "fullscreen") == 0) {
+    GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(window));
+    if (native && (gdk_window_get_state(native) & GDK_WINDOW_STATE_FULLSCREEN))
+      gtk_window_unfullscreen(window);
+    else gtk_window_fullscreen(window);
   } else if (g_strcmp0(method, "drag") == 0) {
     GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
     GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));

@@ -34,10 +34,11 @@ for theme, width, height in [('light',1366,768), ('dark',1366,768), ('light',800
                 subprocess.run(['xdotool','windowsize',window,str(width),str(height),
                     'windowmove',window,'0','0','windowfocus',window],check=True,timeout=10)
                 time.sleep(6)
+                subprocess.run(['xdotool','mousemove','--window',window,'600','20'],check=True,timeout=10)
                 subprocess.run(['import','-window',window,str(out/(name+'.png'))],check=True,timeout=15)
                 if width >= 900:
                     # Coordinates target the rail, relative to the application window.
-                    subprocess.run(['xdotool','mousemove','--window',window,'30','220','click','1'],check=True,timeout=10)
+                    subprocess.run(['xdotool','mousemove','--window',window,'30','182','click','1'],check=True,timeout=10)
                     time.sleep(2)
                     subprocess.run(['import','-window',window,str(out/(name+'-agent.png'))],check=True,timeout=15)
                 records.append({'theme':theme,'size':[width,height],'app':'installed Debian package',

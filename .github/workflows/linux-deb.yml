@@ -23,7 +23,7 @@ jobs:
           apt-get update
           apt-get install -y git jq curl ca-certificates xz-utils unzip clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev build-essential dpkg-dev file \
-            xvfb xauth desktop-file-utils procps python3 qemu-user poppler-utils xdotool imagemagick
+            xvfb xauth desktop-file-utils procps python3 qemu-user poppler-utils xdotool imagemagick openbox x11-utils
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -90,6 +90,8 @@ jobs:
           ! ldd /usr/lib/zaskia/llama-server | grep 'not found'
           xvfb-run -a bash -e -c 'zaskia >build/linux-startup.log 2>&1 & app=$!; sleep 8; kill -0 "$app"; kill "$app"; wait "$app" || true'
           cat build/linux-startup.log
+      - name: Verify native minimize restore drag fullscreen resize and close
+        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/test_desktop_interactions.py
       - name: Capture installed workspace in light, dark and tablet layouts
         run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/capture_workspace_ui.py
       - uses: actions/upload-artifact@v4
