@@ -25,6 +25,11 @@ void main() {
     expect(find.byTooltip('Inicio'), findsOneWidget);
     expect(find.byTooltip('Ajustes'), findsOneWidget);
     expect(find.text('Descargas'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Borrador intacto'), findsOneWidget);
+    await tester.tap(find.byTooltip('Descargas'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Inicio'));
     await tester.pumpAndSettle();
     expect(find.text('Borrador intacto'), findsOneWidget);

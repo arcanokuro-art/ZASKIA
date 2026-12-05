@@ -63,8 +63,9 @@ try:
                 results.append('resize: 1100x700')
                 run('xdotool','windowactivate','--sync',window)
                 time.sleep(.5)
-                count=lambda:len(list(data.rglob('projects/*.json')))
+                count=lambda:len([p for p in data.rglob('project.json') if p.parent.parent.name=='projects'])
                 before=count()
+                assert before >= 1, 'initial project fixture was not found in the private data tree'
                 run('xdotool','mousemove','--window',window,'76','19','mousedown','1')
                 time.sleep(.2)
                 run('xdotool','mouseup','1')
