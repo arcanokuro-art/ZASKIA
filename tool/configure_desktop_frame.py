@@ -31,8 +31,25 @@ static void zaskia_window_call(FlMethodChannel*, FlMethodCall* call, gpointer da
     gint x, y;
     gdk_device_get_position(pointer, nullptr, &x, &y);
     gtk_window_begin_move_drag(window, 1, x, y, GDK_CURRENT_TIME);
+  } else if (g_strcmp0(method, "resize") == 0) {
+    FlValue* edge = fl_method_call_get_args(call);
+    if (edge && fl_value_get_type(edge) == FL_VALUE_TYPE_INT &&
+        fl_value_get_int(edge) >= 0 && fl_value_get_int(edge) <= 7) {
+      GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(window));
+      if (native && !(gdk_window_get_state(native) & GDK_WINDOW_STATE_MAXIMIZED)) {
+        GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(
+            gtk_widget_get_display(GTK_WIDGET(window))));
+        gint x, y;
+        gdk_device_get_position(pointer, nullptr, &x, &y);
+        gtk_window_begin_resize_drag(window, static_cast<GdkWindowEdge>(fl_value_get_int(edge)),
+            1, x, y, GDK_CURRENT_TIME);
+      }
+    }
   } else if (g_strcmp0(method, "close") == 0) {
-    gtk_window_close(window);
+    g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, [](gpointer value) -> gboolean {
+      gtk_window_close(GTK_WINDOW(value));
+      return G_SOURCE_REMOVE;
+    }, g_object_ref(window), g_object_unref);
   } else {
     g_autoptr(FlMethodResponse) response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
     fl_method_call_respond(call, response, nullptr);

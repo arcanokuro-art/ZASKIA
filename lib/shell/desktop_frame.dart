@@ -31,7 +31,7 @@ class _DesktopFrameState extends State<DesktopFrame> {
   Widget build(BuildContext context) {
     if (!_enabled) return widget.child;
     final colors = Theme.of(context).colorScheme;
-    return Column(children: [
+    final frame = Column(children: [
       Material(color: colors.surfaceContainer, child: SizedBox(height: 38,
         child: Row(children: [
           Expanded(child: GestureDetector(
@@ -53,5 +53,22 @@ class _DesktopFrameState extends State<DesktopFrame> {
         ]))),
       Expanded(child: widget.child),
     ]);
+    if (!Platform.isLinux) return frame;
+    return LayoutBuilder(builder: (context, size) => Listener(
+      onPointerDown: (event) {
+        final edge = _resizeEdge(event.localPosition, size.biggest);
+        if (edge != null) _channel.invokeMethod<void>('resize', edge);
+      },
+      child: frame,
+    ));
   }
+}
+
+// GTK's resize edge ordering. Only the outer five logical pixels initiate resize.
+int? _resizeEdge(Offset point, Size size) {
+  final left = point.dx < 5, right = point.dx >= size.width - 5;
+  final top = point.dy < 5, bottom = point.dy >= size.height - 5;
+  if (top) return left ? 0 : right ? 2 : 1;
+  if (bottom) return left ? 5 : right ? 7 : 6;
+  return left ? 3 : right ? 4 : null;
 }
