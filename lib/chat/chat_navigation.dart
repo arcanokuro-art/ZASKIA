@@ -1,3 +1,4 @@
+import '../branding/brand.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 import '../workspace/project_store.dart';
@@ -43,7 +44,7 @@ class ChatNavigation extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 10, 12),
             child: Row(children: [
-              Expanded(child: Text('ZASKIA', style: theme.textTheme.titleMedium)),
+              const Expanded(child: Align(alignment: Alignment.centerLeft, child: BrandWordmark(width: 104))),
               IconButton(
                 tooltip: S.t('Buscar conversaciones'),
                 onPressed: () => _search(context),
