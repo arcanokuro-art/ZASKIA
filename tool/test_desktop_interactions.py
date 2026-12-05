@@ -68,11 +68,15 @@ try:
                 click(window,76,19)
                 time.sleep(1)
                 run('import','-window','root',str(out/'desktop-file-menu.png'))
-                # Activate the first menu entry with the keyboard. This must reach
-                # the real ProjectStore; a decorative menu cannot satisfy it.
-                run('xdotool','key','Home','Return')
+                # Click the first menu entry. This must reach the real store;
+                # a decorative menu cannot satisfy it.
+                click(window,100,66)
                 wait_for(lambda:count()>before,'File > New chat did not persist a new conversation')
                 results.append('File > New chat: project JSON created by the real menu')
+                before=count()
+                run('xdotool','key','--clearmodifiers','ctrl+n')
+                wait_for(lambda:count()>before,'Ctrl+N did not persist a new conversation')
+                results.append('Ctrl+N: project JSON created by keyboard shortcut')
                 click(window,geometry(window)['WIDTH']-24,19)
                 app.wait(timeout=10)
                 if app.returncode != 0: raise AssertionError(f'close exit code {app.returncode}')
