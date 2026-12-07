@@ -12,7 +12,7 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final target = File('${root.path}/chosen.gguf')..writeAsStringSync('GGUF');
       final other = File('${root.path}/other.gguf')..writeAsStringSync('GGUF');
-      final canonicalTarget=await target.resolveSymbolicLinks();
+      final canonicalTarget=target.resolveSymbolicLinksSync();
       final manager = DownloadManager(stateFile: File('${root.path}/queue.json'));
       addTearDown(manager.dispose);
       final task = ModelDownload('author/model', 'a' * 40, {'rfilename':'chosen.gguf'})
