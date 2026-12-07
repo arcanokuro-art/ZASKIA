@@ -214,7 +214,7 @@ pub fn inspect(path: &Path) -> Result<Value, String> {
 }
 fn safe_child(root: &Path, name: &str) -> Result<std::path::PathBuf, String> {
     // Shards must stay immediate children. Never follow metadata outside the selected folder.
-    if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
+    if name.is_empty() || name.contains(['/', '\\', ':']) || name == "." || name == ".." {
         return Err("invalid_shard_path".into());
     }
     let p = root.join(name);

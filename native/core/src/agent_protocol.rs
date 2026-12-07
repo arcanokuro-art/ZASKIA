@@ -87,19 +87,30 @@ pub fn validate(value: &Value, schema: &Value, depth: u64) -> Result<(), String>
             return Err("schema-length".into());
         }
     }
-    if let Some(n) = value.as_f64() {
-        let min = if schema["minimum"].is_null() {
-            -f64::MAX
-        } else {
-            schema["minimum"].as_f64().ok_or("schema-range")?
+    if value.is_number() {
+        let integer = |v: &Value| {
+            v.as_i64()
+                .map(i128::from)
+                .or_else(|| v.as_u64().map(i128::from))
         };
-        let max = if schema["maximum"].is_null() {
-            f64::MAX
-        } else {
-            schema["maximum"].as_f64().ok_or("schema-range")?
+        let compare = |bound: &Value| -> Result<std::cmp::Ordering, String> {
+            if let (Some(a), Some(b)) = (integer(value), integer(bound)) {
+                return Ok(a.cmp(&b));
+            }
+            value
+                .as_f64()
+                .and_then(|n| bound.as_f64().and_then(|b| n.partial_cmp(&b)))
+                .ok_or_else(|| "schema-range".into())
         };
-        if n < min || n > max {
-            return Err("schema-range".into());
+        if let Some(min) = schema.get("minimum").filter(|v| !v.is_null()) {
+            if compare(min)? == std::cmp::Ordering::Less {
+                return Err("schema-range".into());
+            }
+        }
+        if let Some(max) = schema.get("maximum").filter(|v| !v.is_null()) {
+            if compare(max)? == std::cmp::Ordering::Greater {
+                return Err("schema-range".into());
+            }
         }
     }
     if let Some(items) = value.as_array() {

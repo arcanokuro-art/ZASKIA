@@ -60,9 +60,13 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result['metadata']['Componentes'],'2')
     def test_missing_and_escaping_shards(self):
         self.package({})
-        for name in ['missing.safetensors','../other.safetensors','/tmp/evil.safetensors','..\\evil.safetensors']:
+        for name in ['missing.safetensors','../other.safetensors','/tmp/evil.safetensors','..\\evil.safetensors','C:evil.safetensors']:
             (self.root/'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'weight':name}}))
             with self.assertRaises(RuntimeError):self.call('models.inspect',path=str(self.root))
+    def test_drive_relative_index_is_rejected_before_opening_a_file(self):
+        self.package({})
+        (self.root/'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'weight':'C:evil.safetensors'}}))
+        with self.assertRaisesRegex(RuntimeError,'invalid_shard_path'):self.call('models.inspect',path=str(self.root))
     def test_linked_components_rejected(self):
         self.package({})
         p=self.root/'config.json';p.unlink()
@@ -88,6 +92,10 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):self.call('tools.validate',value=value,schema=schema)
         self.assertTrue(self.call('tools.validate',value={'path':'ok'},schema=schema))
         self.assertFalse(any(self.root.iterdir()))
+    def test_integer_bounds_do_not_round_at_the_float_precision_limit(self):
+        with self.assertRaisesRegex(RuntimeError,'schema-range'):
+            self.call('tools.validate',value=9007199254740993,schema={'type':'integer','maximum':9007199254740992})
+        self.assertTrue(self.call('tools.validate',value=9007199254740992,schema={'type':'integer','maximum':9007199254740992}))
     def test_context_and_memory(self):
         result=self.call('context.build',system='español',turns=[{'user':'x'*5000,'assistant':'a'},{'user':'nuevo'}],context=512,maxTokens=128,maxTurns=20)
         self.assertEqual(result['omittedTurns'],1)
