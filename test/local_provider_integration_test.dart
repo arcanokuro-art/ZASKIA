@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/runtime/model_runtime.dart';
+import 'package:zaskia/core/rust_core.dart';
 import 'package:zaskia/settings/app_settings.dart';
 
 // Real local socket + production Rust ABI. This fixture tests routing, not GPU inference.
@@ -43,6 +44,7 @@ void main(){
     expect(packets.last['eval_count'],1);
     expect(received.single['max_tokens'],64);
     expect(runtime.isBusy,false);
+    print('Rust provider transport diagnostics: ${RustCore.callSync({'op':'providers.diagnostics'})}');
     expect(runtime.engineStatus['location'],'local-provider');
     await expectLater(runtime.request('/api/delete',method:'DELETE'),throwsStateError);
     await settings.set('allowNetwork',false);

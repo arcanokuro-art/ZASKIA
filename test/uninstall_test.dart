@@ -1,3 +1,4 @@
+import 'package:path/path.dart' as paths;
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/uninstall/uninstall_service.dart';
@@ -19,8 +20,8 @@ void main(){
       await File('${cache.path}/cache.bin').writeAsString('delete');
       await Link('${support.path}/outside').create(shared.path);
       final plan=await UninstallPlan.discover(privateRoots:[support.path,cache.path],modelRoots:[shared.path],backupRoots:[shared.path]);
-      expect(plan.paths,containsAll([support.path,cache.path,revision.path,imported.path]));
-      expect(plan.paths, isNot(contains(shared.path)));
+      expect(plan.paths.map(paths.normalize),containsAll([support.path,cache.path,revision.path,imported.path].map(paths.normalize)));
+      expect(plan.paths.map(paths.normalize), isNot(contains(paths.normalize(shared.path))));
       await plan.erase();
       expect(await backup.exists(),false);
       expect(await support.exists(),false);

@@ -33,6 +33,7 @@ class LocalProvider {
         finished=data['finished'] as bool;
         for(final packet in data['packets'] as List) {
           final value=Map<String,dynamic>.from(packet as Map);
+          if(_cancelled)continue;
           if(value.containsKey('error')) {
             if(value['error']=='cancelled')return;
             throw CoreException(value['error'] as String);
@@ -58,6 +59,9 @@ class LocalProvider {
     _cancelled=true;
     if(_native){RustCore.callSync({'op':'native.stop'});return;}
     final session=_session;
-    if(session!=null)RustCore.callSync({'op':'providers.cancel','session':session});
+    if(session!=null){
+      try{RustCore.callSync({'op':'providers.cancel','session':session});}
+      on CoreException catch(e){if(e.code!='unknown_session')rethrow;}
+    }
   }
 }

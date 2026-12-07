@@ -59,13 +59,7 @@ impl Engine {
         let _ = child.wait();
     }
     fn alive(&self) -> bool {
-        self.child
-            .lock()
-            .unwrap()
-            .try_wait()
-            .ok()
-            .flatten()
-            .is_none()
+        matches!(self.child.lock().unwrap().try_wait(), Ok(None))
     }
     fn profile(&self) -> Value {
         json!({"provider":"openai_local","address":self.address,"apiKey":self.key,"allowLocalHttp":true})

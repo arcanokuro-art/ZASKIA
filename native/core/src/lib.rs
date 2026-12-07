@@ -1,4 +1,5 @@
 //! Application services. No Flutter types, model weights or GPU dependencies.
+pub mod agent_protocol;
 pub mod compatibility;
 pub mod context;
 pub mod models;
@@ -13,6 +14,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        "agent.decision" => agent_protocol::decision(text("text")?),
+        "tools.validate" => agent_protocol::dispatch(&request),
         "native.load" => native_engine::load(&request),
         "native.status" => Ok(native_engine::status()),
         "native.unload" => native_engine::unload(),
@@ -32,6 +35,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "search.contains" => Ok(json!(text("text")?
             .to_lowercase()
             .contains(&text("query")?.to_lowercase()))),
+        "providers.diagnostics" => Ok(providers::diagnostics()),
         "providers.models" => providers::models(&request),
         "providers.start" => {
             let mut request = request;

@@ -78,6 +78,16 @@ class CoreTests(unittest.TestCase):
         header=json.dumps({'weight':{'data_offsets':[0,99999999]}}).encode()
         (self.root/'model-0.safetensors').write_bytes(struct.pack('<Q',len(header))+header)
         with self.assertRaisesRegex(RuntimeError,'invalid_tensor_offsets'):self.call('models.inspect',path=str(self.root))
+    def test_agent_decisions_fail_closed(self):
+        for text in ['run shell', '{"type":"final","answer":"..."}', '{"type":"tool","tool":"files.write","arguments":{},"reason":"x","command":"sh"}']:
+            with self.assertRaises(RuntimeError):self.call('agent.decision',text=text)
+        self.assertEqual(self.call('agent.decision',text='{"type":"final","answer":"Listo 日本語"}')['type'],'final')
+    def test_tool_arguments_validate_before_any_operation(self):
+        schema={'type':'object','properties':{'path':{'type':'string','maxLength':4}},'required':['path'],'additionalProperties':False}
+        for value in [{},{'path':5},{'path':'too long'},{'path':'ok','command':'sh'}]:
+            with self.assertRaises(RuntimeError):self.call('tools.validate',value=value,schema=schema)
+        self.assertTrue(self.call('tools.validate',value={'path':'ok'},schema=schema))
+        self.assertFalse(any(self.root.iterdir()))
     def test_context_and_memory(self):
         result=self.call('context.build',system='español',turns=[{'user':'x'*5000,'assistant':'a'},{'user':'nuevo'}],context=512,maxTokens=128,maxTurns=20)
         self.assertEqual(result['omittedTurns'],1)
@@ -135,6 +145,13 @@ class ProviderProtocolTests(unittest.TestCase):
         self.assertEqual(''.join(p.get('message',{}).get('content','') for p in packets),'Hola 日本語')
         self.assertEqual(packets[-1]['eval_count'],4);self.assertTrue(packets[-1]['done'])
         self.assertEqual(seen[-1]['model'],'local-fixture')
+    def test_schema_property_order_reaches_the_backend_unchanged(self):
+        profile,seen,_=self.server()
+        schema={'type':'object','properties':{'type':{'type':'string'},'tool':{'type':'string'},'arguments':{'type':'object'},'reason':{'type':'string'}}}
+        packets=self.drain(self.start(profile,schema=schema))
+        self.assertTrue(packets[-1]['done'])
+        forwarded=seen[-1]['response_format']['json_schema']['schema']['properties']
+        self.assertEqual(list(forwarded),['type','tool','arguments','reason'])
     def test_truncated_stream_never_succeeds(self):
         profile,_,_=self.server('truncated')
         packets=self.drain(self.start(profile))

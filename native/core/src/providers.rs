@@ -16,6 +16,7 @@ use std::{
 const MAX_LINE: usize = 1_048_576;
 const MAX_BODY: usize = 4_000_000;
 const MAX_QUEUE: usize = 4_000_000;
+static INTERRUPTED_READS: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone)]
 struct Endpoint {
     addr: SocketAddr,
@@ -112,7 +113,10 @@ impl Body {
                             | std::io::ErrorKind::Interrupted
                     ) =>
                 {
-                    continue
+                    if e.kind() == std::io::ErrorKind::Interrupted {
+                        INTERRUPTED_READS.fetch_add(1, Ordering::Relaxed);
+                    }
+                    continue;
                 }
                 Err(e) => {
                     return Err(format!(
@@ -582,4 +586,8 @@ mod tests {
 
 pub fn busy() -> bool {
     active().lock().unwrap().is_some()
+}
+
+pub fn diagnostics() -> Value {
+    json!({"interruptedReads":INTERRUPTED_READS.load(Ordering::Relaxed)})
 }

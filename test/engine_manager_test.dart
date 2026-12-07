@@ -1,3 +1,4 @@
+import 'package:path/path.dart' as paths;
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zaskia/engines/engine_manager.dart';
@@ -17,7 +18,7 @@ void main(){
     expect((await manager.installation(EngineKind.comfy))!['active']['version'],'v1.0.0');
     fail=false;await manager.install(EngineRelease(EngineKind.comfy,'v2.0.0','b'*40));await manager.rollback(EngineKind.comfy);
     expect((await manager.installation(EngineKind.comfy))!['active']['version'],'v1.0.0');
-    expect(await root.list(recursive:true).where((e)=>e is Directory && e.path.split('/').last.startsWith('build-')).length,2);
+    expect(await root.list(recursive:true).where((e)=>e is Directory && paths.basename(e.path).startsWith('build-')).length,2);
   });
   test('unsupported platforms reject installation and invalid revisions never publish',()async{
     final root=await Directory.systemTemp.createTemp();addTearDown(()=>root.delete(recursive:true));
