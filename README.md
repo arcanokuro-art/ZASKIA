@@ -1,4 +1,8 @@
-# ZASKIA 0.20.4
+# ZASKIA 0.21.0
+
+Primer tramo del núcleo modular en Rust, conservando Flutter para la interfaz: [alcance y migración pendiente](docs/RUST_MIGRATION.md) · [validación del piloto](docs/VALIDATION_0210.md).
+
+GGUF mantiene su motor integrado. EXL2/EXL3, MLX, AWQ y GPTQ pueden inspeccionarse como paquetes y conectarse mediante un motor local compatible ya iniciado. Reconocer metadatos no garantiza inferencia: no se declara soporte universal ni está terminada la migración de toda la lógica a Rust.
 
 Interfaz modular de escritorio, menús funcionales, Chat/Agente centrado y controles de ventana verificados: [diseño y alcance](docs/WORKSPACE_0204.md) · [validación y descargas](docs/VALIDATION_0204.md).
 

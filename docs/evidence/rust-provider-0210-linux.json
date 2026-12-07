@@ -1,0 +1,16 @@
+{
+  "backend": "llama.cpp",
+  "transport": "Rust ABI 1",
+  "format": "GGUF",
+  "realInference": true,
+  "outputCharacters": 20,
+  "outputSha256": "db096ea85cdf3453fa838458f51a157346e8c3832041aad417eed7915b5213d5",
+  "backendCompletionTokens": 16,
+  "processCleanedUp": true,
+  "rustOwnedProcessInference": true,
+  "nativeOutputCharacters": 20,
+  "nativeOutputSha256": "db096ea85cdf3453fa838458f51a157346e8c3832041aad417eed7915b5213d5",
+  "rustOwnedProcessCleanedUp": true,
+  "parentDeathCleanup": true,
+  "parentDeathReaped": true
+}
