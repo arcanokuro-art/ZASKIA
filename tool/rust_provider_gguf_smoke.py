@@ -93,6 +93,13 @@ def alive(pid):
     stat=Path(f'/proc/{pid}/stat')
     try:return stat.read_text().rsplit(')',1)[1].strip().split()[0]!='Z'
     except FileNotFoundError:return False
+if os.name!='nt':
+    # The CI container's PID 1 may not reap orphaned grandchildren. Act as a
+    # subreaper for our own probe tree so a terminated engine is also collected,
+    # preserving the existing strict pgrep check for leaked engine processes.
+    import ctypes
+    libc=ctypes.CDLL(None,use_errno=True)
+    if libc.prctl(36,1,0,0,0)!=0:raise OSError(ctypes.get_errno(),'PR_SET_CHILD_SUBREAPER failed')
 probe=subprocess.Popen([sys.executable,str(Path(__file__).with_name('rust_native_parent_probe.py')),args.engine,str(model)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 lines=queue.Queue()
 threading.Thread(target=lambda:lines.put(probe.stdout.readline()),daemon=True).start()
@@ -106,8 +113,15 @@ try:
     while alive(pid) and time.monotonic()<deadline:time.sleep(.1)
     assert not alive(pid),'engine survived its owning host process'
     report['parentDeathCleanup']=True
+    if os.name!='nt':
+        # A zombie has stopped executing, but must be waited for as well.
+        collected,status=os.waitpid(pid,0)
+        assert collected==pid
+        report['parentDeathReaped']=True
 finally:
     if probe.poll() is None:probe.kill();probe.wait(timeout=10)
-    if pid is not None and alive(pid):os.kill(pid,15)
+    if pid is not None and alive(pid):
+        os.kill(pid,9 if os.name!='nt' else 15)
+        if os.name!='nt':os.waitpid(pid,0)
     Path(args.out).write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report))
