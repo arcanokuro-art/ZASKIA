@@ -74,6 +74,7 @@ jobs:
           cp -R build/audit/rust-licenses "$app/Contents/Resources/licenses/"
           cp build/llama-source/LICENSE "$app/Contents/Resources/licenses/llama.cpp-LICENSE"
           cp -R build/llama-source/licenses "$app/Contents/Resources/licenses/llama.cpp-dependencies"
+          cp build/llama-source/vendor/cpp-httplib/LICENSE "$app/Contents/Resources/licenses/cpp-httplib-LICENSE"
           cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/licenses/"
           # Test identical engine code before adding sandbox-inheritance signatures;
           # the Python ABI harness is not a sandboxed application parent.

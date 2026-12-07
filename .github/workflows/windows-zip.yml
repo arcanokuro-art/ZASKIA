@@ -79,6 +79,8 @@ jobs:
           if (-not $engine) { throw 'Missing llama-server.exe' }
           Copy-Item $engine.FullName $release
           Copy-Item build/windows-llama-source/LICENSE "$release/LICENSE-llama.cpp"
+          Copy-Item build/windows-llama-source/licenses "$release/llama-third-party-licenses" -Recurse
+          Copy-Item build/windows-llama-source/vendor/cpp-httplib/LICENSE "$release/llama-third-party-licenses/cpp-httplib-LICENSE"
           Copy-Item THIRD_PARTY_NOTICES.md $release
           Copy-Item build/audit/rust-licenses "$release/rust-licenses" -Recurse
           & "./$release/llama-server.exe" --version

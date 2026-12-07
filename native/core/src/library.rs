@@ -22,6 +22,15 @@ pub fn scan(v: &Value) -> Result<Value, String> {
     }
     let mut entries = 0usize;
     while let Some((dir, depth)) = pending.pop() {
+        // Entries can disappear/change during traversal. Do not traverse a
+        // directory replaced with a symlink between read_dir calls.
+        let Ok(metadata) = fs::symlink_metadata(&dir) else {
+            unreadable += 1;
+            continue;
+        };
+        if metadata.file_type().is_symlink() || fs::canonicalize(&dir).map_or(true, |p| p != dir) {
+            continue;
+        }
         if !visited.insert(dir.clone()) {
             continue;
         }
@@ -73,7 +82,10 @@ pub fn scan(v: &Value) -> Result<Value, String> {
                             "safetensors" | "onnx" | "bin" | "pt" | "pth" | "model"
                         )
                 {
-                    if let Ok(canonical) = fs::canonicalize(path) {
+                    if let Ok(canonical) = fs::canonicalize(&path) {
+                        if canonical != path {
+                            continue;
+                        }
                         // Non-Unicode paths cannot be opened through the UTF-8 ABI.
                         if let Some(s) = canonical.to_str() {
                             files.insert(s.to_owned());

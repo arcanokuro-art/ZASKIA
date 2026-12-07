@@ -201,6 +201,11 @@ pub fn load(v: &Value) -> Result<Value, String> {
             &context.to_string(),
             "--parallel",
             "1",
+            // Extra idle-prompt RAM cache defaults to 8 GiB upstream. Keep the
+            // active slot's normal KV reuse but avoid that additional cache on
+            // small machines. Verified against the pinned server's CLI.
+            "--cache-ram",
+            "0",
             "--n-gpu-layers",
             "0",
             "--threads",
