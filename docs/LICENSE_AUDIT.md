@@ -44,3 +44,5 @@ La terminal invoca bubblewrap y prlimit como herramientas del sistema, sin copia
 ## Primer tramo Rust 0.21.0
 
 Se añaden serde 1.0.219, serde_json 1.0.140, getrandom 0.2.16 y windows-sys 0.59.0 (solo Windows) para el contrato JSON y metadatos del núcleo, con locks Rust versionados. Se genera inventario y copia de LICENSE/NOTICE de cada crate resuelto mediante `tool/audit/rust_inventory.py`; no se atribuye al conjunto una licencia propia. Los motores ExLlama/MLX/vLLM/TabbyAPI son aplicaciones externas: no se incorpora ni empaqueta su código. TabbyAPI declara AGPL-3.0 y no se presenta como una biblioteca MIT incluida en ZASKIA. La revisión legal comercial completa y el soporte de cada peso siguen pendientes.
+
+La distribución Rust aporta código estándar enlazado que no aparece como crate en cargo metadata. El empaquetado conserva también sus LICENSE-MIT, LICENSE-APACHE y COPYRIGHT del sysroot, registra rustc -vV y falla si falta alguno; esta evidencia se distribuye en las mismas tres ubicaciones de rust-licenses de Android, Debian y Windows.
