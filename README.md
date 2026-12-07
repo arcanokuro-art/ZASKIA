@@ -1,4 +1,6 @@
-# ZASKIA 0.21.0
+# ZASKIA 0.22.0
+
+Segunda etapa Rust: biblioteca y recuperación documental BM25 local multilingüe. Compilaciones de prueba Android, Debian, Windows y macOS Apple Silicon/Intel verificadas en [VALIDATION_0220.md](docs/VALIDATION_0220.md). [Preparación para el 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). La migración completa y la distribución comercial siguen pendientes.
 
 Primer tramo del núcleo modular en Rust, conservando Flutter para la interfaz: [alcance y migración pendiente](docs/RUST_MIGRATION.md) · [validación del piloto](docs/VALIDATION_0210.md).
 
