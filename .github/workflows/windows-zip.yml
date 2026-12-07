@@ -90,6 +90,21 @@ jobs:
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id }
           }
+      - name: Verify real GGUF through Rust and Windows process lifetime
+        shell: pwsh
+        run: |
+          python tool/fetch_agent_fixture.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/rust_provider_gguf_smoke.py build/windows/x64/runner/Release/llama-server.exe build/agent-fixture.gguf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-rust-evidence
+          path: |
+            build/audit/rust-provider-gguf.json
+            build/rust-provider-gguf.log
+            build/agent-fixture.json
       - uses: actions/upload-artifact@v4
         with:
           name: ZASKIA-Windows-x64

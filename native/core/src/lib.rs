@@ -4,6 +4,7 @@ pub mod compatibility;
 pub mod context;
 pub mod models;
 pub mod native_engine;
+mod process_job;
 pub mod providers;
 use serde_json::{json, Value};
 
@@ -17,6 +18,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "agent.decision" => agent_protocol::decision(text("text")?),
         "tools.validate" => agent_protocol::dispatch(&request),
         "native.load" => native_engine::load(&request),
+        "native.isLoaded" => Ok(json!(native_engine::is_loaded())),
         "native.status" => Ok(native_engine::status()),
         "native.unload" => native_engine::unload(),
         "native.start" => native_engine::start(&request),

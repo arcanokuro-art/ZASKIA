@@ -1,6 +1,6 @@
 //! Owns the bundled llama.cpp process on desktop. No shell evaluation.
 //! Android keeps its existing JNI transport until that platform is migrated.
-use crate::providers;
+use crate::{process_job, providers};
 use serde_json::{json, Value};
 use std::{
     fs::File,
@@ -17,6 +17,7 @@ use std::{
 };
 struct Engine {
     child: Arc<Mutex<Child>>,
+    _job: process_job::Job,
     path: String,
     executable: String,
     threads: u64,
@@ -81,7 +82,7 @@ impl Engine {
         } else {
             None
         };
-        json!({"loaded":loaded,"path":if loaded {Some(&self.path)} else {None},"threads":self.threads,"context":self.context,"cpuBackend":backend,"busy":providers::busy(),"diagnostic":self.log.lock().unwrap().replace(&self.key,"[redacted]")})
+        json!({"pid":self.child.lock().unwrap().id(),"loaded":loaded,"path":if loaded {Some(&self.path)} else {None},"threads":self.threads,"context":self.context,"cpuBackend":backend,"busy":providers::busy(),"diagnostic":self.log.lock().unwrap().replace(&self.key,"[redacted]")})
     }
 }
 fn capture(mut input: impl Read + Send + 'static, log: Arc<Mutex<String>>) {
@@ -201,12 +202,19 @@ pub fn load(v: &Value) -> Result<Value, String> {
     // Linux PDEATHSIG is tied to the spawning OS thread. A dedicated parent
     // thread must outlive the temporary Dart isolate that calls this FFI entry.
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    let job = process_job::create()?;
     thread::Builder::new()
         .name("zaskia-engine-parent".into())
         .spawn(move || match command.spawn() {
-            Ok(child) => {
+            Ok(mut child) => {
+                if let Err(e) = process_job::attach(&job, &child) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = sender.send(Err(e));
+                    return;
+                }
                 let child = Arc::new(Mutex::new(child));
-                if sender.send(Ok(child.clone())).is_err() {
+                if sender.send(Ok((child.clone(), job))).is_err() {
                     let mut c = child.lock().unwrap();
                     let _ = c.kill();
                     let _ = c.wait();
@@ -224,7 +232,7 @@ pub fn load(v: &Value) -> Result<Value, String> {
             }
         })
         .map_err(|_| "native_parent_thread_failed")?;
-    let child = receiver.recv().map_err(|_| "native_start_failed")??;
+    let (child, job) = receiver.recv().map_err(|_| "native_start_failed")??;
     let log = Arc::new(Mutex::new(String::new()));
     if let Some(out) = child.lock().unwrap().stdout.take() {
         capture(out, log.clone());
@@ -234,6 +242,7 @@ pub fn load(v: &Value) -> Result<Value, String> {
     }
     let engine = Arc::new(Engine {
         child,
+        _job: job,
         path: path.into(),
         executable: exe.into(),
         threads,
@@ -320,4 +329,8 @@ pub fn stop() -> Result<Value, String> {
         e.stop();
     }
     Ok(json!({"cancelled":true}))
+}
+
+pub fn is_loaded() -> bool {
+    current().is_ok_and(|e| e.loaded.load(Ordering::SeqCst) && e.alive())
 }

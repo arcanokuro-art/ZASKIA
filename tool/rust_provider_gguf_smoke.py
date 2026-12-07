@@ -7,6 +7,9 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
+import queue
+import threading
 import subprocess
 import time
 from rust_core_client import Core
@@ -71,5 +74,40 @@ finally:
     core.call('native.unload')
     assert core.call('native.status')['loaded'] is False
     report['rustOwnedProcessCleanedUp']=True
+    Path(args.out).write_text(json.dumps(report,indent=2)+'\n')
+# Verify the host-process death guard, not just an explicit unload call.
+def alive(pid):
+    if os.name=='nt':
+        import ctypes
+        kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+        kernel.OpenProcess.restype=ctypes.c_void_p
+        kernel.GetExitCodeProcess.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_ulong)]
+        kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+        handle=kernel.OpenProcess(0x1000,False,pid)
+        if not handle:return False
+        try:
+            code=ctypes.c_ulong()
+            if not kernel.GetExitCodeProcess(handle,ctypes.byref(code)):raise OSError('GetExitCodeProcess failed')
+            return code.value==259
+        finally:kernel.CloseHandle(handle)
+    stat=Path(f'/proc/{pid}/stat')
+    try:return stat.read_text().rsplit(')',1)[1].strip().split()[0]!='Z'
+    except FileNotFoundError:return False
+probe=subprocess.Popen([sys.executable,str(Path(__file__).with_name('rust_native_parent_probe.py')),args.engine,str(model)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+lines=queue.Queue()
+threading.Thread(target=lambda:lines.put(probe.stdout.readline()),daemon=True).start()
+pid=None
+try:
+    status=json.loads(lines.get(timeout=120))
+    assert status['ready'] is True
+    pid=status['pid'];assert alive(pid)
+    probe.kill();probe.wait(timeout=10)
+    deadline=time.monotonic()+10
+    while alive(pid) and time.monotonic()<deadline:time.sleep(.1)
+    assert not alive(pid),'engine survived its owning host process'
+    report['parentDeathCleanup']=True
+finally:
+    if probe.poll() is None:probe.kill();probe.wait(timeout=10)
+    if pid is not None and alive(pid):os.kill(pid,15)
     Path(args.out).write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report))
