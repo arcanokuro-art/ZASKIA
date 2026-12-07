@@ -36,6 +36,8 @@ void main(){
     expect(await runtime.connectLocalProvider('vllm','http://127.0.0.1:${server.port}/v1',apiKey:'session-secret'),['local-fixture']);
     runtime.model='local-fixture';await runtime.save();
     expect((await state.readAsString()).contains('session-secret'),false);
+    final restored=ModelRuntime(settings:settings,stateFile:state);await restored.load();
+    expect((await restored.models()).single['name'],'local-fixture');
     print('Rust provider integration: listing');
     expect((await runtime.models()).single['name'],'local-fixture');
     print('Rust provider integration: streaming');

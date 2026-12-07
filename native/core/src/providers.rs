@@ -3,7 +3,7 @@
 //! the owned socket. Worker threads keep network parsing off the Flutter thread.
 use serde_json::{json, Value};
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     io::{BufReader, Read, Write},
     net::{Shutdown, SocketAddr, TcpStream},
     sync::{
@@ -315,6 +315,15 @@ fn open(
     reader.remaining = length;
     Ok(reader)
 }
+// Session-only secrets, scoped to provider + numeric endpoint. Never serialized
+// into runtime.json and never exposed through diagnostics or the FFI response.
+static KEYS: OnceLock<Mutex<BTreeMap<String, String>>> = OnceLock::new();
+fn keys() -> &'static Mutex<BTreeMap<String, String>> {
+    KEYS.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+fn identity(v: &Value, e: &Endpoint) -> String {
+    format!("{}@{}", v["provider"].as_str().unwrap_or(""), e.addr)
+}
 fn profile(v: &Value) -> Result<(Endpoint, String), String> {
     if v["allowLocalHttp"] != true {
         return Err("local_http_permission_required".into());
@@ -326,7 +335,16 @@ fn profile(v: &Value) -> Result<(Endpoint, String), String> {
         return Err("unknown_provider".into());
     }
     let e = Endpoint::parse(v["address"].as_str().ok_or("invalid_address")?)?;
-    Ok((e, v["apiKey"].as_str().unwrap_or("").into()))
+    let key = match v.get("apiKey") {
+        Some(key) => key.as_str().ok_or("invalid_api_key")?.to_string(),
+        None => keys()
+            .lock()
+            .unwrap()
+            .get(&identity(v, &e))
+            .cloned()
+            .unwrap_or_default(),
+    };
+    Ok((e, key))
 }
 fn list(e: &Endpoint, key: &str, control: Arc<Control>) -> Result<Vec<String>, String> {
     let data = open(e, "models", None, key, control, 30)?.json()?;
@@ -348,8 +366,23 @@ fn list(e: &Endpoint, key: &str, control: Arc<Control>) -> Result<Vec<String>, S
 }
 pub fn models(v: &Value) -> Result<Value, String> {
     let (e, key) = profile(v)?;
-    Ok(json!(list(&e, &key, Arc::new(Control::new()))?))
+    let ids = list(&e, &key, Arc::new(Control::new()))?;
+    if v.get("apiKey").is_some() {
+        let mut keys = keys().lock().unwrap();
+        let id = identity(v, &e);
+        if key.is_empty() {
+            keys.remove(&id);
+        } else {
+            keys.insert(id, key);
+        }
+        while keys.len() > 16 {
+            let first = keys.keys().next().unwrap().clone();
+            keys.remove(&first);
+        }
+    }
+    Ok(json!(ids))
 }
+
 struct State {
     queue: VecDeque<Value>,
     bytes: usize,

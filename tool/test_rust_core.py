@@ -102,13 +102,15 @@ class CoreTests(unittest.TestCase):
 class ProviderProtocolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.core=Core()
-    def server(self, mode='normal'):
+    def server(self, mode='normal', expected_key=None):
         seen=[];connected=threading.Event()
         class Handler(BaseHTTPRequestHandler):
             protocol_version='HTTP/1.1'
             def log_message(self,*args):pass
             def do_GET(self):
                 seen.append(self.path)
+                if expected_key is not None and self.headers.get('Authorization') != 'Bearer '+expected_key:
+                    self.send_response(401);self.send_header('Content-Length','0');self.end_headers();return
                 if mode=='redirect':
                     self.send_response(302);self.send_header('Location','http://example.com/');self.send_header('Content-Length','0');self.end_headers();return
                 body=json.dumps({'data':[{'id':'local-fixture'}]}).encode()
@@ -169,6 +171,13 @@ class ProviderProtocolTests(unittest.TestCase):
         profile,seen,_=self.server('redirect')
         with self.assertRaisesRegex(RuntimeError,'provider_http_error'):self.core.call('providers.models',**profile)
         self.assertEqual(seen,['/v1/models'])
+    def test_key_survives_client_recreation_without_being_returned(self):
+        profile,_,_=self.server(expected_key='memory-only-secret')
+        self.assertEqual(self.core.call('providers.models',**profile,apiKey='memory-only-secret'),['local-fixture'])
+        self.assertEqual(self.core.call('providers.models',**profile),['local-fixture'])
+        with self.assertRaisesRegex(RuntimeError,'provider_http_error'):self.core.call('providers.models',**profile,apiKey='incorrect-key')
+        self.assertEqual(self.core.call('providers.models',**profile),['local-fixture'])
+        self.assertNotIn('secret',json.dumps(self.core.call('providers.diagnostics')))
     def test_header_injection_is_rejected(self):
         profile,seen,_=self.server();profile['apiKey']='key\r\nX-Evil: true'
         with self.assertRaisesRegex(RuntimeError,'invalid_api_key'):self.core.call('providers.models',**profile)

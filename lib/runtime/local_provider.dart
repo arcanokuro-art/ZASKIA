@@ -4,15 +4,16 @@ import '../core/rust_core.dart';
 /// Rust owns validation, HTTP, streaming parsing and cancellation. No SDKs or
 /// model code run inside Flutter. Keys stay in memory and never enter runtime.json.
 class LocalProvider {
-  LocalProvider({required this.provider, required this.address, this.apiKey = ''}):_native=false;
-  LocalProvider.native():provider='openai_local',address='',apiKey='',_native=true;
+  LocalProvider({required this.provider, required this.address, this.apiKey}):_native=false;
+  LocalProvider.native():provider='openai_local',address='',apiKey=null,_native=true;
   final bool _native;
-  final String provider, address, apiKey;
+  final String provider, address;
+  final String? apiKey;
   int? _session;
   bool _cancelled=false;
   bool get busy => _session != null;
   Map<String, dynamic> get _profile => {
-    'provider':provider,'address':address,'apiKey':apiKey,'allowLocalHttp':true,
+    'provider':provider,'address':address,if(apiKey!=null)'apiKey':apiKey,'allowLocalHttp':true,
   };
   Future<List<String>> models() async => List<String>.from(await RustCore.call({'op':'providers.models',..._profile}) as List);
 
