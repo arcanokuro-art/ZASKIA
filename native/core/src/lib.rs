@@ -2,6 +2,8 @@
 pub mod agent_protocol;
 pub mod compatibility;
 pub mod context;
+pub mod documents;
+pub mod library;
 pub mod models;
 pub mod native_engine;
 mod process_job;
@@ -26,6 +28,10 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         "version" => Ok(
             json!({"abi":1,"services":["models.inspect","context.build","search.contains","providers.models","providers.start","providers.poll","providers.cancel"]}),
         ),
+        "library.scan" => library::scan(&request),
+        "documents.words" => documents::words(text("text")?),
+        "documents.chunk" => documents::chunk(&request),
+        "documents.retrieve" => documents::retrieve(&request),
         "models.inspect" => models::inspect(std::path::Path::new(text("path")?)),
         "models.assess" => compatibility::assess(&request),
         "models.estimate" => Ok(json!(compatibility::estimate(

@@ -76,7 +76,8 @@ pub fn assess(v: &Value) -> Result<Value, String> {
     let os = hw["os"].as_str().unwrap_or("");
     let arch = hw["architecture"].as_str().unwrap_or("");
     if !(matches!(os, "linux" | "windows") && arch == "x86-64"
-        || os == "android" && arch == "ARM64")
+        || matches!(os, "android" | "macos") && arch == "ARM64"
+        || os == "macos" && arch == "x86-64")
     {
         return Ok(result(
             "unsupported",

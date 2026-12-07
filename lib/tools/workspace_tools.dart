@@ -95,7 +95,7 @@ class WorkspaceTools {
       object({'path':string(),'query':string(1000)},['path','query']),ToolRisk.read), (args,token)async{
       final path=await access.resolve(args['path'] as String);
       final chunks=await DocumentService.read(path);token.check();
-      final sources=DocumentService.retrieve(args['query'] as String,chunks,budget:3000);
+      final sources=await DocumentService.retrieveAsync(args['query'] as String,chunks,budget:3000);
       return {'sources':sources.map((s)=>s.toJson()).toList(),'partial':true};
     });
   }

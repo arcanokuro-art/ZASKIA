@@ -7,7 +7,7 @@ import 'package:llama_flutter_android/llama_flutter_android.dart';
 class NativeTextEngine {
   NativeTextEngine({LinuxTextEngine? linux}):_linux=linux??LinuxTextEngine();
   final LinuxTextEngine _linux;
-  bool get _usesDesktopEngine => Platform.isLinux || Platform.isWindows;
+  bool get _usesDesktopEngine => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
   LlamaController? _controller;
   String? _androidPath;
   String? get loadedPath => _usesDesktopEngine ? _linux.loadedPath : _androidPath;

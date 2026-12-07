@@ -126,7 +126,7 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
           WorkspaceTools.object({'query':WorkspaceTools.string(1000)},['query']),ToolRisk.read),(args,token)async{
           final chunks=<DocumentSource>[];
           for(final doc in documents.take(10)){token.check();chunks.addAll(await DocumentService.read(doc['path']!,name:doc['name']));}
-          return {'sources':DocumentService.retrieve(args['query'] as String,chunks,budget:3000).map((s)=>s.toJson()).toList(),'partial':true};
+          return {'sources':(await DocumentService.retrieveAsync(args['query'] as String,chunks,budget:3000)).map((s)=>s.toJson()).toList(),'partial':true};
         });
       }
       final settings=AppSettings.instance;

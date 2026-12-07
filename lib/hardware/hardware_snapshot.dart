@@ -18,7 +18,7 @@ class HardwareSnapshot {
   final bool memoryLimited;
   String get architecture => architectureOf(abi);
   bool get nativeSupported => ((os=='linux'||os=='windows') && architecture=='x86-64') ||
-      (os=='android' && architecture=='ARM64');
+      ((os=='android'||os=='macos') && architecture=='ARM64') || (os=='macos' && architecture=='x86-64');
   static String architectureOf(String abi) {
     final name=abi.toLowerCase();
     if(name.endsWith('_x64'))return 'x86-64';
@@ -40,7 +40,7 @@ class HardwareProbe {
   }
   static bool supportsNativeRuntime() {
     final arch=HardwareSnapshot.architectureOf(Abi.current().toString());
-    return ((Platform.isLinux||Platform.isWindows)&&arch=='x86-64')||(Platform.isAndroid&&arch=='ARM64');
+    return ((Platform.isLinux||Platform.isWindows)&&arch=='x86-64')||((Platform.isAndroid||Platform.isMacOS)&&arch=='ARM64')||(Platform.isMacOS&&arch=='x86-64');
   }
   static Future<HardwareSnapshot> read({HardwareRead? reader,String? os,String? abi,int? cores})async {
     final read=reader??_file;

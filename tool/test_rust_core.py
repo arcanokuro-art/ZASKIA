@@ -26,6 +26,48 @@ class CoreTests(unittest.TestCase):
             header=json.dumps({k:{'dtype':'U8','shape':[1],'data_offsets':[0,1]} for k in keys}).encode()
             (self.root/f'model-{n}.safetensors').write_bytes(struct.pack('<Q',len(header))+header+b'\0')
         return self.call('models.inspect',path=str(self.root))
+    def test_library_scan_is_canonical_deduplicated_and_ignores_partial(self):
+        folder=self.root/'nested';folder.mkdir()
+        (folder/'ok.GGUF').write_bytes(b'GGUF')
+        (folder/'skip.gguf.part').write_bytes(b'GGUF')
+        (folder/'weights.safetensors').write_bytes(b'weights')
+        result=self.call('library.scan',roots=[str(self.root),str(folder)],external=False)
+        self.assertEqual(result['files'],[str((folder/'ok.GGUF').resolve())])
+        self.assertEqual(len(self.call('library.scan',roots=[str(self.root)],external=True)['files']),2)
+        self.assertEqual(self.call('library.scan',roots=[str(self.root/'missing')])['files'],[])
+    def test_library_scan_never_follows_external_links(self):
+        if __import__('os').name=='nt':return # Symlink privilege is unavailable on this runner.
+        with tempfile.TemporaryDirectory() as outside:
+            target=Path(outside)/'outside.gguf';target.write_bytes(b'GGUF')
+            (self.root/'link.gguf').symlink_to(target)
+            (self.root/'escape').symlink_to(outside,target_is_directory=True)
+            self.assertEqual(self.call('library.scan',roots=[str(self.root)])['files'],[])
+    def test_document_bm25_prefers_specific_source_with_actual_location(self):
+        sources=[{'id':0,'name':'manual','location':'Página 1','text':'manual común general texto '*40},
+                 {'id':0,'name':'manual','location':'Página 2','text':'La capital de Francia es París.'}]
+        answer=self.call('documents.retrieve',question='capital Francia',sources=sources,budget=1000,limit=4)
+        self.assertEqual([(s['id'],s['location']) for s in answer],[(1,'Página 2')])
+        self.assertIn('París',answer[0]['text'])
+        self.assertEqual(self.call('documents.retrieve',question='pingüinos',sources=sources,budget=1000,limit=4),[])
+    def test_documents_support_cjk_and_safe_unicode_budget(self):
+        for query,text in [('東京','日本東京の資料'),('北京','中国北京资料'),('서울','한국서울자료'),('énergie','énergie solaire')]:
+            source={'id':99,'name':'source','location':'Líneas 1–1','text':text}
+            result=self.call('documents.retrieve',question=query,sources=[source],budget=4,limit=1)
+            self.assertEqual(result[0]['id'],1)
+            self.assertLessEqual(len(result[0]['text'].encode('utf-16-le'))//2,4)
+        source={'id':0,'name':'source','location':'Page','text':'capital 😀😀😀'}
+        result=self.call('documents.retrieve',question='capital',sources=[source],budget=9,limit=1)[0]['text']
+        self.assertLessEqual(len(result.encode('utf-16-le'))//2,9)
+    def test_document_chunking_summary_and_limit_guards(self):
+        chunks=self.call('documents.chunk',name='manual.txt',text='\n'.join(['alpha']*20+['beta']))
+        self.assertEqual([s['location'] for s in chunks],['Líneas 1–20','Líneas 21–21'])
+        result=self.call('documents.retrieve',question='resumen',sources=chunks,budget=1,limit=4)
+        self.assertEqual(len(result),1)
+        self.assertLessEqual(len(result[0]['text']),1)
+        with self.assertRaisesRegex(RuntimeError,'document_source_limit'):
+            self.call('documents.retrieve',question='alpha',sources=chunks*2049,budget=100,limit=4)
+        with self.assertRaisesRegex(RuntimeError,'invalid_document_budget'):
+            self.call('documents.retrieve',question='alpha',sources=chunks,budget=64001,limit=4)
     def test_abi_and_unicode_search(self):
         self.assertEqual(self.call('version')['abi'],1)
         for text,query,result in [('MÚSICA 日本語','música',True),('a\0B','\0b',True),('chat','missing',False),('chat','',True)]:

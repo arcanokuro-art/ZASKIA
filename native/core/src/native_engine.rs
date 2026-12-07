@@ -49,12 +49,25 @@ impl Engine {
             let _ = providers::cancel(&json!({"session":id}));
         }
         if !self.loaded.load(Ordering::SeqCst) {
+            #[cfg(target_os = "macos")]
+            self.child.lock().unwrap().stdin.take();
+            #[cfg(not(target_os = "macos"))]
             let _ = self.child.lock().unwrap().kill();
         }
     }
     fn terminate(&self) {
         self.stop();
         self.loaded.store(false, Ordering::SeqCst);
+        #[cfg(target_os = "macos")]
+        {
+            // Closing the private pipe lets the wrapper terminate AND reap its
+            // child. Killing only the wrapper would orphan the actual engine.
+            self.child.lock().unwrap().stdin.take();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while self.alive() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
         let mut child = self.child.lock().unwrap();
         let _ = child.kill();
         let _ = child.wait();
@@ -105,7 +118,11 @@ fn capture(mut input: impl Read + Send + 'static, log: Arc<Mutex<String>>) {
     });
 }
 pub fn load(v: &Value) -> Result<Value, String> {
-    if !cfg!(any(target_os = "linux", target_os = "windows")) {
+    if !cfg!(any(
+        target_os = "linux",
+        target_os = "windows",
+        target_os = "macos"
+    )) {
         return Err("native_desktop_only".into());
     }
     let path = v["path"].as_str().ok_or("missing_model_path")?;
@@ -194,6 +211,9 @@ pub fn load(v: &Value) -> Result<Value, String> {
         .current_dir(Path::new(exe).parent().unwrap_or(Path::new(".")))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // A private parent pipe is the macOS lifecycle capability, not user input.
+    #[cfg(target_os = "macos")]
+    command.stdin(Stdio::piped());
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
