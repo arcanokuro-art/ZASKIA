@@ -31,10 +31,13 @@ void main(){
       }
       await request.response.close();
     });
+    print('Rust provider integration: connecting');
     expect(await runtime.connectLocalProvider('vllm','http://127.0.0.1:${server.port}/v1',apiKey:'session-secret'),['local-fixture']);
     runtime.model='local-fixture';await runtime.save();
     expect((await state.readAsString()).contains('session-secret'),false);
+    print('Rust provider integration: listing');
     expect((await runtime.models()).single['name'],'local-fixture');
+    print('Rust provider integration: streaming');
     final packets=await runtime.stream('/api/chat',{'messages':[{'role':'user','content':'hola'}]}).toList();
     expect(packets.map((p)=>p['message']['content']).join(),'Hola');
     expect(packets.last['eval_count'],1);

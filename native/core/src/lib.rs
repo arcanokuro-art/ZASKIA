@@ -2,6 +2,7 @@
 pub mod compatibility;
 pub mod context;
 pub mod models;
+pub mod native_engine;
 pub mod providers;
 use serde_json::{json, Value};
 
@@ -12,6 +13,11 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        "native.load" => native_engine::load(&request),
+        "native.status" => Ok(native_engine::status()),
+        "native.unload" => native_engine::unload(),
+        "native.start" => native_engine::start(&request),
+        "native.stop" => native_engine::stop(),
         "version" => Ok(
             json!({"abi":1,"services":["models.inspect","context.build","search.contains","providers.models","providers.start","providers.poll","providers.cancel"]}),
         ),
@@ -27,7 +33,14 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .to_lowercase()
             .contains(&text("query")?.to_lowercase()))),
         "providers.models" => providers::models(&request),
-        "providers.start" => providers::start(&request),
+        "providers.start" => {
+            let mut request = request;
+            request
+                .as_object_mut()
+                .ok_or("invalid_request")?
+                .remove("nativeSchema");
+            providers::start(&request)
+        }
         "providers.poll" => providers::poll(&request),
         "providers.cancel" => providers::cancel(&request),
         _ => Err("unknown_operation".into()),

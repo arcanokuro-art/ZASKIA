@@ -4,6 +4,7 @@ Base: `48d8e956e706b7eda9861d5472c6a81ecdcb41af`, rama existente `codex/zaskia-w
 
 ## Servicios trasladados
 
+- `native/core/native_engine.rs`: arranque y propiedad del proceso llama.cpp de escritorio, clave efímera, loopback, descarga de memoria, captura acotada de diagnóstico y cancelación. Un hilo Rust estable conserva la relación padre/hijo requerida por el wrapper Linux, incluso cuando termina el isolate que llama a FFI.
 - `native/core`: inspección GGUF v2/v3 y paquetes Safetensors, detección de cuantización, estimación de memoria/compatibilidad, selección del contexto y búsqueda de texto.
 - Adaptador Rust de servidores locales compatibles con `/v1/models` y `/v1/chat/completions`: modelos anunciados por el servidor, SSE incremental, cola acotada, cancelación por cierre de socket y una generación a la vez. Flutter presenta DTO y reenvía los eventos al chat/agente existente.
 - `lib/core/rust_core.dart`: puente FFI ABI 1. Se mantiene el nombre empaquetado `zaskia_search` para conservar las rutas Android/Linux/Windows; ahora enlaza los servicios del núcleo. No hay una implementación Dart alternativa que oculte una biblioteca nativa faltante.
@@ -34,7 +35,7 @@ La cancelación no fuerza la detención del proceso de un servidor externo. Cier
 
 ## Lo que aún está en Dart
 
-`ModelRuntime` conserva la fachada de compatibilidad y parte de la coordinación, persistencia y ciclo de vida. La gestión de procesos llama.cpp, Ollama, descargas, catálogo persistente, proyectos, asistentes, documentos, configuración y ciclo/herramientas del agente aún tienen implementación Dart. Se migrarán en etapas con pruebas de paridad; no se borran ni se sustituyen por interfaces vacías. Los adaptadores nativos de plataforma y llama.cpp C/C++ se conservan.
+`ModelRuntime` conserva la fachada de compatibilidad y parte de la coordinación, persistencia y ciclo de vida. El transporte JNI de llama.cpp Android, Ollama, descargas, catálogo persistente, proyectos, asistentes, documentos, configuración y ciclo/herramientas del agente aún tienen implementación Dart. El proceso de escritorio y su transporte ya pertenecen a Rust. Se migrarán en etapas con pruebas de paridad; no se borran ni se sustituyen por interfaces vacías. Los adaptadores nativos de plataforma y llama.cpp C/C++ se conservan.
 
 El objetivo de uso desde 4 GB se conserva evitando runtimes GPU obligatorios, pesos empaquetados o varios modelos cargados por esta capa. Esto no permite ejecutar cualquier tamaño/formato en 4 GB. No se promete una mejora de velocidad sin un benchmark equivalente.
 
@@ -48,7 +49,7 @@ Consultadas las fuentes oficiales el 2026-12-06 (hora de México):
 - https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md — API local MLX LM.
 - https://docs.vllm.ai/en/latest/features/quantization/ — la compatibilidad de AWQ/GPTQ depende de la implementación y hardware.
 
-Código propio del adaptador, sin copiar motores de estos proyectos. Nuevas dependencias Rust directas: `serde` 1.0.219 y `serde_json` 1.0.140 (MIT OR Apache-2.0); revisiones transitivas fijadas en ambos Cargo.lock y sus avisos se empaquetan junto a los anteriores. No se selecciona licencia propia ni se autoriza distribución comercial.
+Código propio del adaptador, sin copiar motores de estos proyectos. Nuevas dependencias Rust directas: `serde` 1.0.219, `serde_json` 1.0.140 y `getrandom` 0.2.16 (MIT OR Apache-2.0); revisiones transitivas fijadas en ambos Cargo.lock y sus avisos se empaquetan junto a los anteriores. No se selecciona licencia propia ni se autoriza distribución comercial.
 
 ## Validación
 

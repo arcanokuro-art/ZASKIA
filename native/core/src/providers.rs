@@ -107,12 +107,20 @@ impl Body {
                 Err(e)
                     if matches!(
                         e.kind(),
-                        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                        std::io::ErrorKind::TimedOut
+                            | std::io::ErrorKind::WouldBlock
+                            | std::io::ErrorKind::Interrupted
                     ) =>
                 {
                     continue
                 }
-                Err(_) => return Err("provider_connection_closed".into()),
+                Err(e) => {
+                    return Err(format!(
+                        "provider_connection_closed: {:?} ({:?})",
+                        e.kind(),
+                        e.raw_os_error()
+                    ))
+                }
             }
         }
     }
@@ -399,10 +407,13 @@ fn generate(v: &Value, e: &Endpoint, key: &str, s: &Session) -> Result<(), Strin
         .as_f64()
         .filter(|n| (0.0..=2.0).contains(n))
         .ok_or("invalid_temperature")?;
-    let mut body = json!({"model":model,"messages":messages,"stream":true,"max_tokens":max,"temperature":temperature});
+    let mut body = json!({"model":model,"messages":messages,"stream":true,"max_tokens":max,"temperature":temperature,"stream_options":{"include_usage":true}});
     // Schema forcing is provider-specific. Never assert that an untested provider enforces it.
     if v["provider"] == "vllm" && v["schema"].is_object() {
         body["response_format"] = json!({"type":"json_schema","json_schema":{"name":"zaskia_decision","strict":true,"schema":v["schema"]}});
+    }
+    if v["nativeSchema"].is_object() {
+        body["response_format"] = json!({"type":"json_object","schema":v["nativeSchema"]});
     }
     let seconds = v["timeoutSeconds"].as_u64().unwrap_or(180).clamp(10, 600);
     let mut reader = open(
@@ -415,6 +426,7 @@ fn generate(v: &Value, e: &Endpoint, key: &str, s: &Session) -> Result<(), Strin
     )?;
     let mut payload = String::new();
     let mut tokens = None;
+    let mut duration = None;
     let mut ended = false;
     while let Some(line) = reader.line()? {
         let line = line.trim_end_matches('\r');
@@ -431,6 +443,12 @@ fn generate(v: &Value, e: &Endpoint, key: &str, s: &Session) -> Result<(), Strin
             payload.clear();
             if data.get("error").is_some() {
                 return Err("provider_generation_error".into());
+            }
+            if let Some(ms) = data["timings"]["predicted_ms"]
+                .as_f64()
+                .filter(|ms| ms.is_finite() && *ms >= 0.0)
+            {
+                duration = Some(ms * 1_000_000.0);
             }
             if let Some(n) = data["usage"]["completion_tokens"].as_u64() {
                 tokens = Some(n);
@@ -465,6 +483,9 @@ fn generate(v: &Value, e: &Endpoint, key: &str, s: &Session) -> Result<(), Strin
     let mut done = json!({"message":{"content":""},"done":true});
     if let Some(n) = tokens {
         done["eval_count"] = json!(n);
+    }
+    if let Some(ns) = duration {
+        done["eval_duration"] = json!(ns);
     }
     s.push(done)
 }
@@ -557,4 +578,8 @@ mod tests {
             assert!(Endpoint::parse(s).is_ok());
         }
     }
+}
+
+pub fn busy() -> bool {
+    active().lock().unwrap().is_some()
 }
