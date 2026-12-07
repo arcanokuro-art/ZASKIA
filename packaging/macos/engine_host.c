@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
     char self[PATH_MAX]; uint32_t size=sizeof(self);
     if (_NSGetExecutablePath(self,&size)!=0) return 126;
     char *slash=strrchr(self,'/'); if(!slash) return 126;
+    if ((size_t)(slash+1-self)+sizeof("llama-server")>sizeof(self))return 126;
     strcpy(slash+1,"llama-server");
     struct sigaction action={0}; action.sa_handler=stop;
     sigaction(SIGTERM,&action,NULL);sigaction(SIGINT,&action,NULL);
