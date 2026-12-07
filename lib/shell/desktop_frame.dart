@@ -18,7 +18,7 @@ class _DesktopFrameState extends State<DesktopFrame> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isLinux || Platform.isWindows) _initialize();
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) _initialize();
   }
   Future<void> _initialize() async {
     try {

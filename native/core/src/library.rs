@@ -88,7 +88,19 @@ pub fn scan(v: &Value) -> Result<Value, String> {
                         }
                         // Non-Unicode paths cannot be opened through the UTF-8 ABI.
                         if let Some(s) = canonical.to_str() {
-                            files.insert(s.to_owned());
+                            // Match Dart's canonical-path DTO convention. Keep
+                            // the verbatim Windows prefix for filesystem checks,
+                            // remove it only in the path returned to Flutter.
+                            let display = if cfg!(windows) {
+                                if let Some(unc) = s.strip_prefix(r"\\?\UNC\") {
+                                    format!(r"\\{}", unc)
+                                } else {
+                                    s.strip_prefix(r"\\?\").unwrap_or(s).to_owned()
+                                }
+                            } else {
+                                s.to_owned()
+                            };
+                            files.insert(display);
                         }
                     }
                     if files.len() > 20_000 {

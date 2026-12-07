@@ -5,7 +5,8 @@ import 'package:zaskia/uninstall/uninstall_service.dart';
 
 void main(){
   test('erase removes private data and managed models, preserves shared originals and symlink targets',()async{
-    final root=await Directory.systemTemp.createTemp('zaskia-uninstall-test-');
+    final temp=await Directory.systemTemp.createTemp('zaskia-uninstall-test-');
+    final root=Directory(await temp.resolveSymbolicLinks());
     try{
       final support=await Directory('${root.path}/private').create();
       final cache=await Directory('${root.path}/cache').create();
