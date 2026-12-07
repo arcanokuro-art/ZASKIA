@@ -12,3 +12,6 @@ android/app/*.jks
 *.iml
 
 /native/search/target/
+/native/core/target/
+
+__pycache__/

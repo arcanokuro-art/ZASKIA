@@ -1,0 +1,47 @@
+//! Application services. No Flutter types, model weights or GPU dependencies.
+pub mod compatibility;
+pub mod context;
+pub mod models;
+pub mod providers;
+use serde_json::{json, Value};
+
+pub fn dispatch(request: Value) -> Result<Value, String> {
+    let text = |key: &str| {
+        request[key]
+            .as_str()
+            .ok_or_else(|| format!("missing_{key}"))
+    };
+    match text("op")? {
+        "version" => Ok(
+            json!({"abi":1,"services":["models.inspect","context.build","search.contains","providers.models","providers.start","providers.poll","providers.cancel"]}),
+        ),
+        "models.inspect" => models::inspect(std::path::Path::new(text("path")?)),
+        "models.assess" => compatibility::assess(&request),
+        "models.estimate" => Ok(json!(compatibility::estimate(
+            request["bytes"].as_u64().ok_or("invalid_model_size")?,
+            request["context"].as_u64().ok_or("invalid_context")?
+        ))),
+        "context.build" => context::build(&request),
+        "context.cost" => Ok(json!(context::cost(text("text")?))),
+        "search.contains" => Ok(json!(text("text")?
+            .to_lowercase()
+            .contains(&text("query")?.to_lowercase()))),
+        "providers.models" => providers::models(&request),
+        "providers.start" => providers::start(&request),
+        "providers.poll" => providers::poll(&request),
+        "providers.cancel" => providers::cancel(&request),
+        _ => Err("unknown_operation".into()),
+    }
+}
+
+pub fn parse_request(text: &str) -> Result<Value, String> {
+    serde_json::from_str(text).map_err(|_| "invalid_request_json".into())
+}
+pub fn envelope(result: std::thread::Result<Result<Value, String>>) -> String {
+    match result {
+        Ok(Ok(data)) => json!({"ok":true,"data":data}),
+        Ok(Err(code)) => json!({"ok":false,"error":code}),
+        Err(_) => json!({"ok":false,"error":"core_failed"}),
+    }
+    .to_string()
+}
