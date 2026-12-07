@@ -1,4 +1,12 @@
-# ZASKIA 0.20.1
+# ZASKIA 0.22.0
+
+Segunda etapa Rust: biblioteca y recuperación documental BM25 local multilingüe. Compilaciones de prueba Android, Debian, Windows y macOS Apple Silicon/Intel verificadas en [VALIDATION_0220.md](docs/VALIDATION_0220.md). [Preparación para el 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). La migración completa y la distribución comercial siguen pendientes.
+
+Primer tramo del núcleo modular en Rust, conservando Flutter para la interfaz: [alcance y migración pendiente](docs/RUST_MIGRATION.md) · [validación del piloto](docs/VALIDATION_0210.md).
+
+GGUF mantiene su motor integrado. EXL2/EXL3, MLX, AWQ y GPTQ pueden inspeccionarse como paquetes y conectarse mediante un motor local compatible ya iniciado. Reconocer metadatos no garantiza inferencia: no se declara soporte universal ni está terminada la migración de toda la lógica a Rust.
+
+Interfaz modular de escritorio, menús funcionales, Chat/Agente centrado y controles de ventana verificados: [diseño y alcance](docs/WORKSPACE_0204.md) · [validación y descargas](docs/VALIDATION_0204.md).
 
 Ajustes por categorías, Ayuda y corrección de formularios: [versión 0.20.1](docs/SETTINGS_0201.md).
 

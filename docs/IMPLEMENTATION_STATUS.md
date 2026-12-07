@@ -41,3 +41,18 @@ Una ejecución nativa pendiente o fallida no se cuenta como aprobada. La publica
 ## Ajustes 0.20.1
 
 La reorganización de configuración, Ayuda y formularios se registra en SETTINGS_0201.md. No amplía el alcance de las fases de agente, MCP, hardware o respaldo de esta tabla. El idioma de las respuestas se elimina de la UI y de las preferencias admitidas; los seis idiomas de interfaz se conservan.
+
+
+## Interfaz de escritorio 0.20.4
+
+La rama `codex/zaskia-workspace-rust-windows` conserva la integración anterior y añade navegación persistente, menús de escritorio y controles GTK/Win32. La validación reproducible de esta interfaz está en `VALIDATION_0204.md`; el diseño, módulos y límites en `WORKSPACE_0204.md`. Este cambio no declara cerradas las fases pendientes de hardware, MCP, memoria o distribución comercial de la tabla histórica. Windows se compila y prueba al arrancar; las interacciones de ventana y la tarea GGUF real se comprobaron en Linux X11. GNOME/Wayland y hardware físico adicional siguen pendientes de comprobación.
+
+## Migración Rust / multiformato 0.21.0 (primer tramo verificado)
+
+Se inicia desde la rama existente de 0.20.4. `RUST_MIGRATION.md` distingue los servicios trasladados, formatos reconocidos, transporte local y ejecución comprobada. Flutter se conserva como destino de presentación. La coordinación, agente, almacenamiento y servicios Dart que todavía no se han migrado se enumeran explícitamente; el primer tramo no equivale a «todo el núcleo en Rust». La hoja de ruta anterior y sus permisos siguen vigentes. No se declara soporte universal ni inferencia GPU/MLX sin hardware y pruebas reales.
+
+Validación de `2ba8d04`: Android, Debian y Windows aprobados; GGUF real en ambos escritorios, agente Linux con archivo real y 106 pruebas Flutter en cada flujo. Descargas, informes y límites en `VALIDATION_0210.md`. El nuevo adaptador no valida por sí solo inferencia EXL2/EXL3/MLX/AWQ/GPTQ ni completa toda la migración.
+
+## Migración 0.22.0 / preparación enero 2027
+
+La segunda etapa traslada a Rust el recorrido de biblioteca y la fragmentación/recuperación documental con BM25 y términos multilingües. macOS entra en la matriz de compilación (Apple Silicon/Intel), con motor CPU fijado, sandbox, controles NSWindow y cierre de proceso mediante pipe privado. La caché RAM adicional de prompts inactivos se desactiva para evitar el máximo predeterminado de 8 GiB; la memoria de modelo/contexto permanece. Pruebas locales: 29 fixtures ABI y siete Python existentes, más núcleo/Clippy; esto no sustituye las compilaciones/inferencia nativa de esta revisión. Android, Debian, Windows y macOS ARM64/Intel aprobaron en `249444f`; GGUF real en escritorios y agente de archivos Linux. Consultar `VALIDATION_0220.md` para resultados finales, artefactos y límites. `RELEASE_PLAN_2027.md` registra el objetivo 2027-01-01 y las puertas pendientes, sin autorización de fusión/publicación comercial ni declaración de migración completa.

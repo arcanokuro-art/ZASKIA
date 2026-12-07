@@ -1,0 +1,236 @@
+"""Malformed-file and protocol regression fixtures, not real GPU inference.
+Real GGUF evidence is generated separately by rust_provider_gguf_smoke.py.
+"""
+import json
+import struct
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from rust_core_client import Core
+
+class CoreTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): cls.core = Core()
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+    def call(self, op, **values): return self.core.call(op, **values)
+    def package(self, config, keys=('linear.weight',), shards=1):
+        (self.root/'config.json').write_text(json.dumps(config))
+        (self.root/'tokenizer.json').write_text('{}')
+        for n in range(shards):
+            header=json.dumps({k:{'dtype':'U8','shape':[1],'data_offsets':[0,1]} for k in keys}).encode()
+            (self.root/f'model-{n}.safetensors').write_bytes(struct.pack('<Q',len(header))+header+b'\0')
+        return self.call('models.inspect',path=str(self.root))
+    def test_library_scan_is_canonical_deduplicated_and_ignores_partial(self):
+        folder=self.root/'nested';folder.mkdir()
+        (folder/'ok.GGUF').write_bytes(b'GGUF')
+        (folder/'skip.gguf.part').write_bytes(b'GGUF')
+        (folder/'weights.safetensors').write_bytes(b'weights')
+        result=self.call('library.scan',roots=[str(self.root),str(folder)],external=False)
+        self.assertEqual(result['files'],[str((folder/'ok.GGUF').resolve())])
+        self.assertEqual(len(self.call('library.scan',roots=[str(self.root)],external=True)['files']),2)
+        self.assertEqual(self.call('library.scan',roots=[str(self.root/'missing')])['files'],[])
+    def test_library_scan_never_follows_external_links(self):
+        if __import__('os').name=='nt':return # Symlink privilege is unavailable on this runner.
+        with tempfile.TemporaryDirectory() as outside:
+            target=Path(outside)/'outside.gguf';target.write_bytes(b'GGUF')
+            (self.root/'link.gguf').symlink_to(target)
+            (self.root/'escape').symlink_to(outside,target_is_directory=True)
+            self.assertEqual(self.call('library.scan',roots=[str(self.root)])['files'],[])
+    def test_document_bm25_prefers_specific_source_with_actual_location(self):
+        sources=[{'id':0,'name':'manual','location':'Página 1','text':'manual común general texto '*40},
+                 {'id':0,'name':'manual','location':'Página 2','text':'La capital de Francia es París.'}]
+        answer=self.call('documents.retrieve',question='capital Francia',sources=sources,budget=1000,limit=4)
+        self.assertEqual([(s['id'],s['location']) for s in answer],[(1,'Página 2')])
+        self.assertIn('París',answer[0]['text'])
+        self.assertEqual(self.call('documents.retrieve',question='pingüinos',sources=sources,budget=1000,limit=4),[])
+    def test_documents_support_cjk_and_safe_unicode_budget(self):
+        for query,text in [('東京','日本東京の資料'),('北京','中国北京资料'),('서울','한국서울자료'),('énergie','énergie solaire')]:
+            source={'id':99,'name':'source','location':'Líneas 1–1','text':text}
+            result=self.call('documents.retrieve',question=query,sources=[source],budget=4,limit=1)
+            self.assertEqual(result[0]['id'],1)
+            self.assertLessEqual(len(result[0]['text'].encode('utf-16-le'))//2,4)
+        source={'id':0,'name':'source','location':'Page','text':'capital 😀😀😀'}
+        result=self.call('documents.retrieve',question='capital',sources=[source],budget=9,limit=1)[0]['text']
+        self.assertLessEqual(len(result.encode('utf-16-le'))//2,9)
+    def test_document_chunking_summary_and_limit_guards(self):
+        chunks=self.call('documents.chunk',name='manual.txt',text='\n'.join(['alpha']*20+['beta']))
+        self.assertEqual([s['location'] for s in chunks],['Líneas 1–20','Líneas 21–21'])
+        result=self.call('documents.retrieve',question='resumen',sources=chunks,budget=1,limit=4)
+        self.assertEqual(len(result),1)
+        self.assertLessEqual(len(result[0]['text']),1)
+        with self.assertRaisesRegex(RuntimeError,'document_source_limit'):
+            self.call('documents.retrieve',question='alpha',sources=chunks*2049,budget=100,limit=4)
+        with self.assertRaisesRegex(RuntimeError,'invalid_document_budget'):
+            self.call('documents.retrieve',question='alpha',sources=chunks,budget=64001,limit=4)
+    def test_abi_and_unicode_search(self):
+        self.assertEqual(self.call('version')['abi'],1)
+        for text,query,result in [('MÚSICA 日本語','música',True),('a\0B','\0b',True),('chat','missing',False),('chat','',True)]:
+            self.assertEqual(self.call('search.contains',text=text,query=query),result)
+        self.assertFalse(self.core.envelope({'op':'not_a_service'})['ok'])
+    def test_gguf_header_metadata(self):
+        def string(s):
+            b=s.encode();return struct.pack('<Q',len(b))+b
+        entries=b''.join(string(k)+struct.pack('<I',8)+string(v) for k,v in [('general.architecture','qwen2'),('general.name','Prueba 日本語')])
+        p=self.root/'test.gguf';p.write_bytes(b'GGUF'+struct.pack('<IQQ',3,0,2)+entries)
+        info=self.call('models.inspect',path=str(p))
+        self.assertEqual(info['format'],'GGUF v3')
+        self.assertEqual(info['metadata']['Nombre del modelo'],'Prueba 日本語')
+        self.assertTrue(info['capabilities'].startswith('Texto'))
+    def test_truncated_gguf_and_oversized_metadata(self):
+        p=self.root/'bad.gguf'
+        for data in [b'GGUF',b'GGUF'+struct.pack('<IQQ',3,0,100001),b'nope']:
+            p.write_bytes(data)
+            self.assertIn('Lectura',self.call('models.inspect',path=str(p))['metadata'])
+    def test_awq_gptq_mlx_packages(self):
+        for config,expected in [({'quantization_config':{'quant_method':'awq'}},'AWQ'),({'quantization_config':{'quant_method':'gptq'}},'GPTQ'),({'quantization':{'bits':4,'group_size':64}},'MLX'),({},'SAFETENSORS')]:
+            self.assertEqual(self.package(config)['format'],expected)
+    def test_exl_from_actual_tensor_names(self):
+        self.assertEqual(self.package({},('linear.q_weight','linear.q_scale'))['format'],'EXL2')
+        self.assertEqual(self.package({},('linear.trellis','linear.suh','linear.svh'))['format'],'EXL3')
+    def test_inconsistent_quantization_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError,'conflicting_quantization'):
+            self.package({'quantization_config':{'quant_method':'awq'}},('linear.trellis','linear.su','linear.sv'))
+    def test_package_size_counts_all_shards(self):
+        result=self.package({},shards=2)
+        self.assertEqual(result['bytes'],sum(p.stat().st_size for p in self.root.glob('*.safetensors')))
+        self.assertEqual(result['metadata']['Componentes'],'2')
+    def test_missing_and_escaping_shards(self):
+        self.package({})
+        for name in ['missing.safetensors','../other.safetensors','/tmp/evil.safetensors','..\\evil.safetensors','C:evil.safetensors']:
+            (self.root/'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'weight':name}}))
+            with self.assertRaises(RuntimeError):self.call('models.inspect',path=str(self.root))
+    def test_drive_relative_index_is_rejected_before_opening_a_file(self):
+        self.package({})
+        (self.root/'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'weight':'C:evil.safetensors'}}))
+        with self.assertRaisesRegex(RuntimeError,'invalid_shard_path'):self.call('models.inspect',path=str(self.root))
+    def test_linked_components_rejected(self):
+        self.package({})
+        p=self.root/'config.json';p.unlink()
+        (self.root/'other.json').write_text('{}');p.symlink_to(self.root/'other.json')
+        with self.assertRaisesRegex(RuntimeError,'linked_model_component'):self.call('models.inspect',path=str(self.root))
+    def test_tensor_payload_not_read_into_memory(self):
+        self.package({})
+        p=self.root/'model-0.safetensors'
+        with p.open('r+b') as f:f.truncate(5*1024**3)
+        self.assertEqual(self.call('models.inspect',path=str(self.root))['bytes'],5*1024**3)
+    def test_invalid_offsets_rejected(self):
+        self.package({})
+        header=json.dumps({'weight':{'data_offsets':[0,99999999]}}).encode()
+        (self.root/'model-0.safetensors').write_bytes(struct.pack('<Q',len(header))+header)
+        with self.assertRaisesRegex(RuntimeError,'invalid_tensor_offsets'):self.call('models.inspect',path=str(self.root))
+    def test_agent_decisions_fail_closed(self):
+        for text in ['run shell', '{"type":"final","answer":"..."}', '{"type":"tool","tool":"files.write","arguments":{},"reason":"x","command":"sh"}']:
+            with self.assertRaises(RuntimeError):self.call('agent.decision',text=text)
+        self.assertEqual(self.call('agent.decision',text='{"type":"final","answer":"Listo 日本語"}')['type'],'final')
+    def test_tool_arguments_validate_before_any_operation(self):
+        schema={'type':'object','properties':{'path':{'type':'string','maxLength':4}},'required':['path'],'additionalProperties':False}
+        for value in [{},{'path':5},{'path':'too long'},{'path':'ok','command':'sh'}]:
+            with self.assertRaises(RuntimeError):self.call('tools.validate',value=value,schema=schema)
+        self.assertTrue(self.call('tools.validate',value={'path':'ok'},schema=schema))
+        self.assertFalse(any(self.root.iterdir()))
+    def test_integer_bounds_do_not_round_at_the_float_precision_limit(self):
+        with self.assertRaisesRegex(RuntimeError,'schema-range'):
+            self.call('tools.validate',value=9007199254740993,schema={'type':'integer','maximum':9007199254740992})
+        self.assertTrue(self.call('tools.validate',value=9007199254740992,schema={'type':'integer','maximum':9007199254740992}))
+    def test_context_and_memory(self):
+        result=self.call('context.build',system='español',turns=[{'user':'x'*5000,'assistant':'a'},{'user':'nuevo'}],context=512,maxTokens=128,maxTurns=20)
+        self.assertEqual(result['omittedTurns'],1)
+        self.assertEqual(result['messages'][-1]['content'],'nuevo')
+        self.assertEqual(self.call('models.estimate',bytes=100,context=1024),125+256*1024*1024)
+    def test_local_permission_and_ssrf(self):
+        for address in ['http://example.com:80','http://127.0.0.1.evil:80','http://192.168.1.1:80','http://user@127.0.0.1:80','http://127.0.0.1:80/v1?x=1']:
+            with self.assertRaises(RuntimeError):self.call('providers.models',provider='vllm',address=address,allowLocalHttp=True)
+        with self.assertRaisesRegex(RuntimeError,'local_http_permission_required'):
+            self.call('providers.models',provider='vllm',address='http://127.0.0.1:9')
+
+class ProviderProtocolTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):cls.core=Core()
+    def server(self, mode='normal', expected_key=None):
+        seen=[];connected=threading.Event()
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version='HTTP/1.1'
+            def log_message(self,*args):pass
+            def do_GET(self):
+                seen.append(self.path)
+                if expected_key is not None and self.headers.get('Authorization') != 'Bearer '+expected_key:
+                    self.send_response(401);self.send_header('Content-Length','0');self.end_headers();return
+                if mode=='redirect':
+                    self.send_response(302);self.send_header('Location','http://example.com/');self.send_header('Content-Length','0');self.end_headers();return
+                body=json.dumps({'data':[{'id':'local-fixture'}]}).encode()
+                self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+            def do_POST(self):
+                seen.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))));connected.set()
+                self.send_response(200);self.send_header('Transfer-Encoding','chunked');self.end_headers()
+                if mode=='wait':
+                    time.sleep(1);return
+                events=[{'choices':[{'index':0,'delta':{'content':'Hola 日本語'}}]},{'choices':[{'index':0,'delta':{},'finish_reason':'stop'}],'usage':{'completion_tokens':4}}]
+                data=''.join('data: '+json.dumps(e,ensure_ascii=False)+'\n\n' for e in events)
+                if mode=='truncated':data='data: {"choices":[]}'
+                else:data+='data: [DONE]\n\n'
+                # Fragment within UTF-8 and across SSE/HTTP chunk boundaries.
+                for b in data.encode():self.wfile.write(b'1\r\n'+bytes([b])+b'\r\n')
+                self.wfile.write(b'0\r\n\r\n');self.wfile.flush()
+        server=ThreadingHTTPServer(('127.0.0.1',0),Handler);server.daemon_threads=True
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        return dict(provider='vllm',address=f'http://127.0.0.1:{server.server_port}/v1',allowLocalHttp=True),seen,connected
+    def start(self, profile, **values):
+        return self.core.call('providers.start',**profile,model='local-fixture',messages=[{'role':'user','content':'hola'}],maxTokens=32,temperature=0.2,**values)['session']
+    def drain(self,session):
+        result=[];deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            data=self.core.call('providers.poll',session=session);result.extend(data['packets'])
+            if data['finished']:return result
+            time.sleep(.01)
+        self.fail('worker did not terminate')
+    def test_stream_and_model_id(self):
+        profile,seen,_=self.server()
+        self.assertEqual(self.core.call('providers.models',**profile),['local-fixture'])
+        packets=self.drain(self.start(profile))
+        self.assertEqual(''.join(p.get('message',{}).get('content','') for p in packets),'Hola 日本語')
+        self.assertEqual(packets[-1]['eval_count'],4);self.assertTrue(packets[-1]['done'])
+        self.assertEqual(seen[-1]['model'],'local-fixture')
+    def test_schema_property_order_reaches_the_backend_unchanged(self):
+        profile,seen,_=self.server()
+        schema={'type':'object','properties':{'type':{'type':'string'},'tool':{'type':'string'},'arguments':{'type':'object'},'reason':{'type':'string'}}}
+        packets=self.drain(self.start(profile,schema=schema))
+        self.assertTrue(packets[-1]['done'])
+        forwarded=seen[-1]['response_format']['json_schema']['schema']['properties']
+        self.assertEqual(list(forwarded),['type','tool','arguments','reason'])
+    def test_truncated_stream_never_succeeds(self):
+        profile,_,_=self.server('truncated')
+        packets=self.drain(self.start(profile))
+        self.assertFalse(any(p.get('done') for p in packets));self.assertIn('error',packets[-1])
+    def test_cancel_closes_socket_and_releases_slot(self):
+        profile,_,connected=self.server('wait');session=self.start(profile)
+        self.assertTrue(connected.wait(3))
+        with self.assertRaisesRegex(RuntimeError,'provider_busy'):self.start(profile)
+        before=time.monotonic();self.core.call('providers.cancel',session=session)
+        packets=self.drain(session)
+        self.assertLess(time.monotonic()-before,2)
+        self.assertFalse(any(p.get('done') for p in packets))
+        self.assertIn('error',packets[-1])
+    def test_redirect_is_never_followed(self):
+        profile,seen,_=self.server('redirect')
+        with self.assertRaisesRegex(RuntimeError,'provider_http_error'):self.core.call('providers.models',**profile)
+        self.assertEqual(seen,['/v1/models'])
+    def test_key_survives_client_recreation_without_being_returned(self):
+        profile,_,_=self.server(expected_key='memory-only-secret')
+        self.assertEqual(self.core.call('providers.models',**profile,apiKey='memory-only-secret'),['local-fixture'])
+        self.assertEqual(self.core.call('providers.models',**profile),['local-fixture'])
+        with self.assertRaisesRegex(RuntimeError,'provider_http_error'):self.core.call('providers.models',**profile,apiKey='incorrect-key')
+        self.assertEqual(self.core.call('providers.models',**profile),['local-fixture'])
+        self.assertNotIn('secret',json.dumps(self.core.call('providers.diagnostics')))
+    def test_header_injection_is_rejected(self):
+        profile,seen,_=self.server();profile['apiKey']='key\r\nX-Evil: true'
+        with self.assertRaisesRegex(RuntimeError,'invalid_api_key'):self.core.call('providers.models',**profile)
+        self.assertEqual(seen,[])
+
+if __name__=='__main__':unittest.main(verbosity=2)

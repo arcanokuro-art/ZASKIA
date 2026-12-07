@@ -1,3 +1,4 @@
+import '../core/rust_core.dart';
 import 'dart:math';
 import 'dart:async';
 import 'dart:convert';
@@ -27,16 +28,11 @@ class AgentDecision {
   final String kind;
   final Map<String,dynamic> data;
   static AgentDecision parse(String text){
-    var raw=text.trim();
-    if(raw.startsWith('```json\n')&&raw.endsWith('```'))raw=raw.substring(8,raw.length-3).trim();
-    final value=jsonDecode(raw);
-    if(value is! Map<String,dynamic>)throw const FormatException('decision-object');
-    if(value['type']=='final'){
-      if(value.keys.any((k)=>!['type','answer'].contains(k))||value['answer'] is! String||((value['answer'] as String).trim().isEmpty||!RegExp(r'[0-9A-Za-z\u00C0-\uFFFF]').hasMatch(value['answer'] as String)))throw const FormatException('decision-final');
-    }else if(value['type']=='tool'){
-      if(value.keys.any((k)=>!['type','tool','arguments','reason'].contains(k))||value['tool'] is! String||value['arguments'] is! Map<String,dynamic>||value['reason'] is! String)throw const FormatException('decision-tool');
-    }else{throw const FormatException('decision-kind');}
-    return AgentDecision(value['type'] as String,value);
+    try {
+      final value=Map<String,dynamic>.from(RustCore.callSync({'op':'agent.decision','text':text}) as Map);
+      return AgentDecision(value['type'] as String,value);
+    } on CoreException catch(e) {throw FormatException(e.code);}
+
   }
 }
 

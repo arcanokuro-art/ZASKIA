@@ -27,6 +27,15 @@ jobs:
           python3 tool/audit/inventory.py
           cp pubspec.lock build/audit/pubspec.lock
           git rev-parse HEAD > build/audit/revision.txt
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build Rust application services for host tests
+        run: |
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          python3 tool/audit/rust_inventory.py
+          echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" >> "$GITHUB_ENV"
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_rust_core.py
       - name: Baseline and integration checks
         run: |
           set -o pipefail

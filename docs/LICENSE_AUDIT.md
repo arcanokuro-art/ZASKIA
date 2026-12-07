@@ -40,3 +40,13 @@ Los nuevos flujos recopilan hashes de bibliotecas realmente empaquetadas, metada
 El modelo de prueba de CI es `Qwen/Qwen2.5-0.5B-Instruct-GGUF`, revisión `9217f5db79a29953eb74d5343926648285ec7e67`, archivo `qwen2.5-0.5b-instruct-q4_k_m.gguf`. El metadato oficial de esa revisión declara `apache-2.0`. Se comprueban tamaño y SHA-256 mediante el objeto LFS, se registra la evidencia y no se incluyen los pesos en APK o DEB. Esta licencia no se generaliza a otros modelos Qwen ni a todas sus variantes.
 
 La terminal invoca bubblewrap y prlimit como herramientas del sistema, sin copiar su código al núcleo Dart. Sus paquetes, licencias y avisos se mantienen mediante Debian; no se declara que la licencia MIT de llama.cpp cubra estas herramientas. El perfil MCP se implementa directamente en Dart a partir de la especificación citada, sin incorporar SDKs de terceros.
+
+## Primer tramo Rust 0.21.0
+
+Se añaden serde 1.0.219, serde_json 1.0.140, getrandom 0.2.16 y windows-sys 0.59.0 (solo Windows) para el contrato JSON y metadatos del núcleo, con locks Rust versionados. Se genera inventario y copia de LICENSE/NOTICE de cada crate resuelto mediante `tool/audit/rust_inventory.py`; no se atribuye al conjunto una licencia propia. Los motores ExLlama/MLX/vLLM/TabbyAPI son aplicaciones externas: no se incorpora ni empaqueta su código. TabbyAPI declara AGPL-3.0 y no se presenta como una biblioteca MIT incluida en ZASKIA. La revisión legal comercial completa y el soporte de cada peso siguen pendientes.
+
+La distribución Rust aporta código estándar enlazado que no aparece como crate en cargo metadata. El empaquetado conserva también sus LICENSE-MIT, LICENSE-APACHE y COPYRIGHT del sysroot, registra rustc -vV y falla si falta alguno; esta evidencia se distribuye en las mismas tres ubicaciones de rust-licenses de Android, Debian y Windows.
+
+## Ampliación 0.22.0
+
+La búsqueda documental/BM25 y el descubrimiento se implementan originalmente, sin nuevos crates ni pesos. macOS compila la misma revisión fijada de llama.cpp con bibliotecas del sistema Apple (Accelerate); incluye avisos llama.cpp, carpeta licenses y cpp-httplib, más inventario/avisos Rust. Windows amplía también esos avisos. Swift y el wrapper C de ciclo de vida son código original de integración. La firma ad hoc del piloto macOS no sustituye Developer ID, notarización ni revisión comercial; no se añaden SDKs QNN, motores GPL/AGPL o pesos nuevos. Las referencias de investigación no implican incorporación de su código.

@@ -10,3 +10,9 @@ ZASKIA utiliza Flutter/Dart, plugins de Flutter, llama.cpp, llama_flutter_androi
 - Los modelos se descargan aparte y se rigen por las licencias de sus propietarios. Los recursos visuales oficiales fueron proporcionados por Zaskar Startup.
 
 Este archivo no es una declaración de auditoría completa ni concede derechos sobre marcas, modelos o software de terceros.
+
+## Núcleo Rust (piloto 0.21.0)
+
+El núcleo añade serde, serde_json, getrandom y, solamente en Windows, windows-sys; las revisiones exactas y dependencias transitivas se fijan en Cargo.lock. La compilación recopila los textos LICENSE/NOTICE originales y hashes en `rust-licenses/inventory.json`. En Debian se conservan en `/usr/share/doc/zaskia/rust-licenses`, en el ZIP Windows en `rust-licenses` y en Android en los assets `rust-licenses`. Se incluyen los avisos originales de todas las dependencias resueltas, también las de compilación. Los motores ExLlama/MLX/vLLM/TabbyAPI no forman parte del paquete y no quedan cubiertos por estos avisos.
+
+El directorio `rust-licenses/rust-toolchain` conserva también LICENSE-MIT, LICENSE-APACHE y COPYRIGHT de la distribución Rust usada para compilar la biblioteca estándar enlazada. El inventario registra la versión exacta de rustc y los hashes de esos avisos.

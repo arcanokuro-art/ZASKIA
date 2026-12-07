@@ -1,3 +1,4 @@
+import '../runtime/local_engines_screen.dart';
 import '../runtime/delete_local_model.dart';
 import '../runtime/model_catalog.dart';
 import 'dart:io';
@@ -166,6 +167,7 @@ class _MyAiScreenState extends State<MyAiScreen> {
           ]);
         }),
       ],
+      ListTile(leading:const Icon(Icons.dns_outlined),title:Text(S.t('Motores locales de texto')),subtitle:const Text('EXL2 · EXL3 · MLX · AWQ · GPTQ'),trailing:const Icon(Icons.chevron_right),onTap:_busy?null:()=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>LocalEnginesScreen(runtime:widget.runtime))).then((_){if(mounted)setState((){});})),
       const SizedBox(height:12),
       OutlinedButton.icon(onPressed:_busy?null:_import,icon:const Icon(Icons.add),label:Text(S.t('Añadir desde un archivo'))),
       TextButton(onPressed:_busy?null:()=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>const DownloadsScreen())),child:Text(S.t('Ver descargas'))),

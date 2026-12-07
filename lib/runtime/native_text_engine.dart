@@ -7,9 +7,10 @@ import 'package:llama_flutter_android/llama_flutter_android.dart';
 class NativeTextEngine {
   NativeTextEngine({LinuxTextEngine? linux}):_linux=linux??LinuxTextEngine();
   final LinuxTextEngine _linux;
+  bool get _usesDesktopEngine => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
   LlamaController? _controller;
   String? _androidPath;
-  String? get loadedPath => Platform.isLinux ? _linux.loadedPath : _androidPath;
+  String? get loadedPath => _usesDesktopEngine ? _linux.loadedPath : _androidPath;
   bool busy = false;
   String _config = '';
   int _threads=4,_context=2048;
@@ -23,7 +24,7 @@ class NativeTextEngine {
     if (loadedPath == path && _config == config) return;
     await unload();
     _config = config;_threads=threads;_context=contextSize;
-    if (Platform.isLinux) return _linux.load(path,threads:_threads,contextSize:_context);
+    if (_usesDesktopEngine) return _linux.load(path,threads:_threads,contextSize:_context);
     final file = await File(path).open();
     try {
       if (String.fromCharCodes(await file.read(4)) != 'GGUF') {
@@ -45,7 +46,7 @@ class NativeTextEngine {
 
   Future<void> unload() async {
     if (busy) throw StateError('Espera a que termine la generación.');
-    if (Platform.isLinux) return _linux.unload();
+    if (_usesDesktopEngine) return _linux.unload();
     final controller = _controller;
     _controller = null;
     _androidPath = null;
@@ -54,7 +55,7 @@ class NativeTextEngine {
 
   Stream<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages,{int maxTokens=512,double temperature=0.7,Map<String,dynamic>? schema}) async* {
     if (busy) throw StateError('El motor ya está generando.');
-    if (Platform.isLinux) {
+    if (_usesDesktopEngine) {
       busy = true;
       try { yield* _linux.chat(messages,maxTokens:maxTokens.clamp(1,_context ~/ 2).toInt(),temperature:temperature,schema:schema); } finally { busy = false; }
       return;
@@ -83,7 +84,7 @@ class NativeTextEngine {
   }
 
   Future<void> stop() async {
-    if (Platform.isLinux) { _linux.stop(); return; }
+    if (_usesDesktopEngine) { _linux.stop(); return; }
     _cancelled = true;
     await _controller?.stop();
   }

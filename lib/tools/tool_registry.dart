@@ -1,3 +1,4 @@
+import '../core/rust_core.dart';
 import 'dart:async';
 import 'dart:convert';
 import '../core/cancellation.dart';
@@ -23,31 +24,11 @@ typedef ToolApproval = Future<bool> Function(ToolSpec, Map<String,dynamic>);
 /// Deliberately restricted JSON Schema subset. Unsupported constraints fail closed.
 class ArgumentSchema {
   static void validate(Object? value, Map<String,dynamic> schema, [int depth=0]) {
-    if (depth>8) throw const FormatException('schema-depth');
-    const supported={'type','properties','required','additionalProperties','items','enum','maxLength','minimum','maximum','maxItems','description'};
-    if(schema.keys.any((k)=>!supported.contains(k)))throw const FormatException('schema-unsupported');
-    final valid=switch(schema['type']) {
-      'object'=>value is Map<String,dynamic>, 'string'=>value is String,
-      'integer'=>value is int, 'number'=>value is num && value.isFinite,
-      'boolean'=>value is bool, 'array'=>value is List, _=>false,
-    };
-    if(!valid)throw const FormatException('schema-type');
-    if(schema['enum'] is List && !(schema['enum'] as List).contains(value))throw const FormatException('schema-enum');
-    if(value is String && value.length>(schema['maxLength'] as int? ?? 65536))throw const FormatException('schema-length');
-    if(value is num && (value<(schema['minimum'] as num? ?? -double.maxFinite)||value>(schema['maximum'] as num? ?? double.maxFinite)))throw const FormatException('schema-range');
-    if(value is List){
-      if(value.length>(schema['maxItems'] as int? ?? 100))throw const FormatException('schema-items');
-      if(schema['items'] is! Map<String,dynamic>)throw const FormatException('schema-items');
-      for(final item in value){validate(item,schema['items'] as Map<String,dynamic>,depth+1);}
-    }
-    if(value is Map<String,dynamic>){
-      final properties=Map<String,dynamic>.from(schema['properties'] as Map? ?? {});
-      for(final key in schema['required'] as List? ?? []){if(!value.containsKey(key))throw const FormatException('schema-required');}
-      for(final e in value.entries){
-        if(!properties.containsKey(e.key)){if(schema['additionalProperties']!=true)throw const FormatException('schema-extra');}
-        else {validate(e.value,Map<String,dynamic>.from(properties[e.key] as Map),depth+1);}
-      }
-    }
+    try {
+      RustCore.callSync({'op':'tools.validate','value':value,'schema':schema,'depth':depth});
+    } on CoreException catch(e) {throw FormatException(e.code);}
+      on JsonUnsupportedObjectError {throw const FormatException('schema-type');}
+
   }
 }
 

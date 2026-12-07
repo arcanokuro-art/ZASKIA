@@ -1,3 +1,4 @@
+import 'package:path/path.dart' as paths;
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
@@ -26,9 +27,10 @@ class ModelStorage {
     var count = 0;
     for (final root in await roots()) {
       if (!await root.exists()) continue;
-      await for (final f in root.list(recursive:true, followLinks:false)) {
+      final canonicalRoot=Directory(await root.resolveSymbolicLinks());
+      await for (final f in canonicalRoot.list(recursive:true, followLinks:false)) {
         if (f is! File)continue;
-        final relative=f.path.substring(root.path.length+1);
+        final relative=paths.split(paths.relative(f.path,from:canonicalRoot.path)).join('/');
         final managed=RegExp(r'^imports/model-[^/]+/[^/]+\.part$').hasMatch(relative) ||
           RegExp(r'^[^/]+--[^/]+/[0-9a-fA-F]{40}/.+\.part$',caseSensitive:false).hasMatch(relative);
         if (managed) { await f.delete(); count++; }

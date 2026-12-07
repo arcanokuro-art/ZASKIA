@@ -1,0 +1,73 @@
+# Migración incremental del núcleo a Rust — piloto 0.21.0
+
+Base: `48d8e956e706b7eda9861d5472c6a81ecdcb41af`, rama existente `codex/zaskia-workspace-rust-windows`, PR #2. Se conserva Flutter para presentación, marca, navegación y plataformas. El objetivo autorizado es trasladar la lógica interna a Rust; **este piloto es el primer tramo, no la migración completa**.
+
+## Servicios trasladados
+
+- `native/core/native_engine.rs`: arranque y propiedad del proceso llama.cpp de escritorio, clave efímera, loopback, descarga de memoria, captura acotada de diagnóstico y cancelación. Un hilo Rust estable conserva la relación padre/hijo requerida por el wrapper Linux, incluso cuando termina el isolate que llama a FFI.
+- Validación del protocolo de decisiones del agente y argumentos de herramientas trasladada a Rust. Rechaza campos extra, tipos/argumentos inválidos y restricciones de esquema no admitidas antes de solicitar autorización. La aprobación y las operaciones de archivos siguen siendo módulos separados; un JSON válido nunca concede permisos.
+- `native/core`: inspección GGUF v2/v3 y paquetes Safetensors, detección de cuantización, estimación de memoria/compatibilidad, selección del contexto y búsqueda de texto.
+- Adaptador Rust de servidores locales compatibles con `/v1/models` y `/v1/chat/completions`: modelos anunciados por el servidor, SSE incremental, cola acotada, cancelación por cierre de socket y una generación a la vez. Flutter presenta DTO y reenvía los eventos al chat/agente existente.
+- `lib/core/rust_core.dart`: puente FFI ABI 1. Se mantiene el nombre empaquetado `zaskia_search` para conservar las rutas Android/Linux/Windows; ahora enlaza los servicios del núcleo. No hay una implementación Dart alternativa que oculte una biblioteca nativa faltante.
+- Inspección de archivos y consultas de red se ejecutan fuera del isolate de interfaz. No se cargan los pesos en memoria para reconocerlos. Se limita el tamaño de JSON, metadatos GGUF, cabeceras Safetensors, paquetes, eventos y cola.
+
+## Formatos y pruebas de ejecución
+
+| Entrada | Reconocimiento implementado | Ruta de ejecución | Evidencia necesaria |
+|---|---|---|---|
+| GGUF | Firma, versión y metadatos acotados | llama.cpp integrado, conservado; transporte Rust adicional contra llama.cpp local | Compilación y prueba real GGUF/Agente en CI de esta revisión |
+| EXL2 | Configuración explícita o tensores `q_weight` + `q_scale` | Servidor local compatible que use ExLlamaV2 | GPU, modelo y versión del servidor compatibles; inferencia EXL2 pendiente |
+| EXL3 | Configuración explícita o tensores `trellis` + `su/suh` y `sv/svh` | Servidor local compatible que use ExLlamaV3 | GPU, modelo y versión del servidor compatibles; inferencia EXL3 pendiente |
+| MLX | Configuración de cuantización MLX dentro de un paquete Safetensors | MLX LM local compatible | Equipo/entorno MLX compatible y compilación de ZASKIA para esa plataforma; pendiente |
+| AWQ / GPTQ | `quantization_config.quant_method` | Servidor local compatible, por ejemplo vLLM | Backend, arquitectura del modelo y GPU/CPU compatibles; inferencia pendiente |
+| Safetensors sin cuantización reconocida | Contenedor genérico; no inventa arquitectura/capacidad | Motor específico del modelo | No se declara ejecutable automáticamente |
+
+Safetensors es un contenedor, no un motor universal. EXL2/EXL3/MLX/AWQ/GPTQ suelen ser paquetes con configuración, pesos y tokenizador; no se presentan como extensiones intercambiables con GGUF. Las coincidencias de metadatos son indicios, no garantía de carga ni detección completa de todas las variantes. Los tipos de pesos arbitrarios, ONNX, modelos de difusión, audio y vídeo requieren adaptadores específicos; el objetivo no puede certificarse como «todos los formatos».
+
+La pantalla **Motores locales de texto**, accesible desde Mis IA, Modelos y conexión y Gestor de motores, permite revisar una carpeta, comprobar un servidor ya iniciado y elegir uno de los modelos que realmente anuncia. No cambia el modelo a través de rutas arbitrarias, no descarga pesos ni instala/executa código de un repositorio de modelos. Para usar un paquete hay que cargarlo en su motor compatible. Se muestra el motor requerido y se mantiene GGUF como opción integrada.
+
+## Límites de red y permisos
+
+El nuevo adaptador solo acepta HTTP a IP numérica de loopback con puerto explícito y ruta vacía o `/v1`. No resuelve DNS, usa proxies, sigue redirecciones ni admite direcciones de Internet/LAN. En Android apunta al propio dispositivo; no permite aprovechar la GPU de otro equipo de forma implícita. Las conexiones existentes de Ollama/otros motores conservan su política anterior. Se respeta `allowNetwork`, incluso para este transporte local.
+
+Las claves del nuevo adaptador solo permanecen en memoria de sesión, en un almacén Rust acotado por motor y dirección local. Se conservan al cambiar de conversación sin escribirlas en el estado persistente. No se guardan en `runtime.json`, registros o evidencias. Tras reiniciar, los motores que exijan clave requieren introducirla otra vez. La inspección no ejecuta pickle, Python ni `trust_remote_code`. Las herramientas, confirmaciones, aislamiento de terminal, límites y verificaciones del agente anterior se conservan. El servidor local sigue siendo una aplicación confiada que el usuario instala y administra; ZASKIA no certifica el aislamiento interno de ese motor.
+
+La cancelación no fuerza la detención del proceso de un servidor externo. Cierra la conexión de ZASKIA; el backend decide cuándo liberar su trabajo/GPU. La UI y el núcleo dejan de aceptar salida de la sesión cancelada. Una conexión TCP inicial puede tardar hasta tres segundos en terminar.
+
+## Lo que aún está en Dart
+
+`ModelRuntime` conserva la fachada de compatibilidad y parte de la coordinación, persistencia y ciclo de vida. El transporte JNI de llama.cpp Android, Ollama, descargas, catálogo persistente, proyectos, asistentes, documentos, configuración y ciclo/herramientas del agente aún tienen implementación Dart. El proceso de escritorio y su transporte ya pertenecen a Rust. Se migrarán en etapas con pruebas de paridad; no se borran ni se sustituyen por interfaces vacías. Los adaptadores nativos de plataforma y llama.cpp C/C++ se conservan.
+
+El objetivo de uso desde 4 GB se conserva evitando runtimes GPU obligatorios, pesos empaquetados o varios modelos cargados por esta capa. Esto no permite ejecutar cualquier tamaño/formato en 4 GB. No se promete una mejora de velocidad sin un benchmark equivalente.
+
+## Referencias y licencias
+
+Consultadas las fuentes oficiales el 2026-12-06 (hora de México):
+
+- https://github.com/turboderp-org/exllamav2 — ExLlamaV2, EXL2 y protocolo externo; upstream indica archivado.
+- https://github.com/turboderp-org/exllamav3 — EXL3 y requisitos del motor.
+- https://github.com/theroyallab/tabbyAPI — servidor recomendado por ExLlama; la rama actual no prueba soporte retrocompatible EXL2. TabbyAPI declara AGPL-3.0; no se copia, instala ni empaqueta en ZASKIA.
+- https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md — API local MLX LM.
+- https://docs.vllm.ai/en/latest/features/quantization/ — la compatibilidad de AWQ/GPTQ depende de la implementación y hardware.
+
+Código propio del adaptador, sin copiar motores de estos proyectos. Nuevas dependencias Rust directas: `windows-sys` 0.59.0 solamente en Windows y `serde` 1.0.219, `serde_json` 1.0.140 y `getrandom` 0.2.16 (MIT OR Apache-2.0); revisiones transitivas fijadas en ambos Cargo.lock y sus avisos se empaquetan junto a los anteriores. No se selecciona licencia propia ni se autoriza distribución comercial.
+
+## Validación
+
+`tool/test_rust_core.py` contiene fixtures de archivos/protocolo; no simula evidencia de inferencia. `tool/rust_provider_gguf_smoke.py` utiliza el servidor llama.cpp real y un GGUF real a través de la ABI Rust; genera `build/audit/rust-provider-gguf.json`. La prueba real anterior de agente/archivo y las compilaciones Android/Linux/Windows siguen siendo obligatorias. Consultar resultados de CI de esta revisión; todavía no se declaran completadas las pruebas físicas de EXL2/EXL3/MLX/AWQ/GPTQ ni la migración total.
+
+## Hallazgos de integración durante la migración
+
+- La revisión `2344c29` falló al conectar el núcleo con el servidor Dart de la prueba. La lectura TCP ahora reintenta `ErrorKind::Interrupted` además de los tiempos de espera parciales, dentro del plazo global y comprobando la cancelación. Las interrupciones del sistema no equivalen a una conexión rota. Se registra un contador local sin credenciales para verificar este diagnóstico en CI. La prueba original sigue activa.
+- Al ejecutar por primera vez la suite completa en Windows, seis casos de cinco archivos fallaron por comparaciones de cadenas de ruta: nombres cortos 8.3 frente a nombres resueltos, barras `/` frente a `\`, y `split('/')` para basename. Se corrigieron esas expectativas para exigir la ruta canónica o normalizada correspondiente, conservando los asserts de borrado real, cancelación, archivos vecinos preservados, revisiones anteriores y enlaces externos intactos. No se omiten pruebas ni se relaja la política del producto.
+- La revisión `22ec498` pasó GGUF real (incluido proceso administrado desde Rust), pero el agente devolvió `answer_only` sin escribir el archivo. Se detectó que `serde_json` ordenaba alfabéticamente las propiedades del esquema: `arguments, reason, tool, type`, en lugar del orden original `type, tool, arguments, reason`. Ese esquema se transforma en una gramática de generación; preservar su orden es parte de la paridad del motor. La nueva regresión falla contra la biblioteca anterior y exige recibir el orden original en el servidor. Se habilita `preserve_order` y se mantiene intacta la prueba GGUF real del agente para comprobar el resultado; no se cuentan las respuestas sin herramientas como una tarea completada.
+
+El motor Windows se incorpora a un Job Object con `KILL_ON_JOB_CLOSE`; si el sistema no permite asignarlo, se detiene la carga y no se continúa con un proceso sin propietario. Linux conserva el wrapper PDEATHSIG. La prueba real adicional mata deliberadamente un host de prueba que cargó el modelo sin llamar a unload y exige que su motor termine. Esto verifica el cierre observado, no es una certificación formal contra toda carrera posible entre creación y asignación del proceso. Documentación de las APIs de Windows: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects . La fachada también consulta el estado real del proceso para no seguir mostrando un modelo cargado después de que el motor haya terminado.
+
+También se corrigió la limpieza de descargas parciales en Windows: calcula rutas relativas mediante el contexto de rutas de la plataforma y una raíz resuelta, conservando la lista estricta de ubicaciones administradas. No convierte barras inversas de nombres de archivo Linux en separadores, ni borra archivos `.part` ajenos al patrón administrado.
+
+La adaptación de las dos pruebas de borrado introdujo un bloqueo del harness: un `await resolveSymbolicLinks()` durante la preparación de `testWidgets`, fuera de `tester.runAsync`. Los archivos de ese fixture ya se crean sincrónicamente; se usa `resolveSymbolicLinksSync()` para exigir la misma ruta canónica sin dejar un Future real de disco pendiente en el reloj simulado. La comparación exacta de la ruta y todas las comprobaciones de borrado/cancelación se conservan. Los registros de la revisión anterior muestran las otras 104 pruebas completadas y estas dos sin terminar; no fue una compilación aprobada.
+
+La prueba de caída del host en `36a26cb` confirmó inferencia y terminación del motor, pero el control final `pgrep` detectó su proceso zombi en el contenedor Debian, cuyo PID 1 no lo había recogido. El harness pasa a ser subreaper solo de su propio árbol de pruebas (`PR_SET_CHILD_SUBREAPER`) y hace `waitpid` del motor huérfano después de comprobar que murió por la protección del sistema. Se conserva sin cambios el control estricto que rechaza cualquier `llama-server` restante; no se ignoran zombis para aprobar. No cambia el ejecutable ni la política del agente.
+
+En la revisión final se endurece la inspección de índices de pesos para rechazar nombres con `:` (incluidas rutas de unidad relativas de Windows y streams alternativos), además de separadores, enlaces y `..`. La validación de límites entre enteros utiliza comparación exacta, sin convertir a double y redondear valores superiores a 2^53; una regresión exige rechazar el entero que excede el máximo por una unidad.

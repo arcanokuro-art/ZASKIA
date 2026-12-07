@@ -1,3 +1,4 @@
+import 'core_strings.dart';
 import 'settings_strings.dart';
 import 'agent_strings.dart';
 import '../settings/app_settings.dart';
@@ -6,11 +7,13 @@ import 'feature_strings.dart';
 import 'onboarding_strings.dart';
 
 class S {
-  static String t(String key) => settingsStrings[AppSettings.instance.get<String>('language')]?[key] ?? agentStrings[AppSettings.instance.get<String>('language')]?[key] ?? experienceStrings[AppSettings.instance.get<String>('language')]?[key] ?? onboardingStrings[AppSettings.instance.get<String>('language')]?[key] ?? featureStrings[AppSettings.instance.get<String>('language')]?[key] ?? _values[AppSettings.instance.get<String>('language')]?[key] ?? key;
+  static String t(String key) => coreStrings[AppSettings.instance.get<String>('language')]?[key] ?? settingsStrings[AppSettings.instance.get<String>('language')]?[key] ?? agentStrings[AppSettings.instance.get<String>('language')]?[key] ?? experienceStrings[AppSettings.instance.get<String>('language')]?[key] ?? onboardingStrings[AppSettings.instance.get<String>('language')]?[key] ?? featureStrings[AppSettings.instance.get<String>('language')]?[key] ?? _values[AppSettings.instance.get<String>('language')]?[key] ?? key;
   static String f(String key,Map<String,Object> args) {var value=t(key);for(final e in args.entries){value=value.replaceAll('{${e.key}}',e.value.toString());}return value;}
-  static bool has(String lang,String key) => lang=='es' || settingsStrings[lang]?.containsKey(key)==true || agentStrings[lang]?.containsKey(key)==true || experienceStrings[lang]?.containsKey(key)==true || onboardingStrings[lang]?.containsKey(key)==true || featureStrings[lang]?.containsKey(key)==true || _values[lang]?.containsKey(key)==true;
+  static bool has(String lang,String key) => lang=='es' || coreStrings[lang]?.containsKey(key)==true || settingsStrings[lang]?.containsKey(key)==true || agentStrings[lang]?.containsKey(key)==true || experienceStrings[lang]?.containsKey(key)==true || onboardingStrings[lang]?.containsKey(key)==true || featureStrings[lang]?.containsKey(key)==true || _values[lang]?.containsKey(key)==true;
   static const _values = <String, Map<String,String>>{
   "en": {
+    "Minimizar": "Minimize",
+    "Maximizar o restaurar": "Maximize or restore",
     "Configuración": "Settings",
     "Ajustes": "Settings",
     "Buscar ajustes": "Search settings",
@@ -357,6 +360,8 @@ class S {
     "Carga incluida": "Load included"
   },
   "zh": {
+    "Minimizar": "最小化",
+    "Maximizar o restaurar": "最大化或还原",
     "Configuración": "设置",
     "Ajustes": "设置",
     "Buscar ajustes": "搜索设置",
@@ -703,6 +708,8 @@ class S {
     "Carga incluida": "包含加载"
   },
   "ko": {
+    "Minimizar": "최소화",
+    "Maximizar o restaurar": "최대화 또는 복원",
     "Configuración": "설정",
     "Ajustes": "설정",
     "Buscar ajustes": "설정 검색",
@@ -1049,6 +1056,8 @@ class S {
     "Carga incluida": "로드 포함"
   },
   "ja": {
+    "Minimizar": "最小化",
+    "Maximizar o restaurar": "最大化または元に戻す",
     "Configuración": "設定",
     "Ajustes": "設定",
     "Buscar ajustes": "設定を検索",
@@ -1395,6 +1404,8 @@ class S {
     "Carga incluida": "読み込みを含む"
   },
   "fr": {
+    "Minimizar": "Réduire",
+    "Maximizar o restaurar": "Agrandir ou restaurer",
     "Configuración": "Paramètres",
     "Ajustes": "Paramètres",
     "Buscar ajustes": "Rechercher un réglage",
