@@ -46,3 +46,7 @@ La reorganización de configuración, Ayuda y formularios se registra en SETTING
 ## Interfaz de escritorio 0.20.4
 
 La rama `codex/zaskia-workspace-rust-windows` conserva la integración anterior y añade navegación persistente, menús de escritorio y controles GTK/Win32. La validación reproducible de esta interfaz está en `VALIDATION_0204.md`; el diseño, módulos y límites en `WORKSPACE_0204.md`. Este cambio no declara cerradas las fases pendientes de hardware, MCP, memoria o distribución comercial de la tabla histórica. Windows se compila y prueba al arrancar; las interacciones de ventana y la tarea GGUF real se comprobaron en Linux X11. GNOME/Wayland y hardware físico adicional siguen pendientes de comprobación.
+
+## Migración Rust / multiformato 0.21.0 (en validación)
+
+Se inicia desde la rama existente de 0.20.4. `RUST_MIGRATION.md` distingue los servicios trasladados, formatos reconocidos, transporte local y ejecución comprobada. Flutter se conserva como destino de presentación. La coordinación, agente, almacenamiento y servicios Dart que todavía no se han migrado se enumeran explícitamente; el primer tramo no equivale a «todo el núcleo en Rust». La hoja de ruta anterior y sus permisos siguen vigentes. No se declara soporte universal ni inferencia GPU/MLX sin hardware y pruebas reales.

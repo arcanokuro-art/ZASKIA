@@ -40,6 +40,15 @@ jobs:
           sed -i 's/"zaskia"/"ZASKIA"/g; s/1280, 720/1100, 760/' linux/runner/my_application.cc
           python3 tool/configure_desktop_frame.py
           flutter pub get --enforce-lockfile
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build Rust application services for host tests
+        run: |
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          python3 tool/audit/rust_inventory.py
+          echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" >> "$GITHUB_ENV"
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_rust_core.py
       - name: Analyze and test
         run: |
           flutter analyze
@@ -111,6 +120,7 @@ jobs:
           urllib.request.urlretrieve(url, 'build/smoke-model.gguf')
           PYTHON
           dart run tool/linux_engine_smoke.dart /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
+          python3 tool/rust_provider_gguf_smoke.py /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
           python3 tool/cpu_baseline_smoke.py "$PWD/build/smoke-model.gguf"
           if pgrep -x llama-server; then echo 'Engine leaked after unloading'; exit 1; fi
       - name: Record native artifact inventory

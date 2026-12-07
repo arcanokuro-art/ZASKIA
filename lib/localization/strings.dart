@@ -1,3 +1,4 @@
+import 'core_strings.dart';
 import 'settings_strings.dart';
 import 'agent_strings.dart';
 import '../settings/app_settings.dart';
@@ -6,9 +7,9 @@ import 'feature_strings.dart';
 import 'onboarding_strings.dart';
 
 class S {
-  static String t(String key) => settingsStrings[AppSettings.instance.get<String>('language')]?[key] ?? agentStrings[AppSettings.instance.get<String>('language')]?[key] ?? experienceStrings[AppSettings.instance.get<String>('language')]?[key] ?? onboardingStrings[AppSettings.instance.get<String>('language')]?[key] ?? featureStrings[AppSettings.instance.get<String>('language')]?[key] ?? _values[AppSettings.instance.get<String>('language')]?[key] ?? key;
+  static String t(String key) => coreStrings[AppSettings.instance.get<String>('language')]?[key] ?? settingsStrings[AppSettings.instance.get<String>('language')]?[key] ?? agentStrings[AppSettings.instance.get<String>('language')]?[key] ?? experienceStrings[AppSettings.instance.get<String>('language')]?[key] ?? onboardingStrings[AppSettings.instance.get<String>('language')]?[key] ?? featureStrings[AppSettings.instance.get<String>('language')]?[key] ?? _values[AppSettings.instance.get<String>('language')]?[key] ?? key;
   static String f(String key,Map<String,Object> args) {var value=t(key);for(final e in args.entries){value=value.replaceAll('{${e.key}}',e.value.toString());}return value;}
-  static bool has(String lang,String key) => lang=='es' || settingsStrings[lang]?.containsKey(key)==true || agentStrings[lang]?.containsKey(key)==true || experienceStrings[lang]?.containsKey(key)==true || onboardingStrings[lang]?.containsKey(key)==true || featureStrings[lang]?.containsKey(key)==true || _values[lang]?.containsKey(key)==true;
+  static bool has(String lang,String key) => lang=='es' || coreStrings[lang]?.containsKey(key)==true || settingsStrings[lang]?.containsKey(key)==true || agentStrings[lang]?.containsKey(key)==true || experienceStrings[lang]?.containsKey(key)==true || onboardingStrings[lang]?.containsKey(key)==true || featureStrings[lang]?.containsKey(key)==true || _values[lang]?.containsKey(key)==true;
   static const _values = <String, Map<String,String>>{
   "en": {
     "Minimizar": "Minimize",

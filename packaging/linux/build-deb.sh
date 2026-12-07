@@ -21,6 +21,7 @@ install -m644 assets/brand/launcher.png "$stage/usr/share/icons/hicolor/512x512/
 install -m644 vendor/llama.cpp/LICENSE "$stage/usr/share/doc/zaskia/llama.cpp-copyright"
 cp -a vendor/llama.cpp/licenses "$stage/usr/share/doc/zaskia/third-party-licenses"
 install -m644 vendor/llama.cpp/vendor/cpp-httplib/LICENSE "$stage/usr/share/doc/zaskia/third-party-licenses/cpp-httplib-LICENSE"
+cp -a build/audit/rust-licenses "$stage/usr/share/doc/zaskia/rust-licenses"
 install -m644 THIRD_PARTY_NOTICES.md "$stage/usr/share/doc/zaskia/THIRD_PARTY_NOTICES.md"
 install -m644 docs/LICENSE_AUDIT.md "$stage/usr/share/doc/zaskia/LICENSE_AUDIT.md"
 install -m644 docs/sbom-baseline.cdx.json "$stage/usr/share/doc/zaskia/sbom-baseline.cdx.json"

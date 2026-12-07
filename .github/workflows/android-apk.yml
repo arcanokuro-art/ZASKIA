@@ -47,6 +47,15 @@ jobs:
         run: |
           python3 -m unittest discover -s test -p '*_test.py'
           python3 tool/android/configure_cpu.py
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build Rust application services for host tests
+        run: |
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          python3 tool/audit/rust_inventory.py
+          echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" >> "$GITHUB_ENV"
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_rust_core.py
       - name: Analyze Dart code
         run: flutter analyze
       - name: Test chat interface
@@ -111,6 +120,8 @@ jobs:
           cargo test --locked --manifest-path native/search/Cargo.toml
           cargo build --locked --release --target aarch64-linux-android --manifest-path native/search/Cargo.toml
           install -Dm755 native/search/target/aarch64-linux-android/release/libzaskia_search.so android/app/src/main/jniLibs/arm64-v8a/libzaskia_search.so
+          mkdir -p android/app/src/main/assets/rust-licenses
+          cp -a build/audit/rust-licenses/. android/app/src/main/assets/rust-licenses/
       - name: Build signed release APK
         run: flutter build apk --release --target-platform android-arm64
       - name: Verify signed APK

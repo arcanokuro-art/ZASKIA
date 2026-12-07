@@ -17,7 +17,7 @@ class HardwareSnapshot {
   final List<String> cpuFeatures;
   final bool memoryLimited;
   String get architecture => architectureOf(abi);
-  bool get nativeSupported => (os=='linux' && architecture=='x86-64') ||
+  bool get nativeSupported => ((os=='linux'||os=='windows') && architecture=='x86-64') ||
       (os=='android' && architecture=='ARM64');
   static String architectureOf(String abi) {
     final name=abi.toLowerCase();
