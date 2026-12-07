@@ -24,7 +24,7 @@ core=Core()
 profile={'provider':'openai_local','address':f'http://127.0.0.1:{port}/v1','allowLocalHttp':True}
 log=Path('build/rust-provider-gguf.log');log.parent.mkdir(parents=True,exist_ok=True)
 with log.open('w') as output:
-    process=subprocess.Popen([str(Path(args.engine).resolve()),'--model',str(model),'--alias','zaskia-real-gguf','--host','127.0.0.1','--port',str(port),'--ctx-size','512','--n-gpu-layers','0','--threads','2','--no-webui'],stdout=output,stderr=subprocess.STDOUT)
+    process=subprocess.Popen([str(Path(args.engine).resolve()),'--model',str(model),'--alias','zaskia-real-gguf','--host','127.0.0.1','--port',str(port),'--ctx-size','512','--n-gpu-layers','0','--threads','2','--no-webui'],stdin=subprocess.PIPE,stdout=output,stderr=subprocess.STDOUT)
     try:
         deadline=time.monotonic()+120
         while True:
@@ -90,10 +90,15 @@ def alive(pid):
             if not kernel.GetExitCodeProcess(handle,ctypes.byref(code)):raise OSError('GetExitCodeProcess failed')
             return code.value==259
         finally:kernel.CloseHandle(handle)
+    if sys.platform=='darwin':
+        try:
+            state=subprocess.check_output(['ps','-o','stat=','-p',str(pid)],text=True).strip()
+            return bool(state) and not state.startswith('Z')
+        except subprocess.CalledProcessError:return False
     stat=Path(f'/proc/{pid}/stat')
     try:return stat.read_text().rsplit(')',1)[1].strip().split()[0]!='Z'
     except FileNotFoundError:return False
-if os.name!='nt':
+if sys.platform.startswith('linux'):
     # The CI container's PID 1 may not reap orphaned grandchildren. Act as a
     # subreaper for our own probe tree so a terminated engine is also collected,
     # preserving the existing strict pgrep check for leaked engine processes.
@@ -103,17 +108,23 @@ if os.name!='nt':
 probe=subprocess.Popen([sys.executable,str(Path(__file__).with_name('rust_native_parent_probe.py')),args.engine,str(model)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 lines=queue.Queue()
 threading.Thread(target=lambda:lines.put(probe.stdout.readline()),daemon=True).start()
-pid=None
+pid=None;engine_children=[]
 try:
     status=json.loads(lines.get(timeout=120))
     assert status['ready'] is True
     pid=status['pid'];assert alive(pid)
+    if sys.platform=='darwin':
+        engine_children=[int(x) for x in subprocess.check_output(['pgrep','-P',str(pid)],text=True).split()]
+        assert engine_children,'macOS wrapper did not own an engine child'
     probe.kill();probe.wait(timeout=10)
     deadline=time.monotonic()+10
     while alive(pid) and time.monotonic()<deadline:time.sleep(.1)
     assert not alive(pid),'engine survived its owning host process'
+    for child in engine_children:
+        assert not alive(child),'actual engine survived its macOS wrapper'
     report['parentDeathCleanup']=True
-    if os.name!='nt':
+    if sys.platform=='darwin':report['macosEngineChildrenCleaned']=True
+    if sys.platform.startswith('linux'):
         # A zombie has stopped executing, but must be waited for as well.
         collected,status=os.waitpid(pid,0)
         assert collected==pid
@@ -122,6 +133,6 @@ finally:
     if probe.poll() is None:probe.kill();probe.wait(timeout=10)
     if pid is not None and alive(pid):
         os.kill(pid,9 if os.name!='nt' else 15)
-        if os.name!='nt':os.waitpid(pid,0)
+        if sys.platform.startswith('linux'):os.waitpid(pid,0)
     Path(args.out).write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report))
