@@ -13,6 +13,10 @@ void main(){
       final shared=await Directory('${root.path}/shared').create();
       final original=await File('${shared.path}/original.gguf').writeAsString('keep');
       final backup=await File('${shared.path}/ZASKIA-123456.zaskia').writeAsString('delete');
+      final temporary=await Directory('${shared.path}/.zaskia-backup-safe123').create();
+      await File('${temporary.path}/archive').writeAsString('partial backup');
+      final personal=await Directory('${shared.path}/.zaskia-backup-personal').create();
+      final note=await File('${personal.path}/notes.txt').writeAsString('keep');
       final revision=await Directory('${shared.path}/Qwen--Qwen/${'a'*40}').create(recursive:true);
       await File('${revision.path}/model.gguf.part').writeAsString('delete');
       final imported=await Directory('${shared.path}/imports/model-Abc123').create(recursive:true);
@@ -25,6 +29,8 @@ void main(){
       expect(plan.paths.map(paths.normalize), isNot(contains(paths.normalize(shared.path))));
       await plan.erase();
       expect(await backup.exists(),false);
+      expect(await temporary.exists(),false);
+      expect(await note.readAsString(),'keep');
       expect(await support.exists(),false);
       expect(await cache.exists(),false);
       expect(await revision.exists(),false);
