@@ -68,6 +68,42 @@ class CoreTests(unittest.TestCase):
             self.call('documents.retrieve',question='alpha',sources=chunks*2049,budget=100,limit=4)
         with self.assertRaisesRegex(RuntimeError,'invalid_document_budget'):
             self.call('documents.retrieve',question='alpha',sources=chunks,budget=64001,limit=4)
+    def test_preferences_legacy_roundtrip_and_strict_types(self):
+        path=str(self.root/'private'/'settings.json')
+        self.assertFalse(self.call('settings.read',path=path)['exists'])
+        data=self.call('settings.save',path=path,settings={'language':'ja','threads':1000,'context':-10,'temperature':9,'remember':'yes','replyLanguage':'en','modelFolders':['a','a',3,'b']})
+        self.assertEqual((data['threads'],data['context'],data['temperature']),(64,512,2.0))
+        self.assertIs(data['remember'],False);self.assertNotIn('replyLanguage',data)
+        self.assertEqual(data['modelFolders'],['a','b'])
+        loaded=self.call('settings.read',path=path)
+        self.assertTrue(loaded['exists']);self.assertEqual(loaded['settings'],data)
+        self.assertFalse(list((self.root/'private').glob('.zaskia-record-*')))
+    def test_private_record_failure_does_not_overwrite_existing_content(self):
+        path=self.root/'settings.json'
+        self.call('settings.save',path=str(path),settings={'language':'fr'})
+        before=path.read_bytes()
+        with self.assertRaises(RuntimeError):self.call('settings.save',path=str(path),settings=[])
+        self.assertEqual(path.read_bytes(),before)
+        self.call('settings.save',path=str(path),settings={'language':'ko'})
+        self.assertEqual(self.call('settings.read',path=str(path))['settings']['language'],'ko')
+    def test_assistants_merge_preserves_existing_and_is_repeatable(self):
+        old=[{'id':'tutor','name':'Existing','instructions':'Keep','temperature':0.7}]
+        incoming=[{'id':'tutor','name':'Import','instructions':'Source','temperature':0.2}]
+        merged=self.call('assistants.merge',existing=old,incoming=incoming)
+        self.assertEqual(merged[0],old[0]);self.assertNotEqual(merged[1]['id'],'tutor')
+        self.assertEqual(self.call('assistants.merge',existing=merged,incoming=incoming),merged)
+        path=str(self.root/'assistants.json')
+        self.call('assistants.save',path=path,profiles=merged)
+        self.assertEqual(self.call('assistants.read',path=path),merged)
+        with self.assertRaises(RuntimeError):self.call('assistants.save',path=path,profiles=old+old)
+        self.assertEqual(self.call('assistants.read',path=path),merged)
+    def test_private_record_rejects_link_and_keeps_external_target(self):
+        if __import__('os').name=='nt':return
+        target=self.root/'external.json';target.write_text('{"language":"en"}')
+        link=self.root/'link.json';link.symlink_to(target)
+        with self.assertRaisesRegex(RuntimeError,'record_not_regular'):
+            self.call('settings.save',path=str(link),settings={'language':'fr'})
+        self.assertEqual(target.read_text(),'{"language":"en"}')
     def test_abi_and_unicode_search(self):
         self.assertEqual(self.call('version')['abi'],1)
         for text,query,result in [('MÚSICA 日本語','música',True),('a\0B','\0b',True),('chat','missing',False),('chat','',True)]:

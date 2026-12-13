@@ -1,11 +1,14 @@
 //! Application services. No Flutter types, model weights or GPU dependencies.
 pub mod agent_protocol;
+pub mod assistants;
 pub mod compatibility;
 pub mod context;
 pub mod documents;
 pub mod library;
 pub mod models;
 pub mod native_engine;
+mod persistence;
+pub mod preferences;
 mod process_job;
 pub mod providers;
 use serde_json::{json, Value};
@@ -17,6 +20,20 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        "settings.defaults" => Ok(preferences::defaults()),
+        "settings.validate" => preferences::validate(&request["settings"]),
+        "settings.profile" => Ok(preferences::profile(text("id")?)),
+        "settings.read" => preferences::read(std::path::Path::new(text("path")?)),
+        "settings.save" => {
+            preferences::save(std::path::Path::new(text("path")?), &request["settings"])
+        }
+        "assistants.defaults" => Ok(assistants::defaults()),
+        "assistants.validate" => assistants::validate(&request["profiles"]),
+        "assistants.read" => assistants::read(std::path::Path::new(text("path")?)),
+        "assistants.save" => {
+            assistants::save(std::path::Path::new(text("path")?), &request["profiles"])
+        }
+        "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
         "tools.validate" => agent_protocol::dispatch(&request),
         "native.load" => native_engine::load(&request),
