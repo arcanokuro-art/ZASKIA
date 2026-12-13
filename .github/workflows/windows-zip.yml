@@ -1,0 +1,114 @@
+name: ZASKIA Windows x64
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [codex/chat-agent-integration]
+    paths-ignore: ['docs/**', '*.md']
+  push:
+    branches: [codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
+    paths-ignore: ['docs/**', '*.md']
+concurrency:
+  group: zaskia-windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - name: Generate Windows Flutter scaffold
+        shell: pwsh
+        run: |
+          $scaffold = Join-Path $env:RUNNER_TEMP 'zaskia_scaffold'
+          flutter create --no-pub --platforms=windows --org com.zaskarstartup --project-name zaskia $scaffold
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$scaffold/windows" windows -Recurse
+          python tool/configure_windows_frame.py
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build and test Rust search
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/audit/rust_inventory.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "ZASKIA_CORE_LIBRARY=$env:GITHUB_WORKSPACE/native/search/target/release/zaskia_search.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Resolve dependencies and build Windows app
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter analyze
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --release --no-pub
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item native/search/target/release/zaskia_search.dll build/windows/x64/runner/Release/
+      - name: Build pinned CPU inference engine
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v1.0.0 https://github.com/ggml-org/llama.cpp.git build/windows-llama-source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git -C build/windows-llama-source rev-parse HEAD) -ne 'b1b770d90d94cad9e9ea5b993bdbc383a522fb28') {
+            throw 'Unexpected llama.cpp revision'
+          }
+          cmake -S build/windows-llama-source -B build/windows-llama -A x64 `
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF `
+            -DGGML_SSE42=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF `
+            -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF `
+            -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build/windows-llama --config Release --target llama-server --parallel 2
+      - name: Stage application and smoke-test executables
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          $engine = Get-ChildItem build/windows-llama -Recurse -Filter llama-server.exe | Select-Object -First 1
+          if (-not $engine) { throw 'Missing llama-server.exe' }
+          Copy-Item $engine.FullName $release
+          Copy-Item build/windows-llama-source/LICENSE "$release/LICENSE-llama.cpp"
+          Copy-Item build/windows-llama-source/licenses "$release/llama-third-party-licenses" -Recurse
+          Copy-Item build/windows-llama-source/vendor/cpp-httplib/LICENSE "$release/llama-third-party-licenses/cpp-httplib-LICENSE"
+          Copy-Item THIRD_PARTY_NOTICES.md $release
+          Copy-Item build/audit/rust-licenses "$release/rust-licenses" -Recurse
+          & "./$release/llama-server.exe" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Start-Process "./$release/zaskia.exe" -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            if ($app.HasExited) { throw "ZASKIA exited early: $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - name: Verify real GGUF through Rust and Windows process lifetime
+        shell: pwsh
+        run: |
+          python tool/fetch_agent_fixture.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/rust_provider_gguf_smoke.py build/windows/x64/runner/Release/llama-server.exe build/agent-fixture.gguf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-rust-evidence
+          path: |
+            build/audit/rust-provider-gguf.json
+            build/rust-provider-gguf.log
+            build/agent-fixture.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZASKIA-Windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error

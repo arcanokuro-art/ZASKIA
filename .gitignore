@@ -10,3 +10,8 @@ android/app/*.jks
 *.keystore
 .idea/
 *.iml
+
+/native/search/target/
+/native/core/target/
+
+__pycache__/

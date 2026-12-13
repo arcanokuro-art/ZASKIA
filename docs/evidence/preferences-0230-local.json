@@ -1,0 +1,9 @@
+{
+  "sourceCommit": "f3207ca9d4fcf04c32a7bb755ea18392c5526247",
+  "rustLibrarySha256": "167c708f0ad6810ed2c305f8ee491b4d971d9a789653de4cc806107b0a1370da",
+  "scope": "Preference type/range/Unicode invariants through production ABI, not model inference or old-Dart parity proof",
+  "seed": 23038,
+  "randomInputs": 500,
+  "passed": true,
+  "utf16BoundaryPreserved": true
+}

@@ -1,0 +1,29 @@
+{
+  "scope": "Local Rust ABI microbenchmark, includes Python JSON serialization and FFI; not model inference or comparison with Dart",
+  "sourceCommit": "6d2947908dcb11cd25058535304a0f133f03bda4",
+  "os": "Linux",
+  "architecture": "x86_64",
+  "repetitions": 5,
+  "libraryFiles": 1024,
+  "libraryScanMs": [
+    2.144422000128543,
+    1.7360529998313723,
+    1.804563999940001,
+    2.2558480000043346,
+    2.0531289999325963
+  ],
+  "libraryScanMedianMs": 2.0531289999325963,
+  "documentChunks": 1024,
+  "documentInputUtf8Bytes": 1125332,
+  "retrievalMs": [
+    55.78653700013092,
+    46.74824099993202,
+    35.435200999927474,
+    36.701825999898574,
+    34.36232900003233
+  ],
+  "retrievalMedianMs": 36.701825999898574,
+  "correctSourceSelected": true,
+  "harnessPeakRssBytes": 20733952,
+  "fourGbCertified": false
+}

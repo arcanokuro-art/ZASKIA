@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/rust_core.dart';
 
 import '../storage/model_storage.dart';
 
@@ -7,21 +8,9 @@ class DownloadedModels {
   final Directory? directory;
 
   Future<List<File>> list({bool includeExternal=false}) async {
-    final files = <File>[];
-    final seen = <String>{};
-    for (final root in directory != null ? [directory!] : await ModelStorage.roots()) {
-    if (!await root.exists()) continue;
-    await for (final entry in root.list(recursive: true, followLinks: false)) {
-      if (entry is File && (entry.path.toLowerCase().endsWith('.gguf') || includeExternal && RegExp(r'\.(safetensors|onnx|bin|pt|pth|model)$',caseSensitive:false).hasMatch(entry.path))) {
-        try {
-          final canonical = await entry.resolveSymbolicLinks();
-          if (seen.add(canonical)) files.add(File(canonical));
-        } on FileSystemException { /* File changed during scan. */ }
-      }
-    }
-    }
-    files.sort((a, b) => a.path.compareTo(b.path));
-    return files;
+    final roots=directory!=null?[directory!]:await ModelStorage.roots();
+    final result=await RustCore.call({'op':'library.scan','roots':roots.map((r)=>r.path).toList(),'external':includeExternal}) as Map;
+    return (result['files'] as List).cast<String>().map(File.new).toList();
   }
 
   String name(File file) => file.uri.pathSegments.last;

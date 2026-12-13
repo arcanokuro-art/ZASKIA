@@ -1,3 +1,4 @@
+import '../runtime/local_engines_screen.dart';
 import '../localization/strings.dart';
 import 'package:flutter/material.dart';
 
@@ -86,6 +87,9 @@ class _ModelsScreenState extends State<ModelsScreen> {
             builder: (context) => HuggingFaceScreen(),
           )),
         ),
+        ListTile(leading:const Icon(Icons.dns_outlined),title:Text(S.t('Motores locales de texto')),
+          subtitle:const Text('EXL2 · EXL3 · MLX · AWQ · GPTQ'),trailing:const Icon(Icons.chevron_right),
+          onTap:_busy?null:()=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>LocalEnginesScreen(runtime:widget.runtime)))),
         SizedBox(height: 20),
         TextField(controller: _address, enabled: !_busy,
           decoration: InputDecoration(labelText: S.t('Dirección de Ollama'),

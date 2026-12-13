@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
+import '../core/rust_core.dart';
 import 'package:flutter/services.dart';
 
 class DocumentSource {
@@ -21,7 +21,7 @@ class DocumentService {
     final fingerprint='${stat.size}:${stat.modified.microsecondsSinceEpoch}:$name';
     if(_fingerprints[path]==fingerprint)return _cache[path]!;
     final ext=name.split('.').last.toLowerCase();
-    final result=<DocumentSource>[];
+    List<DocumentSource> result;
     if(ext=='pdf'){
       List<String> pages;
       if(Platform.isAndroid){pages=(await channel.invokeListMethod<String>('extractPdf',{'path':path}))??[];}
@@ -30,40 +30,24 @@ class DocumentService {
         if(process.exitCode!=0)throw const FormatException('No se pudo leer el PDF. Puede estar protegido o dañado.');
         pages=(process.stdout as String).split('\f');
       }else{throw const FormatException('La lectura PDF aún no está disponible en este sistema.');}
-      var total=0;
-      for(var page=0;page<pages.length&&page<100;page++){
-        total+=pages[page].length;if(total>1000000)throw const FormatException('Demasiado texto. Divide el documento.');
-        _chunks(pages[page],'Página ${page+1}',name,result);
-      }
+      result=_sources(await RustCore.call({'op':'documents.chunk','name':name,'pages':pages.take(100).toList()}));
     }else if(textExtensions.contains(ext)){
       final text=utf8.decode(await file.readAsBytes(),allowMalformed:true);
       if(text.length>1000000)throw const FormatException('Demasiado texto. Divide el documento.');
-      final lines=text.split('\n');
-      for(var start=0;start<lines.length;start+=20){final end=min(start+20,lines.length);
-        _chunks(lines.sublist(start,end).join('\n'),'Líneas ${start+1}–$end',name,result);}
+      result=_sources(await RustCore.call({'op':'documents.chunk','name':name,'text':text}));
     }else{throw const FormatException('Formato no compatible. Usa PDF, TXT, Markdown, CSV o JSON.');}
     if(result.isEmpty)throw const FormatException('No se encontró texto. Los PDF escaneados necesitan OCR, aún no incluido.');
     if(_cache.length>=3){final first=_cache.keys.first;_cache.remove(first);_fingerprints.remove(first);}
     _cache[path]=result;_fingerprints[path]=fingerprint;return result;
   }
-  static void _chunks(String text,String location,String name,List<DocumentSource> result){
-    for(var start=0;start<text.length;start+=1000){final part=text.substring(start,min(start+1200,text.length)).trim();if(part.isNotEmpty)result.add(DocumentSource(0,name,location,part));}
-  }
-  static Set<String> words(String text)=>RegExp(r'[a-záéíóúüñ0-9]{3,}',caseSensitive:false).allMatches(text.toLowerCase()).map((m)=>m[0]!).where((w)=>!const {'que','para','con','los','las','del','una','por','como','qué','este','esta','the','and','how','documento','archivo'}.contains(w)).toSet();
-  static List<DocumentSource> retrieve(String question,List<DocumentSource> chunks,{int budget=3000,int limit=4}){
-    if(budget<=0||limit<=0)return [];
-    if(RegExp(r'\b(resume|resumen|resumir|summari[sz]e|summary)\b',caseSensitive:false).hasMatch(question)&&chunks.isNotEmpty){
-      final count=min(limit,chunks.length),perChunk=max(1,budget~/min(limit,chunks.length));
-      return [for(var i=0;i<count;i++)DocumentSource(i+1,chunks[i*chunks.length~/count].name,chunks[i*chunks.length~/count].location,
-        chunks[i*chunks.length~/count].text.substring(0,min(perChunk,chunks[i*chunks.length~/count].text.length)))];
-    }
-    final terms=words(question);if(terms.isEmpty)return [];
-    final scores=[for(final chunk in chunks)(chunk,words(chunk.text).intersection(terms).length)];
-    scores.sort((a,b)=>b.$2.compareTo(a.$2));final result=<DocumentSource>[];var used=0;
-    for(final item in scores){if(item.$2==0||result.length>=limit)break;final size=item.$1.text.length;
-      if(used+size>budget){if(result.isNotEmpty)continue;result.add(DocumentSource(1,item.$1.name,item.$1.location,item.$1.text.substring(0,budget)));break;}used+=size;result.add(DocumentSource(result.length+1,item.$1.name,item.$1.location,item.$1.text));}
-    return result;
-  }
+  static List<DocumentSource> _sources(dynamic data)=>(data as List).map((s)=>DocumentSource.fromJson(s as Map)).toList();
+  static Set<String> words(String text)=>(RustCore.callSync({'op':'documents.words','text':text}) as List).cast<String>().toSet();
+  static Map<String,dynamic> _query(String question,List<DocumentSource> chunks,int budget,int limit)=>{
+    'op':'documents.retrieve','question':question,'sources':chunks.map((s)=>s.toJson()).toList(),'budget':budget,'limit':limit};
+  static List<DocumentSource> retrieve(String question,List<DocumentSource> chunks,{int budget=3000,int limit=4})=>
+    budget<=0||limit<=0?[]:_sources(RustCore.callSync(_query(question,chunks,budget,limit)));
+  static Future<List<DocumentSource>> retrieveAsync(String question,List<DocumentSource> chunks,{int budget=3000,int limit=4})async=>
+    budget<=0||limit<=0?[]:_sources(await RustCore.call(_query(question,chunks,budget,limit)));
   static String context(List<DocumentSource> sources)=>sources.map((s)=>'[${s.id}] ${s.name} · ${s.location}\n${s.text}').join('\n\n');
   static List<DocumentSource> cited(String answer,List<DocumentSource> sources){
     final ids=RegExp(r'\[(\d+)\]').allMatches(answer).map((m)=>int.parse(m[1]!)).toSet();return sources.where((s)=>ids.contains(s.id)).toList();

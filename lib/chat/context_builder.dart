@@ -1,26 +1,19 @@
+import '../core/rust_core.dart';
 import 'dart:convert';
 
 class ChatContext {
   const ChatContext(this.messages,this.omittedTurns);
   final List<Map<String,String>> messages;
   final int omittedTurns;
-  // Deliberately conservative estimate. Model tokenizers are not interchangeable.
-  static int cost(String text)=>(utf8.encode(text).length/2).ceil()+16;
+  static int cost(String text)=>RustCore.callSync({'op':'context.cost','text':text}) as int;
   static ChatContext build({required String system,required List<Map<String,String>> turns,required int context,required int maxTokens,required int maxTurns}){
-    final budget=context-maxTokens.clamp(1,context~/2)-64;
-    var used=system.isEmpty?0:cost(system);
-    final selected=<Map<String,String>>[];
-    var included=0;
-    for(final turn in turns.reversed.take(maxTurns)){
-      final size=cost(turn['user']??'')+((turn['assistant']??'').isEmpty?0:cost(turn['assistant']!));
-      if(used+size>budget){
-        if(included==0)throw const FormatException('El mensaje y las instrucciones exceden el contexto. Reduce el texto o aumenta el contexto.');
-        break;
-      }
-      used+=size;included++;
-      selected.insertAll(0,[{'role':'user','content':turn['user']??''},if((turn['assistant']??'').isNotEmpty){'role':'assistant','content':turn['assistant']!}]);
+    try {
+      final result=RustCore.callSync({'op':'context.build','system':system,'turns':turns,'context':context,'maxTokens':maxTokens,'maxTurns':maxTurns}) as Map;
+      return ChatContext((result['messages'] as List).map((m)=>Map<String,String>.from(m as Map)).toList(),result['omittedTurns'] as int);
+    } on CoreException catch(e) {
+      if(e.code=='context_exceeded')throw const FormatException('El mensaje y las instrucciones exceden el contexto. Reduce el texto o aumenta el contexto.');
+      rethrow;
     }
-    return ChatContext([if(system.isNotEmpty){'role':'system','content':system},...selected],turns.length-included);
   }
 }
 

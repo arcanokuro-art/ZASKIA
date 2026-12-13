@@ -1,3 +1,4 @@
+import 'local_provider.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,10 +26,13 @@ class ModelRuntime {
     final hardware=await (_hardware??=HardwareProbe.read());
     _availableCores=hardware.usableCores;
   }
-  bool get isBusy=>_streaming||_native.busy;
+  bool get isBusy=>_streaming||_native.busy||(_provider?.busy??false);
+  String providerKind='ollama';
+  LocalProvider? _provider;
+  bool get usesLocalProvider=>!useLocal&&providerKind!='ollama';
   bool get modelLoaded=>useLocal&&_native.matches(localPath,threads:_threads,contextSize:_preferences.get<int>('context'));
   Map<String,dynamic> get engineStatus=>{
-    'engine':useLocal?'llama.cpp':'Ollama','location':useLocal?'local':'external',
+    'engine':useLocal?'llama.cpp':usesLocalProvider?providerKind:'Ollama','location':useLocal?'local':usesLocalProvider?'local-provider':'external',
     'acceleration':useLocal?'CPU':'unknown','cpuBackend':useLocal?_native.cpuBackend:null,
     'model':selectedName,'loaded':useLocal?modelLoaded:null,
   };
@@ -69,6 +73,7 @@ class ModelRuntime {
   bool get ready => useLocal ? localPath.isNotEmpty : model.isNotEmpty && address.isNotEmpty;
 
   Future<void> selectLocal(String path) async {
+    if(isBusy)throw StateError('Espera a que termine la generación.');
     await _loadNative(path);
     _armIdle();
     localPath = path;
@@ -103,27 +108,46 @@ class ModelRuntime {
     }
     address = data['address'] as String? ?? '';
     model = data['model'] as String? ?? '';
+    providerKind=data['providerKind'] as String? ?? 'ollama';
+    if(!['ollama','exllamav2','exllamav3','mlx','vllm','openai_local'].contains(providerKind))providerKind='ollama';
+    if(providerKind!='ollama')_provider=LocalProvider(provider:providerKind,address:address);
   }
 
   void configure(String value) {
+    if(isBusy)throw StateError('Espera a que termine la generación.');
     final uri = Uri.tryParse(value.trim());
     if (uri == null || !['http', 'https'].contains(uri.scheme) ||
         uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
       throw const FormatException('Escribe una dirección HTTP o HTTPS válida.');
     }
     address = uri.toString().replaceFirst(RegExp(r'/$'), '');
+    providerKind='ollama';_provider=null;
+  }
+
+  Future<List<String>> connectLocalProvider(String kind,String endpoint,{String apiKey=''}) async {
+    if(isBusy)throw StateError('Espera a que termine la generación.');
+    if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
+    final provider=LocalProvider(provider:kind,address:endpoint,apiKey:apiKey);
+    final ids=await provider.models();
+    if(isBusy)throw StateError('Espera a que termine la generación.');
+    await releaseMemory();
+    useLocal=false;localPath='';
+    providerKind=kind;address=endpoint;_provider=provider;
+    model=ids.contains(model)?model:'';
+    await save();return ids;
   }
 
   Future<void> save() async {
     final file = await _settings();
     await file.parent.create(recursive:true);
     final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(jsonEncode({'address': address, 'model': model, 'useLocal': useLocal, 'localPath': localPath}), flush: true);
+    await temporary.writeAsString(jsonEncode({'address': address, 'model': model, 'useLocal': useLocal, 'localPath': localPath,'providerKind':providerKind}), flush: true);
     await temporary.rename(file.path);
   }
 
   Future<Map<String, dynamic>> request(String endpoint, {String method = 'GET',
       Map<String, dynamic>? body}) async {
+    if(usesLocalProvider)throw StateError('Esta operación requiere Ollama.');
     if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
@@ -139,8 +163,13 @@ class ModelRuntime {
     }
   }
 
-  Future<List<Map<String, dynamic>>> models() async =>
-      ((await request('/api/tags'))['models'] as List? ?? []).cast<Map<String, dynamic>>();
+  Future<List<Map<String, dynamic>>> models() async {
+    if(usesLocalProvider) {
+      if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
+      return (await _provider!.models()).map((id)=><String,dynamic>{'name':id,'size':0}).toList();
+    }
+    return ((await request('/api/tags'))['models'] as List? ?? []).cast<Map<String,dynamic>>();
+  }
 
   Stream<Map<String, dynamic>> stream(String endpoint, Map<String, dynamic> body) async* {
     if(isBusy)throw StateError('El motor ya está generando.');
@@ -175,6 +204,15 @@ class ModelRuntime {
       return;
     }
     if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
+    if(usesLocalProvider) {
+      if(endpoint!='/api/chat')throw StateError('Esta operación requiere Ollama.');
+      yield* _provider!.chat(model,(body['messages'] as List).cast<Map<String,dynamic>>(),
+        maxTokens:((body['options'] as Map)['num_predict'] as num).toInt(),
+        temperature:((body['options'] as Map)['temperature'] as num).toDouble(),
+        timeoutSeconds:settings.get<int>('requestTimeoutSeconds'),
+        schema:body['format'] is Map?Map<String,dynamic>.from(body['format'] as Map):null);
+      return;
+    }
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     _generation = client;
     try {
@@ -197,6 +235,7 @@ class ModelRuntime {
   }
 
   void stop() {
+    _provider?.stop();
     _generation?.close(force: true);
     _cancelLocal = true;
     if (useLocal) _native.stop().catchError((Object e)async {await DiagnosticLog.record('native-stop',e);});

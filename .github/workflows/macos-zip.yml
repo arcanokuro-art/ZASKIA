@@ -1,0 +1,108 @@
+name: ZASKIA macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
+    paths-ignore: ['docs/**', '*.md']
+permissions:
+  contents: read
+concurrency:
+  group: zaskia-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            rust: aarch64-apple-darwin
+          - runner: macos-15-intel
+            arch: x86_64
+            rust: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - name: Generate macOS scaffold with sandbox preserved
+        run: |
+          set -euo pipefail
+          flutter create --no-pub --platforms=macos --org com.zaskarstartup --project-name zaskia "$RUNNER_TEMP/zaskia_scaffold"
+          cp -R "$RUNNER_TEMP/zaskia_scaffold/macos" macos
+          python3 tool/configure_macos.py
+          flutter pub get --enforce-lockfile
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build and test Rust services
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          python3 tool/audit/rust_inventory.py
+          echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" >> "$GITHUB_ENV"
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_rust_core.py
+      - name: Analyze test and build Flutter
+        run: |
+          set -euo pipefail
+          flutter analyze
+          flutter test
+          flutter build macos --release --no-pub --config-only
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos-derived ARCHS=${{ matrix.arch }} ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES build
+      - name: Build pinned CPU engine and parent-lifetime wrapper
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v1.0.0 https://github.com/ggml-org/llama.cpp.git build/llama-source
+          test "$(git -C build/llama-source rev-parse HEAD)" = b1b770d90d94cad9e9ea5b993bdbc383a522fb28
+          cmake -S build/llama-source -B build/llama -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_ACCELERATE=ON -DGGML_OPENMP=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          cmake --build build/llama --target llama-server --parallel 2
+          clang -Wall -Wextra -Werror -O2 packaging/macos/engine_host.c -o build/llama/bin/zaskia-engine
+      - name: Stage signed development bundle and real GGUF test
+        run: |
+          set -euo pipefail
+          app=build/macos-derived/Build/Products/Release/ZASKIA.app
+          test -d "$app"
+          cp native/search/target/release/libzaskia_search.dylib "$app/Contents/MacOS/"
+          cp build/llama/bin/llama-server build/llama/bin/zaskia-engine "$app/Contents/MacOS/"
+          mkdir -p "$app/Contents/Resources/licenses"
+          cp -R build/audit/rust-licenses "$app/Contents/Resources/licenses/"
+          cp build/llama-source/LICENSE "$app/Contents/Resources/licenses/llama.cpp-LICENSE"
+          cp -R build/llama-source/licenses "$app/Contents/Resources/licenses/llama.cpp-dependencies"
+          cp build/llama-source/vendor/cpp-httplib/LICENSE "$app/Contents/Resources/licenses/cpp-httplib-LICENSE"
+          cp THIRD_PARTY_NOTICES.md "$app/Contents/Resources/licenses/"
+          # Test identical engine code before adding sandbox-inheritance signatures;
+          # the Python ABI harness is not a sandboxed application parent.
+          python3 tool/fetch_agent_fixture.py
+          python3 tool/rust_provider_gguf_smoke.py "$app/Contents/MacOS/zaskia-engine" build/agent-fixture.gguf
+          codesign --force --sign - "$app/Contents/MacOS/libzaskia_search.dylib"
+          for child in llama-server zaskia-engine; do
+            codesign --force --sign - --entitlements packaging/macos/child.entitlements "$app/Contents/MacOS/$child"
+          done
+          codesign --force --sign - --entitlements macos/Runner/Release.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          if pgrep -x llama-server; then echo "Engine process leaked"; exit 1; fi
+          open -n "$app"
+          sleep 8
+          pgrep -x ZASKIA
+          pkill -x ZASKIA
+          mkdir -p build/macos-package
+          ditto -c -k --sequesterRsrc --keepParent "$app" build/macos-package/ZASKIA-macos-${{ matrix.arch }}.zip
+          shasum -a 256 build/macos-package/*.zip > build/macos-package/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-${{ matrix.arch }}-evidence
+          path: |
+            build/audit/
+            build/rust-provider-gguf.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZASKIA-macos-${{ matrix.arch }}
+          path: build/macos-package/
+          if-no-files-found: error

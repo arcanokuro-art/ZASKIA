@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
+import '../assistants/assistant_store.dart';
 import '../workspace/project_store.dart';
 import '../diagnostics/diagnostic_log.dart';
 
@@ -30,11 +32,12 @@ class BackupService {
       await s.set('lastBackup',DateTime.now().millisecondsSinceEpoch);
     } catch (e) { await DiagnosticLog.record('scheduled-backup',e); }
   }
-  static Future<void> export(String path, {ProjectStore? projectStore}) async {
+  static Future<void> export(String path, {ProjectStore? projectStore, AssistantStore? assistantStore}) async {
     if (_working) throw StateError('Hay un respaldo en curso.');
     _working = true;
     try {
       final projects = await (projectStore ?? ProjectStore()).list();
+      final profiles=await (assistantStore??AssistantStore()).list();
       final attachments = <String,String>{};
       var bytes = 0;
       for (final p in projects) {
@@ -49,37 +52,50 @@ class BackupService {
             if (original == null || attachments.containsKey(original)) continue;
             final file = File(original);
             if (!await file.exists()) continue;
-            bytes += await file.length();
-            if (bytes>limit~/2) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
-            attachments[original] = base64Encode(await file.readAsBytes());
+            if (await file.length()>limit~/2-bytes) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
+            final content=BytesBuilder(copy:false);
+            await for(final chunk in file.openRead()){
+              bytes+=chunk.length;
+              if(bytes>limit~/2)throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
+              content.add(chunk);
+            }
+            attachments[original] = base64Encode(content.takeBytes());
           }
         }
       }
-      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-1','settings':AppSettings.instance.snapshot,
+      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-2','settings':AppSettings.instance.snapshot,'assistants':profiles.map((p)=>p.toJson()).toList(),
         'projects':[for(final p in projects) {'name':p.name,'data':p.data,'options':p.options}], 'files':attachments}));
       if (encoded.length>limit) throw StateError('El respaldo supera 64 MB.');
       final target = File(path);
-      final tmp = File('$path.tmp');
-      await tmp.writeAsBytes(gzip.encode(encoded),flush:true);
-      await tmp.rename(target.path);
+      final temporary=await target.parent.createTemp('.zaskia-backup-');
+      try {
+        final tmp=File('${temporary.path}/archive');
+        await tmp.writeAsBytes(gzip.encode(encoded),flush:true);
+        await tmp.rename(target.path);
+      } finally {await temporary.delete(recursive:true);}
     } finally { _working = false; }
   }
-  static Future<int> restore(String path, {bool settings = false, ProjectStore? projectStore, Directory? temporaryDirectory}) async {
+  static Future<int> restore(String path, {bool settings = false, bool assistants = false, ProjectStore? projectStore, AssistantStore? assistantStore, Directory? temporaryDirectory}) async {
     if (_working) throw StateError('Hay un respaldo en curso.');
     _working = true;
     final created = <String>[];
     final store = projectStore ?? ProjectStore();
     Directory? scratch;
+    var attemptedSettings=false;
+    final previousSettings=AppSettings.instance.snapshot;
     try {
       final source = File(path);
       if (await source.length()>limit) throw const FormatException('Respaldo demasiado grande.');
-      final bytes = <int>[];
+      final bytes = BytesBuilder(copy:false);
       await for (final chunk in gzip.decoder.bind(source.openRead())) {
         if (bytes.length+chunk.length>limit) throw const FormatException('Respaldo demasiado grande.');
-        bytes.addAll(chunk);
+        bytes.add(chunk);
       }
-      final payload = jsonDecode(utf8.decode(bytes)) as Map<String,dynamic>;
-      if (payload['format']!='ZASKIA-1') throw const FormatException('Formato de respaldo desconocido.');
+      final payload = jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String,dynamic>;
+      if (!['ZASKIA-1','ZASKIA-2'].contains(payload['format'])) throw const FormatException('Formato de respaldo desconocido.');
+      final profiles=payload['format']=='ZASKIA-2'
+        ? AssistantStore.fromArchive(payload['assistants'])
+        : <AssistantProfile>[];
       final projects = (payload['projects'] as List).cast<Map<String,dynamic>>();
       if (projects.length>1000) throw const FormatException('Demasiadas conversaciones.');
       final files = (payload['files'] as Map<String,dynamic>).map((k,v)=>MapEntry(k,base64Decode(v as String)));
@@ -125,15 +141,18 @@ class BackupService {
         final saved = AppSettings.validate(Map<String,dynamic>.from(payload['settings'] as Map));
         // Device paths and schedules must be explicitly chosen on the destination.
         for(final key in ['modelFolder','modelFolders','backupFolder','backupHours','lastProject','lastBackup']) { saved.remove(key); }
+        attemptedSettings=true;
         await AppSettings.instance.update(saved);
       }
+      if(assistants&&profiles.isNotEmpty)await (assistantStore??AssistantStore()).merge(profiles);
       return created.length;
     } catch (_) {
       for(final id in created) { await store.remove(id); }
+      if(attemptedSettings)await AppSettings.instance.update(previousSettings);
       rethrow;
     } finally {
-      if(scratch!=null) await scratch.delete(recursive:true);
-      _working=false;
+      try {if(scratch!=null)await scratch.delete(recursive:true);}
+      finally {_working=false;}
     }
   }
 }

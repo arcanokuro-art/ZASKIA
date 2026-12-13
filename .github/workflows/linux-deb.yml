@@ -2,7 +2,7 @@ name: ZASKIA Debian package
 on:
   workflow_dispatch:
   push:
-    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration]
+    branches: [develop/flutter-ui-v0.1, codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', 'licenses/**', '*.md']
 permissions:
   contents: write
@@ -23,7 +23,7 @@ jobs:
           apt-get update
           apt-get install -y git jq curl ca-certificates xz-utils unzip clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev build-essential dpkg-dev file \
-            xvfb xauth desktop-file-utils procps python3 qemu-user poppler-utils xdotool imagemagick
+            xvfb xauth desktop-file-utils procps python3 qemu-user poppler-utils xdotool imagemagick openbox x11-utils
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -38,13 +38,29 @@ jobs:
           flutter create --no-pub --platforms=linux --org com.zaskarstartup --project-name zaskia "$scaffold"
           cp -a "$scaffold/linux" linux
           sed -i 's/"zaskia"/"ZASKIA"/g; s/1280, 720/1100, 760/' linux/runner/my_application.cc
+          python3 tool/configure_desktop_frame.py
           flutter pub get --enforce-lockfile
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build Rust application services for host tests
+        run: |
+          cargo test --locked --manifest-path native/core/Cargo.toml
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          python3 tool/audit/rust_inventory.py
+          echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" >> "$GITHUB_ENV"
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_rust_core.py
       - name: Analyze and test
         run: |
           flutter analyze
           flutter test
       - name: Build Linux application
         run: flutter build linux --release
+      - uses: dtolnay/rust-toolchain@1.85.1
+      - name: Build and test Rust search
+        run: |
+          cargo test --locked --manifest-path native/search/Cargo.toml
+          cargo build --locked --release --manifest-path native/search/Cargo.toml
+          install -m755 native/search/target/release/libzaskia_search.so build/linux/x64/release/bundle/
       - uses: actions/cache/restore@v4
         id: engine-cache
         with:
@@ -83,11 +99,12 @@ jobs:
           ! ldd /usr/lib/zaskia/llama-server | grep 'not found'
           xvfb-run -a bash -e -c 'zaskia >build/linux-startup.log 2>&1 & app=$!; sleep 8; kill -0 "$app"; kill "$app"; wait "$app" || true'
           cat build/linux-startup.log
-      - name: Capture installed settings and engine layout
-        if: github.ref == 'refs/heads/codex/chat-agent-integration'
-        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/capture_settings_ui.py
+      - name: Verify native minimize restore drag fullscreen resize and close
+        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/test_desktop_interactions.py
+      - name: Capture installed workspace in light, dark and tablet layouts
+        run: xvfb-run -a -s '-screen 0 1366x900x24' python3 tool/capture_workspace_ui.py
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref == 'refs/heads/codex/chat-agent-integration'
+        if: always()
         with:
           name: ui-layout-evidence
           path: build/audit/ui/
@@ -103,6 +120,7 @@ jobs:
           urllib.request.urlretrieve(url, 'build/smoke-model.gguf')
           PYTHON
           dart run tool/linux_engine_smoke.dart /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
+          python3 tool/rust_provider_gguf_smoke.py /usr/lib/zaskia/zaskia-engine build/smoke-model.gguf
           python3 tool/cpu_baseline_smoke.py "$PWD/build/smoke-model.gguf"
           if pgrep -x llama-server; then echo 'Engine leaked after unloading'; exit 1; fi
       - name: Record native artifact inventory
@@ -112,7 +130,6 @@ jobs:
           name: linux-native-audit
           path: build/audit/
       - name: Verify real local agent file task
-        if: github.ref == 'refs/heads/codex/chat-agent-integration'
         run: |
           python3 tool/fetch_agent_fixture.py
           ZASKIA_AGENT_FIXTURE="$PWD/build/agent-fixture.gguf" ZASKIA_AGENT_ENGINE=/usr/lib/zaskia/zaskia-engine ZASKIA_AGENT_REPORT="$PWD/build/agent-native-report.json" flutter test test/agent_native_integration_test.dart --reporter expanded

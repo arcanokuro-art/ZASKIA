@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "id": "1796621894377362-1377669955",
+  "project": "ci",
+  "goal": "Create a file hello.txt containing exactly Hola ZASKIA. First call files.write with path hello.txt and content Hola ZASKIA. Then call files.read with path hello.txt to verify. Finally return a final JSON answer.",
+  "workspace": "/tmp/zaskia-native-agentCCYEFN",
+  "status": "completed",
+  "answer": "The next small step internally was to verify the written file. The final step is to return the final JSON answer.",
+  "events": [
+    {
+      "at": "2026-12-07T05:38:16.673886Z",
+      "type": "decision",
+      "iteration": 1,
+      "decision": {
+        "type": "tool",
+        "tool": "files.write",
+        "arguments": {
+          "path": "hello.txt",
+          "content": "Hola ZASKIA"
+        },
+        "reason": "Create file with content"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:16.675473Z",
+      "type": "tool_start",
+      "tool": "files.write",
+      "arguments": {
+        "path": "hello.txt",
+        "content": "Hola ZASKIA"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:16.687669Z",
+      "type": "approval",
+      "tool": "files.write",
+      "granted": true
+    },
+    {
+      "at": "2026-12-07T05:38:16.701328Z",
+      "type": "tool_result",
+      "tool": "files.write",
+      "result": {
+        "verified": true,
+        "path": "hello.txt",
+        "bytes": 11,
+        "sha256": "250218f962e5a20f4ed4b7a1d82554f9f926a4f463a0d8d4cbcce9699ea2de6d"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:17.770815Z",
+      "type": "decision",
+      "iteration": 2,
+      "decision": {
+        "type": "tool",
+        "tool": "files.read",
+        "arguments": {
+          "path": "hello.txt"
+        },
+        "reason": "Verify written file"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:17.772550Z",
+      "type": "tool_start",
+      "tool": "files.read",
+      "arguments": {
+        "path": "hello.txt"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:17.775579Z",
+      "type": "approval",
+      "tool": "files.read",
+      "granted": true
+    },
+    {
+      "at": "2026-12-07T05:38:17.778669Z",
+      "type": "tool_result",
+      "tool": "files.read",
+      "result": {
+        "sha256": "250218f962e5a20f4ed4b7a1d82554f9f926a4f463a0d8d4cbcce9699ea2de6d",
+        "path": "hello.txt",
+        "totalChars": 11,
+        "nextOffset": null,
+        "text": "Hola ZASKIA"
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:18.999906Z",
+      "type": "decision",
+      "iteration": 3,
+      "decision": {
+        "type": "final",
+        "answer": "The next small step internally was to verify the written file. The final step is to return the final JSON answer."
+      }
+    },
+    {
+      "at": "2026-12-07T05:38:19.002033Z",
+      "type": "final",
+      "answer": "The next small step internally was to verify the written file. The final step is to return the final JSON answer.",
+      "hasToolEvidence": true
+    }
+  ],
+  "model": "agent-fixture.gguf",
+  "skill": "",
+  "validation": {
+    "chatMs": 1548,
+    "chatMetrics": {
+      "loadMs": 1235,
+      "firstTokenMs": 1395,
+      "tokens": 10,
+      "evaluationNs": 146149000.0
+    },
+    "agentMs": 4624,
+    "hardware": {
+      "os": "linux",
+      "abi": "linux_x64",
+      "architecture": "x86-64",
+      "logicalCores": 4,
+      "usableCores": 4,
+      "processor": "AMD EPYC 9V74 80-Core Processor",
+      "totalMemoryBytes": 16765370368,
+      "availableMemoryBytes": 14833217536,
+      "cpuFeatures": [
+        "avx",
+        "avx2",
+        "avx512f",
+        "fma",
+        "sse4_2"
+      ],
+      "memoryLimited": false,
+      "capturedAt": "2026-12-07T05:38:14.375024Z"
+    },
+    "sameModelStillLoaded": true
+  }
+}

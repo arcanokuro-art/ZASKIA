@@ -11,7 +11,7 @@ void main() {
     final model = await File('${nested.path}/model.gguf').writeAsBytes([71, 71, 85, 70]);
     await File('${nested.path}/partial.gguf.part').writeAsBytes([71]);
     final library = DownloadedModels(directory: root);
-    expect((await library.list()).map((item) => item.path), [model.path]);
+    expect((await library.list()).map((item) => item.path), [await model.resolveSymbolicLinks()]);
     expect(library.singleFile(File('${nested.path}/model-00001-of-00002.gguf')), false);
   });
 

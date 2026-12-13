@@ -12,6 +12,7 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final target = File('${root.path}/chosen.gguf')..writeAsStringSync('GGUF');
       final other = File('${root.path}/other.gguf')..writeAsStringSync('GGUF');
+      final canonicalTarget=target.resolveSymbolicLinksSync();
       final manager = DownloadManager(stateFile: File('${root.path}/queue.json'));
       addTearDown(manager.dispose);
       final task = ModelDownload('author/model', 'a' * 40, {'rfilename':'chosen.gguf'})
@@ -28,7 +29,7 @@ void main() {
         await tester.pump();
       }
       await tester.pumpAndSettle();
-      expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data?.contains(target.path) ?? false)), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data?.contains(canonicalTarget) ?? false)), findsOneWidget);
       await tester.tap(find.text(confirm ? 'Eliminar del equipo' : 'Cancelar'));
       await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
       await tester.pumpAndSettle();

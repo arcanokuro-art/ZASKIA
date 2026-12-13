@@ -21,15 +21,17 @@ class UninstallPlan {
       if(normalized==p.rootPrefix(normalized)||normalized==Platform.environment['HOME']) {
         throw StateError('No se puede borrar una carpeta compartida del sistema.');
       }
-      paths.add(normalized);
+      final type=await FileSystemEntity.type(normalized,followLinks:false);
+      if(type==FileSystemEntityType.link)throw StateError('No se puede borrar a través de un enlace: $normalized');
+      if(type!=FileSystemEntityType.notFound)paths.add(await File(normalized).resolveSymbolicLinks());
     }
     final models=modelRoots??{
       AppSettings.instance.get<String>('modelFolder'),
       ...AppSettings.instance.get<List>('modelFolders').cast<String>(),
     }.where((v)=>v.isNotEmpty).toList();
     for(final root in models){
-      final dir=Directory(root);
-      if(!await dir.exists())continue;
+      if(await FileSystemEntity.type(root,followLinks:false)!=FileSystemEntityType.directory)continue;
+      final dir=Directory(await Directory(root).resolveSymbolicLinks());
       await for(final entry in dir.list(followLinks:false)){
         if(entry is! Directory)continue;
         final name=p.basename(entry.path);
@@ -46,10 +48,14 @@ class UninstallPlan {
     }
     final backups=backupRoots??[AppSettings.instance.get<String>('backupFolder')];
     for(final root in backups.where((v)=>v.isNotEmpty)){
-      final dir=Directory(root);
-      if(!await dir.exists())continue;
+      if(await FileSystemEntity.type(root,followLinks:false)!=FileSystemEntityType.directory)continue;
+      final dir=Directory(await Directory(root).resolveSymbolicLinks());
       await for(final entry in dir.list(followLinks:false)){
         if(entry is File&&RegExp(r'^ZASKIA-[0-9]+\.zaskia(?:\.tmp)?$').hasMatch(p.basename(entry.path)))paths.add(p.absolute(entry.path));
+        if(entry is Directory&&RegExp(r'^\.zaskia-backup-[A-Za-z0-9]+$').hasMatch(p.basename(entry.path))){
+          final contents=await entry.list(followLinks:false).take(2).toList();
+          if(contents.isEmpty||contents.length==1&&contents.single is File&&p.basename(contents.single.path)=='archive')paths.add(p.absolute(entry.path));
+        }
       }
     }
     final result=paths.where((a)=>!paths.any((b)=>a!=b&&p.isWithin(b,a))).toList()..sort();

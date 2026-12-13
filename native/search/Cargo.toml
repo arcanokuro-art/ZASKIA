@@ -1,0 +1,12 @@
+[package]
+name = "zaskia-search"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "zaskia_search"
+crate-type = ["cdylib"]
+
+[dependencies]
+zaskia-core = { path = "../core" }
