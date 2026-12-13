@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
 import '../assistants/assistant_store.dart';
@@ -51,9 +52,14 @@ class BackupService {
             if (original == null || attachments.containsKey(original)) continue;
             final file = File(original);
             if (!await file.exists()) continue;
-            bytes += await file.length();
-            if (bytes>limit~/2) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
-            attachments[original] = base64Encode(await file.readAsBytes());
+            if (await file.length()>limit~/2-bytes) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
+            final content=BytesBuilder(copy:false);
+            await for(final chunk in file.openRead()){
+              bytes+=chunk.length;
+              if(bytes>limit~/2)throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
+              content.add(chunk);
+            }
+            attachments[original] = base64Encode(content.takeBytes());
           }
         }
       }
@@ -80,12 +86,12 @@ class BackupService {
     try {
       final source = File(path);
       if (await source.length()>limit) throw const FormatException('Respaldo demasiado grande.');
-      final bytes = <int>[];
+      final bytes = BytesBuilder(copy:false);
       await for (final chunk in gzip.decoder.bind(source.openRead())) {
         if (bytes.length+chunk.length>limit) throw const FormatException('Respaldo demasiado grande.');
-        bytes.addAll(chunk);
+        bytes.add(chunk);
       }
-      final payload = jsonDecode(utf8.decode(bytes)) as Map<String,dynamic>;
+      final payload = jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String,dynamic>;
       if (!['ZASKIA-1','ZASKIA-2'].contains(payload['format'])) throw const FormatException('Formato de respaldo desconocido.');
       final profiles=payload['format']=='ZASKIA-2'
         ? AssistantStore.fromArchive(payload['assistants'])
