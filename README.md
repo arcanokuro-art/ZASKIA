@@ -1,8 +1,8 @@
-# ZASKIA 0.22.0
+# ZASKIA 0.23.0
 
-Segunda etapa Rust: biblioteca y recuperación documental BM25 local multilingüe. Compilaciones de prueba Android, Debian, Windows y macOS Apple Silicon/Intel verificadas en [VALIDATION_0220.md](docs/VALIDATION_0220.md). [Preparación para el 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). La migración completa y la distribución comercial siguen pendientes.
+Ejecutor local modular con interfaz Flutter y núcleo en migración a Rust. La versión 0.23.0 traslada ajustes y asistentes a Rust e incorpora asistentes en los respaldos con restauración optativa y no destructiva. [Pruebas, descargas y límites actuales](docs/VALIDATION_0230.md).
 
-Primer tramo del núcleo modular en Rust, conservando Flutter para la interfaz: [alcance y migración pendiente](docs/RUST_MIGRATION.md) · [validación del piloto](docs/VALIDATION_0210.md).
+Rust también gestiona biblioteca, recuperación documental BM25, contexto y motor GGUF de escritorio. [Arquitectura y migración pendiente](docs/RUST_MIGRATION.md) · [Preparación del 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). Evidencias anteriores: [0.22.0](docs/VALIDATION_0220.md) y [0.21.0](docs/VALIDATION_0210.md).
 
 GGUF mantiene su motor integrado. EXL2/EXL3, MLX, AWQ y GPTQ pueden inspeccionarse como paquetes y conectarse mediante un motor local compatible ya iniciado. Reconocer metadatos no garantiza inferencia: no se declara soporte universal ni está terminada la migración de toda la lógica a Rust.
 
@@ -20,7 +20,7 @@ Guía de primer inicio, compatibilidad orientativa y gestión de motores. [Guía
 
 Descargas reanudables, configuración de ejecución, conversaciones con versiones y estudio multimedia modular. [Guía y alcance real de los motores](docs/MULTIMEDIA.md).
 
-Ejecutor modular de inteligencia artificial para Android ARM64 y Linux x86-64, desarrollado con Flutter por Zaskar Startup.
+Compilaciones de prueba para Android ARM64, Linux Debian amd64, Windows x64 y macOS Apple Silicon/Intel. La distribución comercial y la certificación de hardware siguen pendientes.
 
 Incluye texto GGUF por CPU y adaptadores multimedia para motores instalados por separado.
 

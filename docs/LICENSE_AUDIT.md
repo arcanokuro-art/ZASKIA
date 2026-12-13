@@ -50,3 +50,7 @@ La distribución Rust aporta código estándar enlazado que no aparece como crat
 ## Ampliación 0.22.0
 
 La búsqueda documental/BM25 y el descubrimiento se implementan originalmente, sin nuevos crates ni pesos. macOS compila la misma revisión fijada de llama.cpp con bibliotecas del sistema Apple (Accelerate); incluye avisos llama.cpp, carpeta licenses y cpp-httplib, más inventario/avisos Rust. Windows amplía también esos avisos. Swift y el wrapper C de ciclo de vida son código original de integración. La firma ad hoc del piloto macOS no sustituye Developer ID, notarización ni revisión comercial; no se añaden SDKs QNN, motores GPL/AGPL o pesos nuevos. Las referencias de investigación no implican incorporación de su código.
+
+## Ampliación 0.23.0
+
+Implementación original de ajustes, asistentes y persistencia con los mismos crates fijados (sin nuevas dependencias o pesos). Se conserva inventario/avisos Rust y de plataforma ya empaquetados. No modifica licencia propia, firma de distribución Apple ni las obligaciones pendientes para publicación comercial.

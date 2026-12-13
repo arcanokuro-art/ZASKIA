@@ -44,3 +44,7 @@ En la revisión verificada `2ba8d048ea70b676bb0fb54c0b43b51c61d2d863` se traslad
 ## Evolución Rust 0.22.0
 
 Se añaden módulos Rust `library` (descubrimiento canónico acotado de archivos, sin seguir enlaces) y `documents` (fragmentación, términos Unicode, ranking BM25 y presupuesto de fragmentos). Las rutas de producción de recuperación usan el puente en isolate. La extracción PDF, catálogo persistente, importaciones y otras fachadas siguen explícitamente en Dart; no se declara migración total. El ranking no ejecuta documentos ni concede permisos y conserva ubicaciones para las citas. El motor de escritorio limita la caché RAM adicional de prompts inactivos a cero manteniendo el KV del slot activo. macOS añade glue Swift/NSWindow y un wrapper original C para vida del proceso, sin ampliar las herramientas del agente. Ver `RELEASE_PLAN_2027.md` y la validación de esta revisión.
+
+## Evolución Rust 0.23.0
+
+Preferencias y asistentes pasan a módulos Rust separados (`preferences`, `assistants`, `persistence`), con DTO/fachadas de Flutter y colas existentes. JSON compatible; nuevos registros privados con temporales exclusivos y reemplazo en la misma carpeta. No se exponen estas operaciones al registro de herramientas del agente ni se amplían permisos. Los respaldos ZASKIA-2 incorporan asistentes optativos al restaurar y conservan lectura ZASKIA-1. `VALIDATION_0230.md` distingue persistencia migrada de compresión/copia/coordinación todavía Dart, y el alcance exacto del respaldo frente a carpetas externas, motores e historial de tareas.

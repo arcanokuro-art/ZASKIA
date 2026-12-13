@@ -35,3 +35,7 @@ Se revisaron fuentes oficiales; las ramas móviles se documentan como referencia
 Mejoras incorporadas tras el análisis: recuperación local acotada en Rust con soporte Unicode, índices léxicos de frecuencias por fragmento y selección por relevancia, recorrido de biblioteca fuera del isolate gráfico y nueva matriz de compilación macOS. Las optimizaciones GPU/especulativas quedan fuera del piloto hasta tener mediciones; no se inventan resultados de rendimiento.
 
 También se consultaron [proveedores de ejecución ONNX Runtime](https://onnxruntime.ai/docs/execution-providers/) y [QNN para Qualcomm](https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider). Son candidatos específicos por hardware, no un motor para cualquier formato. No se integran SDKs ni binarios adicionales sin modelo, dispositivo y revisión de dependencias compatibles. Se observó actividad upstream para Vulkan Android; no se incorpora un PR abierto ni se exige Termux al usuario.
+
+## Continuación 0.23.0 — 13 de diciembre
+
+Se trasladan ajustes y biblioteca de asistentes a Rust y se incorporan asistentes a los respaldos con restauración optativa/no destructiva, compatibilidad de lectura con ZASKIA-1 y controles ante fallos. Se mantiene el objetivo del 1 de enero; las puertas de dispositivos físicos, RAM, motores externos, licencias y firma/notarización siguen sin darse por cerradas. Los resultados exactos están en VALIDATION_0230.md.
