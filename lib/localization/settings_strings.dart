@@ -1,5 +1,6 @@
 const settingsStrings = <String, Map<String,String>>{
   "en": {
+    "Restaurar asistentes también": "Restore assistants too",
     "General": "General",
     "Ayuda": "Help",
     "Centro de ayuda": "Help center",
@@ -17,6 +18,7 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter sends the message. Shift+Enter adds a line. You can configure Enter in Conversation."
   },
   "fr": {
+    "Restaurar asistentes también": "Restaurer aussi les assistants",
     "General": "Général",
     "Ayuda": "Aide",
     "Centro de ayuda": "Centre d’aide",
@@ -34,6 +36,7 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Entrée envoie le message. Maj+Entrée ajoute une ligne. Le comportement d’Entrée se règle dans Conversation."
   },
   "zh": {
+    "Restaurar asistentes también": "同时恢复助手",
     "General": "常规",
     "Ayuda": "帮助",
     "Centro de ayuda": "帮助中心",
@@ -51,6 +54,7 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter 发送消息。Shift+Enter 换行。可以在对话设置中配置 Enter 的行为。"
   },
   "ja": {
+    "Restaurar asistentes también": "アシスタントも復元する",
     "General": "一般",
     "Ayuda": "ヘルプ",
     "Centro de ayuda": "ヘルプセンター",
@@ -68,6 +72,7 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter で送信し、Shift+Enter で改行します。Enter の動作は会話設定で変更できます。"
   },
   "ko": {
+    "Restaurar asistentes también": "도우미도 복원",
     "General": "일반",
     "Ayuda": "도움말",
     "Centro de ayuda": "도움말 센터",
