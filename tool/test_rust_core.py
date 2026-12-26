@@ -50,7 +50,6 @@ class CoreTests(unittest.TestCase):
         self.assertTrue((Path(root)/good['id']).is_dir())
 
     def test_projects_refuse_linked_child_and_linked_json(self):
-        if __import__('os').name=='nt':self.skipTest('Windows symlink privilege unavailable')
         root=self.root/'projects';root.mkdir()
         outside=self.root/'outside';outside.mkdir();sentinel=outside/'project.json';sentinel.write_text('precious')
         (root/'linked').symlink_to(outside,target_is_directory=True)
@@ -178,7 +177,6 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(len(self.call('library.scan',roots=[str(self.root)],external=True)['files']),2)
         self.assertEqual(self.call('library.scan',roots=[str(self.root/'missing')])['files'],[])
     def test_library_scan_never_follows_external_links(self):
-        if __import__('os').name=='nt':return # Symlink privilege is unavailable on this runner.
         with tempfile.TemporaryDirectory() as outside:
             target=Path(outside)/'outside.gguf';target.write_bytes(b'GGUF')
             (self.root/'link.gguf').symlink_to(target)
@@ -240,7 +238,6 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):self.call('assistants.save',path=path,profiles=old+old)
         self.assertEqual(self.call('assistants.read',path=path),merged)
     def test_private_record_rejects_link_and_keeps_external_target(self):
-        if __import__('os').name=='nt':return
         target=self.root/'external.json';target.write_text('{"language":"en"}')
         link=self.root/'link.json';link.symlink_to(target)
         with self.assertRaisesRegex(RuntimeError,'record_not_regular'):
