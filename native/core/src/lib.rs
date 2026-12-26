@@ -1,4 +1,5 @@
 //! Application services. No Flutter types, model weights or GPU dependencies.
+pub mod agent_archive;
 pub mod agent_library;
 pub mod agent_protocol;
 pub mod assistants;
@@ -22,6 +23,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("agentArchive.") => agent_archive::dispatch(&request),
         op if op.starts_with("agentLibrary.") => agent_library::dispatch(&request),
         op if op.starts_with("projects.") || op.starts_with("tasks.") => {
             records::dispatch(&request)

@@ -7,6 +7,7 @@ import '../settings/app_settings.dart';
 import '../assistants/assistant_store.dart';
 import '../workspace/project_store.dart';
 import '../diagnostics/diagnostic_log.dart';
+import 'agent_archive.dart';
 
 class BackupService {
   static const limit = 64 * 1024 * 1024;
@@ -32,12 +33,13 @@ class BackupService {
       await s.set('lastBackup',DateTime.now().millisecondsSinceEpoch);
     } catch (e) { await DiagnosticLog.record('scheduled-backup',e); }
   }
-  static Future<void> export(String path, {ProjectStore? projectStore, AssistantStore? assistantStore}) async {
+  static Future<void> export(String path, {ProjectStore? projectStore, AssistantStore? assistantStore, Directory? agentDirectory}) async {
     if (_working) throw StateError('Hay un respaldo en curso.');
     _working = true;
     try {
       final projects = await (projectStore ?? ProjectStore()).list();
       final profiles=await (assistantStore??AssistantStore()).list();
+      final agent=await AgentArchive.export(await AgentArchive.directory(agentDirectory));
       final attachments = <String,String>{};
       var bytes = 0;
       for (final p in projects) {
@@ -63,8 +65,8 @@ class BackupService {
           }
         }
       }
-      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-2','settings':AppSettings.instance.snapshot,'assistants':profiles.map((p)=>p.toJson()).toList(),
-        'projects':[for(final p in projects) {'name':p.name,'data':p.data,'options':p.options}], 'files':attachments}));
+      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-3','agent':agent,'settings':AppSettings.instance.snapshot,'assistants':profiles.map((p)=>p.toJson()).toList(),
+        'projects':[for(final p in projects) {'id':p.id,'name':p.name,'data':p.data,'options':p.options}], 'files':attachments}));
       if (encoded.length>limit) throw StateError('El respaldo supera 64 MB.');
       final target = File(path);
       final temporary=await target.parent.createTemp('.zaskia-backup-');
@@ -75,12 +77,14 @@ class BackupService {
       } finally {await temporary.delete(recursive:true);}
     } finally { _working = false; }
   }
-  static Future<int> restore(String path, {bool settings = false, bool assistants = false, ProjectStore? projectStore, AssistantStore? assistantStore, Directory? temporaryDirectory}) async {
+  static Future<int> restore(String path, {bool settings = false, bool assistants = false, bool agent = false, Directory? agentDirectory, ProjectStore? projectStore, AssistantStore? assistantStore, Directory? temporaryDirectory}) async {
     if (_working) throw StateError('Hay un respaldo en curso.');
     _working = true;
     final created = <String>[];
     final store = projectStore ?? ProjectStore();
     Directory? scratch;
+    AgentRestore? agentRestore;
+    final projectIds=<String,String>{'standalone':'standalone'};
     var attemptedSettings=false;
     final previousSettings=AppSettings.instance.snapshot;
     try {
@@ -92,10 +96,11 @@ class BackupService {
         bytes.add(chunk);
       }
       final payload = jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String,dynamic>;
-      if (!['ZASKIA-1','ZASKIA-2'].contains(payload['format'])) throw const FormatException('Formato de respaldo desconocido.');
-      final profiles=payload['format']=='ZASKIA-2'
+      if (!['ZASKIA-1','ZASKIA-2','ZASKIA-3'].contains(payload['format'])) throw const FormatException('Formato de respaldo desconocido.');
+      final profiles=payload['format']!='ZASKIA-1'
         ? AssistantStore.fromArchive(payload['assistants'])
         : <AssistantProfile>[];
+      final agentData=payload['format']=='ZASKIA-3' ? await AgentArchive.validate(payload['agent']) : null;
       final projects = (payload['projects'] as List).cast<Map<String,dynamic>>();
       if (projects.length>1000) throw const FormatException('Demasiadas conversaciones.');
       final files = (payload['files'] as Map<String,dynamic>).map((k,v)=>MapEntry(k,base64Decode(v as String)));
@@ -104,6 +109,11 @@ class BackupService {
         if(entry['name'] is! String || entry['data'] is! Map)throw const FormatException('Invalid conversation');
         final p = await store.create(entry['name'] as String);
         created.add(p.id);
+        if(payload['format']=='ZASKIA-3') {
+          final oldId=entry['id'];
+          if(oldId is! String || oldId=='standalone' || projectIds.containsKey(oldId))throw const FormatException('Identificador de conversación no válido.');
+          projectIds[oldId]=p.id;
+        }
         final paths = <String,String>{};
         final data = Map<String,dynamic>.from(entry['data'] as Map);
         Future<List<dynamic>> restoreItems(dynamic value) async {
@@ -144,11 +154,16 @@ class BackupService {
         attemptedSettings=true;
         await AppSettings.instance.update(saved);
       }
+      if(agent&&agentData!=null)agentRestore=await AgentArchive.restore(
+        await AgentArchive.directory(agentDirectory),agentData,projectIds);
       if(assistants&&profiles.isNotEmpty)await (assistantStore??AssistantStore()).merge(profiles);
       return created.length;
     } catch (_) {
-      for(final id in created) { await store.remove(id); }
-      if(attemptedSettings)await AppSettings.instance.update(previousSettings);
+      Object? rollbackError;
+      if(agentRestore!=null) {try{await agentRestore.rollback();}catch(e){rollbackError=e;}}
+      for(final id in created) {try{await store.remove(id);}catch(e){rollbackError=e;}}
+      if(attemptedSettings) {try{await AppSettings.instance.update(previousSettings);}catch(e){rollbackError=e;}}
+      if(rollbackError!=null)throw StateError('No se pudo revertir completamente el respaldo: $rollbackError');
       rethrow;
     } finally {
       try {if(scratch!=null)await scratch.delete(recursive:true);}

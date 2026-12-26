@@ -102,6 +102,55 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(self.call('agentLibrary.read',path=path),lib)
         with self.assertRaises(RuntimeError):self.call('agentLibrary.validate',library={**lib,'skills':[skill,skill]})
 
+    def test_agent_library_malformed_optional_fields_never_erase_saved_data(self):
+        path=str(self.root/'library.json')
+        good={'version':1,'skills':[],'schedules':[],'memory':{'note':'Keep'},'mcpEndpoint':''}
+        self.call('agentLibrary.save',path=path,library=good)
+        for key,value in [('schedules',{}),('memory',[]),('mcpEndpoint',42)]:
+            with self.assertRaises(RuntimeError):self.call('agentLibrary.save',path=path,library={**good,key:value})
+            self.assertEqual(self.call('agentLibrary.read',path=path),good)
+        schedule={'id':'s','project':'p','goal':'test','due':2**63,'repeatMinutes':0,'enabled':True}
+        with self.assertRaises(RuntimeError):self.call('agentLibrary.schedule',schedule=schedule)
+
+    def test_agent_archive_library_preserves_destination_and_disables_imports(self):
+        empty={'version':1,'skills':[],'schedules':[],'memory':{},'mcpEndpoint':''}
+        existing={**empty,'memory':{'keep':'destination'},'mcpEndpoint':'http://127.0.0.1:1234/mcp'}
+        incoming={**empty,'skills':[{'id':'s','name':'Study','instructions':'Explain','enabled':True}],
+          'schedules':[{'id':'1','project':'old','goal':'Study','due':1,'repeatMinutes':15,'enabled':True}],
+          'memory':{'keep':'source','new':'remember'}}
+        result=self.call('agentArchive.library',existing=existing,incoming=incoming,projects={'old':'project-new'})
+        self.assertEqual(result['mcpEndpoint'],existing['mcpEndpoint'])
+        self.assertEqual(result['memory'],{'keep':'destination','new':'remember'})
+        self.assertFalse(result['skills'][0]['enabled']);self.assertNotEqual(result['skills'][0]['id'],'s')
+        self.assertFalse(result['schedules'][0]['enabled']);self.assertEqual(result['schedules'][0]['project'],'project-new')
+        repeated=self.call('agentArchive.library',existing=result,incoming=incoming,projects={})
+        self.assertEqual(len(repeated['skills']),1)
+        with self.assertRaises(RuntimeError):self.call('agentArchive.library',existing=existing,incoming={**incoming,'mcpEndpoint':existing['mcpEndpoint']},projects={})
+
+    def test_agent_archive_history_never_restores_workspace_or_active_status(self):
+        task={'version':1,'id':'1-2','project':'old','goal':'write','workspace':'/private/original','status':'approval','answer':'','events':[{'type':'approval','approved':True}]}
+        result=self.call('agentArchive.task',task=task,projects={'old':'project-new'})
+        self.assertNotEqual(result['id'],task['id']);self.assertEqual(result['workspace'],'')
+        self.assertEqual(result['status'],'interrupted');self.assertEqual(result['events'],task['events'])
+        complete=self.call('agentArchive.task',task={**task,'status':'completed'},projects={'old':'project-new'})
+        self.assertEqual(complete['status'],'completed')
+        self.assertIsNone(self.call('agentArchive.task',task=task,projects={}))
+        self.assertFalse((self.root/'private').exists())
+
+    def test_library_checkpoint_detects_concurrent_edit_and_rolls_back_only_own_change(self):
+        path=str(self.root/'agent'/'library.json')
+        original=self.call('agentLibrary.checkpoint',path=path)
+        self.assertIsNone(original['library'])
+        empty={'version':1,'skills':[],'schedules':[],'memory':{},'mcpEndpoint':''}
+        saved=self.call('agentLibrary.compareSave',path=path,stamp=original['stamp'],library=empty)
+        edited={**empty,'memory':{'new':'Concurrent edit'}}
+        self.call('agentLibrary.save',path=path,library=edited)
+        with self.assertRaises(RuntimeError):self.call('agentLibrary.compareSave',path=path,stamp=saved['stamp'],library=None)
+        self.assertEqual(self.call('agentLibrary.read',path=path),edited)
+        checkpoint=self.call('agentLibrary.checkpoint',path=path)
+        self.call('agentLibrary.compareSave',path=path,stamp=checkpoint['stamp'],library=original['library'])
+        self.assertFalse(Path(path).exists())
+
     def test_agent_library_due_foreground_at_most_one_no_catchup_unicode_limits(self):
         schedule={'id':'1','project':'p','goal':'study','due':100,'repeatMinutes':15,'enabled':True}
         lib={'version':1,'skills':[],'schedules':[schedule,{**schedule,'id':'2'}],'memory':{},'mcpEndpoint':''}

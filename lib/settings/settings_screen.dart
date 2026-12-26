@@ -170,16 +170,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
   Future<void> _restore()async{
     final picked=await FilePicker.platform.pickFiles();final path=picked?.files.single.path;if(path==null||!mounted)return;
-    var settings=false,assistants=false;
+    var settings=false,assistants=false,agent=false;
     final confirmed=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,set)=>AlertDialog(
-      title:Text(S.t('Restaurar respaldo')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      title:Text(S.t('Restaurar respaldo')),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(S.t('Las conversaciones se añadirán sin borrar las existentes.')),
         CheckboxListTile(value:settings,onChanged:(v)=>set(()=>settings=v??false),title:Text(S.t('Importar ajustes también'))),
-        CheckboxListTile(value:assistants,onChanged:(v)=>set(()=>assistants=v??false),title:Text(S.t('Restaurar asistentes también')))]),
+        CheckboxListTile(value:assistants,onChanged:(v)=>set(()=>assistants=v??false),title:Text(S.t('Restaurar asistentes también'))),
+        CheckboxListTile(value:agent,onChanged:(v)=>set(()=>agent=v??false),title:Text(S.t('Restaurar habilidades e historial del agente')),subtitle:Text(S.t('Las habilidades y programaciones se restauran desactivadas.')))])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:Text(S.t('Cancelar'))),
         FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(S.t('Restaurar'))) ])));
     if(confirmed!=true)return;
-    await _run(()async{await BackupService.restore(path,settings:settings,assistants:assistants);if(mounted)Navigator.pop(context,true);});
+    await _run(()async{await BackupService.restore(path,settings:settings,assistants:assistants,agent:agent);if(mounted)Navigator.pop(context,true);});
   }
   Future<void> _openUrl(String url)async{
     if(!s.get<bool>('allowNetwork')){setState(()=>_status='Acceso a red desactivado.');return;}

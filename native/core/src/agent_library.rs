@@ -1,7 +1,20 @@
 //! Plain agent instructions and foreground schedules; never executable extensions.
 use crate::{persistence, records};
 use serde_json::{json, Value};
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::HashSet,
+    hash::{Hash, Hasher},
+    path::Path,
+    sync::{Mutex, OnceLock},
+};
+static ACCESS: OnceLock<Mutex<()>> = OnceLock::new();
+// Optimistic concurrency stamp, not authentication or a cryptographic digest.
+fn stamp(value: &Option<Value>) -> Result<String, String> {
+    let text = serde_json::to_vec(value).map_err(|_| "library_schema")?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut hasher);
+    Ok(format!("{}-{:016x}", text.len(), hasher.finish()))
+}
 fn length(v: &str) -> usize {
     v.encode_utf16().count()
 }
@@ -37,7 +50,7 @@ pub fn schedule(v: &Value) -> Result<Value, String> {
         }
     }
     let repeat = v["repeatMinutes"].as_u64().ok_or("schedule_limit")?;
-    if v["due"].as_u64().is_none()
+    if v["due"].as_i64().is_none_or(|n| n < 0)
         || !v["enabled"].is_boolean()
         || v["goal"].as_str().unwrap().trim().is_empty()
         || length(v["goal"].as_str().unwrap()) > 4000
@@ -81,9 +94,21 @@ pub fn validate(v: &Value) -> Result<Value, String> {
         return Err("library_version".into());
     }
     let skills = v["skills"].as_array().ok_or("library_schema")?;
-    let schedules = v["schedules"].as_array().cloned().unwrap_or_default();
-    let memory = v["memory"].as_object().cloned().unwrap_or_default();
-    let endpoint = v["mcpEndpoint"].as_str().unwrap_or("");
+    let schedules = if v["schedules"].is_null() {
+        Vec::new()
+    } else {
+        v["schedules"].as_array().ok_or("library_schema")?.clone()
+    };
+    let memory = if v["memory"].is_null() {
+        serde_json::Map::new()
+    } else {
+        v["memory"].as_object().ok_or("library_schema")?.clone()
+    };
+    let endpoint = if v["mcpEndpoint"].is_null() {
+        ""
+    } else {
+        v["mcpEndpoint"].as_str().ok_or("library_schema")?
+    };
     if skills.len() > 100
         || schedules.len() > 100
         || memory.len() > 100
@@ -116,7 +141,36 @@ pub fn validate(v: &Value) -> Result<Value, String> {
     Ok(out)
 }
 pub fn dispatch(v: &Value) -> Result<Value, String> {
+    let _guard = ACCESS
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| "library_lock_failed")?;
     match v["op"].as_str().ok_or("missing_op")? {
+        "agentLibrary.checkpoint" => {
+            let data = persistence::read(Path::new(v["path"].as_str().ok_or("missing_path")?))?;
+            if let Some(ref data) = data {
+                validate(data)?;
+            }
+            Ok(json!({"library":data,"stamp":stamp(&data)?}))
+        }
+        "agentLibrary.compareSave" => {
+            let path = Path::new(v["path"].as_str().ok_or("missing_path")?);
+            let current = persistence::read(path)?;
+            if v["stamp"].as_str() != Some(stamp(&current)?.as_str()) {
+                return Err("library_changed".into());
+            }
+            let replacement = if v["library"].is_null() {
+                None
+            } else {
+                Some(validate(&v["library"])?)
+            };
+            if let Some(ref data) = replacement {
+                persistence::write(path, data)?;
+            } else if current.is_some() {
+                std::fs::remove_file(path).map_err(|_| "library_remove_failed")?;
+            }
+            Ok(json!({"stamp":stamp(&replacement)?}))
+        }
         "agentLibrary.skill" => skill(&v["skill"]),
         "agentLibrary.schedule" => schedule(&v["schedule"]),
         "agentLibrary.validate" => validate(&v["library"]),
@@ -147,7 +201,10 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
         "agentLibrary.takeDue" => {
             let mut data = validate(&v["library"])?;
             let project = v["project"].as_str().ok_or("missing_project")?;
-            let now = v["now"].as_u64().ok_or("invalid_time")?;
+            let now = v["now"]
+                .as_i64()
+                .filter(|n| *n >= 0)
+                .ok_or("invalid_time")? as u64;
             let mut due = Vec::new();
             for s in data["schedules"].as_array_mut().unwrap() {
                 if s["enabled"] == true
@@ -158,7 +215,10 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                     if repeat == 0 {
                         s["enabled"] = json!(false);
                     } else {
-                        s["due"] = json!(now.checked_add(repeat * 60000).ok_or("invalid_time")?);
+                        s["due"] = json!(now
+                            .checked_add(repeat * 60000)
+                            .filter(|n| *n <= i64::MAX as u64)
+                            .ok_or("invalid_time")?);
                     }
                     due.push(s.clone());
                     break;
