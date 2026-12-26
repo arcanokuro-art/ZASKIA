@@ -51,6 +51,7 @@ jobs:
       - name: Analyze test and build Flutter
         run: |
           set -euo pipefail
+          python3 tool/test_macos_pdf.py
           flutter analyze
           flutter test
           flutter build macos --release --no-pub --config-only

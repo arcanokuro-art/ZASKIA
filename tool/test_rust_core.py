@@ -19,6 +19,99 @@ class CoreTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
     def call(self, op, **values): return self.core.call(op, **values)
+    def test_projects_native_roundtrip_preserves_options_and_owned_attachment(self):
+        root=str(self.root/'projects')
+        p=self.call('projects.create',root=root,name='Estudio 日本')
+        source=self.root/'source.txt';source.write_text('Referencia original',encoding='utf-8')
+        copied=Path(self.call('projects.copyAttachment',root=root,id=p['id'],source=str(source)))
+        source.unlink()
+        self.call('projects.configure',root=root,id=p['id'],name='Renombrada',options={'pinned':True})
+        p.update(name='stale title',updated=5,data={'draft':'Último','references':[str(copied)]})
+        self.call('projects.save',root=root,project=p,preserveOptions=True)
+        saved=self.call('projects.list',root=root)['projects'][0]
+        self.assertEqual(saved['name'],'Renombrada')
+        self.assertTrue(saved['options']['pinned'])
+        self.assertEqual(saved['data']['draft'],'Último')
+        self.assertEqual(copied.read_text(encoding='utf-8'),'Referencia original')
+        self.call('projects.remove',root=root,id=p['id'])
+        self.assertFalse(copied.exists())
+        self.assertEqual(self.call('projects.list',root=root)['projects'],[])
+
+    def test_project_paths_reject_traversal_and_corrupt_record_is_preserved(self):
+        root=str(self.root/'projects')
+        good=self.call('projects.create',root=root,name='Healthy')
+        broken=Path(root)/'project-broken';broken.mkdir();(broken/'project.json').write_text('{')
+        result=self.call('projects.list',root=root)
+        self.assertEqual(len(result['projects']),1)
+        self.assertEqual(result['unreadable'][0]['id'],'project-broken')
+        self.assertEqual((broken/'project.json').read_text(),'{')
+        for id in ['..','../outside','/tmp','a/b','a\\b','']:
+            with self.assertRaises(RuntimeError):self.call('projects.remove',root=root,id=id)
+        self.assertTrue((Path(root)/good['id']).is_dir())
+
+    def test_projects_refuse_linked_child_and_linked_json(self):
+        if __import__('os').name=='nt':self.skipTest('Windows symlink privilege unavailable')
+        root=self.root/'projects';root.mkdir()
+        outside=self.root/'outside';outside.mkdir();sentinel=outside/'project.json';sentinel.write_text('precious')
+        (root/'linked').symlink_to(outside,target_is_directory=True)
+        with self.assertRaises(RuntimeError):self.call('projects.remove',root=str(root),id='linked')
+        p=self.call('projects.create',root=str(root),name='safe')
+        target=root/p['id']/'project.json';target.unlink();target.symlink_to(sentinel)
+        with self.assertRaises(RuntimeError):self.call('projects.save',root=str(root),project=p)
+        self.assertEqual(sentinel.read_text(),'precious')
+
+    def test_task_recovery_and_export_do_not_execute_or_change_live_export(self):
+        root=str(self.root/'tasks');id=self.call('tasks.newId')
+        task={'version':1,'id':id,'project':'p','goal':'Crear archivo','workspace':'/user/selected',
+              'status':'running','answer':'','events':[{'type':'approval','approved':True}],'model':'tiny','skill':''}
+        self.call('tasks.save',root=root,task=task)
+        exported=self.call('tasks.export',root=root)
+        self.assertEqual(exported[0]['status'],'interrupted')
+        self.assertEqual(json.loads((Path(root)/(id+'.json')).read_text())['status'],'running')
+        recovered=self.call('tasks.list',root=root,project='p')
+        self.assertEqual(recovered[0]['status'],'interrupted')
+        self.assertEqual(recovered[0]['events'],task['events'])
+        self.assertEqual(self.call('tasks.list',root=root,project='other'),[])
+        self.call('tasks.remove',root=root,id=id)
+        self.assertFalse((Path(root)/(id+'.json')).exists())
+
+    def test_tasks_reject_malformed_ids_oversize_and_mismatched_filename(self):
+        root=str(self.root/'tasks')
+        task={'version':1,'id':'1-2','project':'p','goal':'goal','workspace':'','status':'completed','answer':'','events':[]}
+        self.call('tasks.save',root=root,task=task)
+        for bad in ['../x','1-2/../3','1-2-3','1-x','-1','1-']:
+            with self.assertRaises(RuntimeError):self.call('tasks.save',root=root,task={**task,'id':bad})
+        with self.assertRaises(RuntimeError):self.call('tasks.save',root=root,task={**task,'answer':'a'*(2*1024*1024)})
+        (Path(root)/'9-9.json').write_text(json.dumps(task))
+        (Path(root)/'8-8.json').write_text('{')
+        self.assertEqual(len(self.call('tasks.list',root=root,project='p')),1)
+        self.assertEqual((Path(root)/'8-8.json').read_text(),'{')
+
+    def test_agent_library_atomic_roundtrip_skill_restrictions_and_mcp(self):
+        path=str(self.root/'agent'/'library.json')
+        skill={'id':'study','name':'Estudiar','instructions':'Explica 日本','enabled':True}
+        lib={'version':1,'skills':[skill],'schedules':[],'memory':{'key':'Valor'},'mcpEndpoint':'http://127.0.0.1:1234/mcp'}
+        self.call('agentLibrary.save',path=path,library=lib)
+        self.assertEqual(self.call('agentLibrary.read',path=path),lib)
+        imported=self.call('agentLibrary.importSkill',text=json.dumps({'format':'ZASKIA-SKILL-1','skill':skill}))
+        self.assertFalse(imported['enabled']);self.assertNotEqual(imported['id'],skill['id'])
+        for extra in ['command','permissions','hooks']:
+            with self.assertRaises(RuntimeError):self.call('agentLibrary.skill',skill={**skill,extra:'execute'})
+        for endpoint in ['https://127.0.0.1','http://localhost/mcp','http://169.254.169.254','http://u:p@127.0.0.1','http://127.0.0.1?token=x']:
+            with self.assertRaises(RuntimeError):self.call('agentLibrary.save',path=path,library={**lib,'mcpEndpoint':endpoint})
+        self.assertEqual(self.call('agentLibrary.read',path=path),lib)
+        with self.assertRaises(RuntimeError):self.call('agentLibrary.validate',library={**lib,'skills':[skill,skill]})
+
+    def test_agent_library_due_foreground_at_most_one_no_catchup_unicode_limits(self):
+        schedule={'id':'1','project':'p','goal':'study','due':100,'repeatMinutes':15,'enabled':True}
+        lib={'version':1,'skills':[],'schedules':[schedule,{**schedule,'id':'2'}],'memory':{},'mcpEndpoint':''}
+        result=self.call('agentLibrary.takeDue',library=lib,project='p',now=1000000)
+        self.assertEqual(len(result['due']),1)
+        self.assertEqual(result['library']['schedules'][0]['due'],1900000)
+        self.assertEqual(result['library']['schedules'][1]['due'],100)
+        with self.assertRaises(RuntimeError):self.call('agentLibrary.schedule',schedule={**schedule,'repeatMinutes':1})
+        with self.assertRaises(RuntimeError):self.call('agentLibrary.skill',skill={'id':'ok','name':'😀'*41,'instructions':'','enabled':True})
+
     def package(self, config, keys=('linear.weight',), shards=1):
         (self.root/'config.json').write_text(json.dumps(config))
         (self.root/'tokenizer.json').write_text('{}')

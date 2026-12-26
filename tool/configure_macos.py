@@ -53,3 +53,25 @@ s=s.replace(anchor,anchor+'''
     }
 ''')
 p.write_text(s)
+# Keep the PDFKit decoder in a shared source used by the real extraction test.
+s=p.read_text().replace('import Cocoa', 'import Cocoa\nimport PDFKit')
+s=s.replace('private var zaskiaChannel: FlutterMethodChannel?', 'private var zaskiaChannel: FlutterMethodChannel?\n  private var documentsChannel: FlutterMethodChannel?')
+s=s.replace(anchor, anchor+'''
+    documentsChannel = FlutterMethodChannel(name: "com.zaskarstartup.zaskia/documents", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    documentsChannel?.setMethodCallHandler { call, result in
+      guard call.method == "extractPdf" else { result(FlutterMethodNotImplemented); return }
+      guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+        result(FlutterError(code: "pdf_path", message: nil, details: nil)); return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          let pages = try ZaskiaPdfText.extract(path: path)
+          DispatchQueue.main.async { result(pages) }
+        } catch {
+          DispatchQueue.main.async { result(FlutterError(code: "pdf_read", message: "No se pudo leer el PDF.", details: nil)) }
+        }
+      }
+    }
+''')
+s += '\n' + Path('native/macos/PdfText.swift').read_text()
+p.write_text(s)

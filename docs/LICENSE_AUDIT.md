@@ -54,3 +54,7 @@ La búsqueda documental/BM25 y el descubrimiento se implementan originalmente, s
 ## Ampliación 0.23.0
 
 Implementación original de ajustes, asistentes y persistencia con los mismos crates fijados (sin nuevas dependencias o pesos). Se conserva inventario/avisos Rust y de plataforma ya empaquetados. No modifica licencia propia, firma de distribución Apple ni las obligaciones pendientes para publicación comercial.
+
+## Ampliación 0.24.0
+
+Persistencia de proyectos/tareas/biblioteca implementada originalmente con los mismos crates fijados. El adaptador PDF macOS utiliza PDFKit del sistema mediante código Swift original; no se empaqueta otra biblioteca PDF ni se añaden pesos. Las licencias y firmas comerciales pendientes conservan su estado.

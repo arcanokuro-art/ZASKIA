@@ -48,3 +48,11 @@ Se añaden módulos Rust `library` (descubrimiento canónico acotado de archivos
 ## Evolución Rust 0.23.0
 
 Preferencias y asistentes pasan a módulos Rust separados (`preferences`, `assistants`, `persistence`), con DTO/fachadas de Flutter y colas existentes. JSON compatible; nuevos registros privados con temporales exclusivos y reemplazo en la misma carpeta. No se exponen estas operaciones al registro de herramientas del agente ni se amplían permisos. Los respaldos ZASKIA-2 incorporan asistentes optativos al restaurar y conservan lectura ZASKIA-1. `VALIDATION_0230.md` distingue persistencia migrada de compresión/copia/coordinación todavía Dart, y el alcance exacto del respaldo frente a carpetas externas, motores e historial de tareas.
+
+## Continuación 0.24.0 — almacenamiento del espacio de trabajo
+
+`records.rs` mueve CRUD de proyectos, copia de adjuntos y persistencia/recuperación de tareas a Rust; `agent_library.rs` mueve validación, persistencia, importación de habilidades y selección de programación de primer plano. Los DTO, colas y notificaciones permanecen en Dart; las operaciones de disco se invocan mediante isolate. Son operaciones privadas de la app y no herramientas otorgadas al modelo. Conservan JSON existentes, validan identificadores y rechazan directorios/archivos de registros enlazados. La raíz explícita es almacenamiento confiado de la aplicación; no se afirma resistencia a un proceso malicioso del mismo usuario que cambie enlaces concurrentemente.
+
+Límites: proyecto individual 4.000.000 bytes y lista 64 MiB; recorrido hasta 20.000 entradas. Historial: tarea hasta 2 MiB, inspección de los 1.000 JSON más recientes y 25 resultados por proyecto; exportación privada hasta 32 MiB. Los registros corruptos se conservan y se omiten al listar. Una tarea `running`/`approval` se marca interrumpida al recuperarse; ninguna operación ejecuta herramientas o recupera autorizaciones. Las habilidades importadas continúan desactivadas.
+
+PDF macOS utiliza PDFKit mediante el canal nativo existente; el código compartido Swift se prueba con un PDF real y se compila dentro del runner. Máximo 10 MiB, 100 páginas y un millón de unidades UTF-16. Fragmentación/recuperación/citas siguen en Rust. No incorpora OCR ni elimina App Sandbox.

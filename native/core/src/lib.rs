@@ -1,4 +1,5 @@
 //! Application services. No Flutter types, model weights or GPU dependencies.
+pub mod agent_library;
 pub mod agent_protocol;
 pub mod assistants;
 pub mod compatibility;
@@ -11,6 +12,7 @@ mod persistence;
 pub mod preferences;
 mod process_job;
 pub mod providers;
+pub mod records;
 use serde_json::{json, Value};
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
@@ -20,6 +22,10 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("agentLibrary.") => agent_library::dispatch(&request),
+        op if op.starts_with("projects.") || op.starts_with("tasks.") => {
+            records::dispatch(&request)
+        }
         "settings.defaults" => Ok(preferences::defaults()),
         "settings.validate" => preferences::validate(&request["settings"]),
         "settings.profile" => Ok(preferences::profile(text("id")?)),

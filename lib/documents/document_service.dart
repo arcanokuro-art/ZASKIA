@@ -24,7 +24,7 @@ class DocumentService {
     List<DocumentSource> result;
     if(ext=='pdf'){
       List<String> pages;
-      if(Platform.isAndroid){pages=(await channel.invokeListMethod<String>('extractPdf',{'path':path}))??[];}
+      if(Platform.isAndroid || Platform.isMacOS){pages=(await channel.invokeListMethod<String>('extractPdf',{'path':path}))??[];}
       else if(Platform.isLinux){
         final process=await Process.run('pdftotext',['-f','1','-l','100','-layout','-enc','UTF-8',path,'-']).timeout(const Duration(seconds:30));
         if(process.exitCode!=0)throw const FormatException('No se pudo leer el PDF. Puede estar protegido o dañado.');

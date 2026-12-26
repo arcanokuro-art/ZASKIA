@@ -60,3 +60,7 @@ La segunda etapa traslada a Rust el recorrido de biblioteca y la fragmentación/
 ## Migración 0.23.0
 
 Ajustes y asistentes: valores predeterminados, validación, perfiles, lectura, persistencia y fusión migrados a Rust; presentación/notificaciones y colas conservadas. Respaldo ZASKIA-2 incluye asistentes y permite restaurarlos sin sobrescribir los existentes, leyendo también ZASKIA-1. Validación de `f3207ca`: Android, Debian, Windows y macOS ARM64/Intel aprobados, 108 pruebas Flutter por trabajo, 33 fixtures ABI en Linux/Android/macOS, inferencia GGUF real en escritorio y agente de archivos Linux. Pruebas, descargas y alcance parcial del respaldo en `VALIDATION_0230.md`. No se declara cerrada la migración completa ni las pruebas físicas, GPU, formatos externos o distribución comercial.
+
+## Continuación 0.24.0 (validación en curso)
+
+Proyectos y adjuntos, historial de tareas y biblioteca del agente pasan a Rust. Se conserva recuperación de tareas interrumpidas sin ejecución automática, permisos por herramienta y habilidades importadas desactivadas. Se añade extracción PDFKit macOS; sus pruebas nativas y compilaciones están pendientes hasta completar CI. Localmente pasan 40 fixtures ABI y cinco pruebas unitarias Rust. La migración sigue parcial: descargas/catálogo persistente, orquestación del agente y transportes Android/Ollama, entre otros, conservan Dart. No se declara soporte universal, GPU, prueba física en 4 GB ni distribución comercial final.

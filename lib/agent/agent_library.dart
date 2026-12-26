@@ -1,7 +1,13 @@
 import '../mcp/mcp_client.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'task_store.dart';
+import '../core/rust_core.dart';
+
+dynamic _agentCall(Map<String, dynamic> request) {
+  try { return RustCore.callSync(request); }
+  on CoreException catch (e) { throw FormatException(e.code); }
+}
+
 
 class AgentSkill {
   const AgentSkill(this.id,this.name,this.instructions,{this.enabled=true});
@@ -9,9 +15,8 @@ class AgentSkill {
   final bool enabled;
   Map<String,dynamic> toJson()=>{'id':id,'name':name,'instructions':instructions,'enabled':enabled};
   factory AgentSkill.parse(Map<String,dynamic> value){
-    if(value.keys.any((k)=>!['id','name','instructions','enabled'].contains(k))||value['id'] is! String||value['name'] is! String||value['instructions'] is! String||value['enabled'] is! bool)throw const FormatException('skill-schema');
+    _agentCall({'op': 'agentLibrary.skill', 'skill': value});
     final skill=AgentSkill(value['id'] as String,value['name'] as String,value['instructions'] as String,enabled:value['enabled'] as bool);
-    if(!RegExp(r'^[a-zA-Z0-9_-]{1,80}$').hasMatch(skill.id)||skill.name.trim().isEmpty||skill.name.length>80||skill.instructions.length>4000)throw const FormatException('skill-limit');
     return skill;
   }
 }
@@ -23,9 +28,9 @@ class AgentSchedule {
   bool enabled;
   Map<String,dynamic> toJson()=>{'id':id,'project':project,'goal':goal,'due':due,'repeatMinutes':repeatMinutes,'enabled':enabled};
   factory AgentSchedule.parse(Map<String,dynamic> d){
+    _agentCall({'op': 'agentLibrary.schedule', 'schedule': d});
     final s=AgentSchedule(id:d['id'] as String,project:d['project'] as String,goal:d['goal'] as String,due:d['due'] as int,
       repeatMinutes:d['repeatMinutes'] as int,enabled:d['enabled'] as bool);
-    if(s.goal.trim().isEmpty||s.goal.length>4000||s.due<0||s.repeatMinutes!=0&&(s.repeatMinutes<15||s.repeatMinutes>10080))throw const FormatException('schedule-limit');
     return s;
   }
 }
@@ -39,39 +44,67 @@ class AgentLibrary {
   final memory=<String,String>{};
   String mcpEndpoint='';
   Future<void> _writes=Future.value();
-  Future<void> load()async{
-    if(!await file.exists())return;
-    if(await file.length()>2*1024*1024)throw const FormatException('library-limit');
-    final data=jsonDecode(await file.readAsString()) as Map;
-    if(data['version']!=1)throw const FormatException('library-version');
-    skills.clear();skills.addAll((data['skills'] as List).take(100).map((s)=>AgentSkill.parse(Map<String,dynamic>.from(s as Map))));
-    schedules.clear();schedules.addAll((data['schedules'] as List? ?? []).take(100).map((s)=>AgentSchedule.parse(Map<String,dynamic>.from(s as Map))));
-    memory.clear();memory.addAll(Map<String,String>.from(data['memory'] as Map? ?? {}));
-    if(memory.length>100||memory.values.any((v)=>v.length>4000))throw const FormatException('memory-limit');
-    mcpEndpoint=data['mcpEndpoint'] as String? ?? '';
-    if(mcpEndpoint.length>2048||skills.map((s)=>s.id).toSet().length!=skills.length)throw const FormatException('library-invalid');
+  Map<String, dynamic> toJson() => {'version': 1,
+    'skills': skills.map((s) => s.toJson()).toList(),
+    'schedules': schedules.map((s) => s.toJson()).toList(),
+    'memory': memory, 'mcpEndpoint': mcpEndpoint};
+
+  void _apply(Map data) {
+    final parsedSkills = (data['skills'] as List)
+      .map((s) => AgentSkill.parse(Map<String,dynamic>.from(s as Map))).toList();
+    final parsedSchedules = (data['schedules'] as List)
+      .map((s) => AgentSchedule.parse(Map<String,dynamic>.from(s as Map))).toList();
+    skills..clear()..addAll(parsedSkills);
+    schedules..clear()..addAll(parsedSchedules);
+    memory..clear()..addAll(Map<String,String>.from(data['memory'] as Map));
+    mcpEndpoint = data['mcpEndpoint'] as String;
   }
-  Future<void> save(){
-    if(mcpEndpoint.length>2048||skills.length>100||schedules.length>100||memory.length>100||memory.values.any((v)=>v.length>4000))throw const FormatException('library-limit');
-    if(mcpEndpoint.isNotEmpty)McpClient.validate(mcpEndpoint);
-    final content=jsonEncode({'version':1,'skills':skills.map((s)=>s.toJson()).toList(),'schedules':schedules.map((s)=>s.toJson()).toList(),'memory':memory,'mcpEndpoint':mcpEndpoint});
-    final write=_writes.then((_)async{await file.parent.create(recursive:true);final tmp=File('${file.path}.tmp');await tmp.writeAsString(content,flush:true);await tmp.rename(file.path);});
-    _writes=write.catchError((Object _){});return write;
+
+  Future<dynamic> _call(Map<String, dynamic> request) async {
+    try { return await RustCore.call(request); }
+    on CoreException catch (e) { throw FormatException(e.code); }
   }
-  Future<void> importSkill(String text)async{
-    if(text.length>16000)throw const FormatException('skill-limit');
-    final data=jsonDecode(text) as Map;
-    if(data['format']!='ZASKIA-SKILL-1')throw const FormatException('skill-format');
-    final skill=AgentSkill.parse(Map<String,dynamic>.from(data['skill'] as Map));
-    final id=TaskStore(Directory('.')).newId();
-    skills.add(AgentSkill(id,skill.name,skill.instructions,enabled:false));
-    await save();
+
+  Future<void> load() async {
+    await _writes;
+    final data = await _call({'op': 'agentLibrary.read', 'path': file.path});
+    if (data != null) _apply(data as Map);
   }
-  String exportSkill(AgentSkill skill)=>jsonEncode({'format':'ZASKIA-SKILL-1','skill':skill.toJson()});
+
+  Future<void> save() {
+    if (mcpEndpoint.isNotEmpty) McpClient.validate(mcpEndpoint);
+    // Snapshot before queuing so later edits cannot mutate an earlier save.
+    final data = _agentCall({'op': 'agentLibrary.validate', 'library': toJson()});
+    final write = _writes.then((_) async {
+      await _call({'op': 'agentLibrary.save', 'path': file.path, 'library': data});
+    });
+    _writes = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> importSkill(String text) async {
+    final skill = AgentSkill.parse(Map<String,dynamic>.from(
+      _agentCall({'op': 'agentLibrary.importSkill', 'text': text}) as Map));
+    skills.add(skill);
+    try { await save(); } catch (_) { skills.remove(skill); rethrow; }
+  }
+
+  String exportSkill(AgentSkill skill) {
+    _agentCall({'op': 'agentLibrary.skill', 'skill': skill.toJson()});
+    return jsonEncode({'format': 'ZASKIA-SKILL-1', 'skill': skill.toJson()});
+  }
+
   /// Called only while the app's agent panel is foreground. No background promise.
-  List<AgentSchedule> takeDue(String project,int now){
-    final due=schedules.where((s)=>s.enabled&&s.project==project&&s.due<=now).take(1).toList();
-    for(final s in due){if(s.repeatMinutes==0){s.enabled=false;}else{s.due=now+s.repeatMinutes*60000;}}
-    return due;
+  List<AgentSchedule> takeDue(String project, int now) {
+    final result = _agentCall({'op': 'agentLibrary.takeDue', 'library': toJson(),
+      'project': project, 'now': now}) as Map;
+    final updated = (result['library'] as Map)['schedules'] as List;
+    // Preserve object identity for callers holding the selected schedule.
+    for (var i=0; i<schedules.length; i++) {
+      schedules[i].due = (updated[i] as Map)['due'] as int;
+      schedules[i].enabled = (updated[i] as Map)['enabled'] as bool;
+    }
+    return (result['due'] as List).map((s) => schedules.firstWhere(
+      (entry) => entry.id == (s as Map)['id'])).toList();
   }
 }
