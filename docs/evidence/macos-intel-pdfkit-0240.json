@@ -1,0 +1,8 @@
+{
+  "decoder": "PDFKit",
+  "actualPdf": true,
+  "pages": 1,
+  "textFound": true,
+  "invalidRejected": true,
+  "oversizeRejected": true
+}

@@ -1,0 +1,52 @@
+{
+  "application": "9ec020c77fbf06ed2c3904d1c16212929dd0954f",
+  "reinforcedTests": "faf8a96bc15067ace8ad8a91f866016b610ac3e9",
+  "changedPaths": [
+    "docs/AGENT_QUICKSTART.md",
+    "docs/RELEASE_PLAN_2027.md",
+    "docs/RUST_MIGRATION.md",
+    "docs/VALIDATION_0240.md",
+    "docs/evidence/agent-native-0240.json",
+    "docs/evidence/native-android-0240.json",
+    "docs/evidence/native-linux-0240.json",
+    "docs/evidence/rust-provider-gguf-0240.json",
+    "docs/evidence/validation-0240.json",
+    "docs/evidence/windows-gguf-0240.json",
+    "tool/test_rust_core.py"
+  ],
+  "noApplicationSourceChanges": true,
+  "unchanged": {
+    "lib": {
+      "applicationRevision": "a5951ee1f8cf0e44fe7aa129d38baf0627e085b4",
+      "testRevision": "a5951ee1f8cf0e44fe7aa129d38baf0627e085b4"
+    },
+    "native": {
+      "applicationRevision": "228383ede7defdd09c0203ab73d9dfe15d69c9e0",
+      "testRevision": "228383ede7defdd09c0203ab73d9dfe15d69c9e0"
+    },
+    ".github/workflows": {
+      "applicationRevision": "82a12b61f05eb4f05f9531d3f68a368ecf492198",
+      "testRevision": "82a12b61f05eb4f05f9531d3f68a368ecf492198"
+    },
+    "pubspec.yaml": {
+      "applicationRevision": "9328787c70cf9b72ec3e4e5319527ab4d0937ffc",
+      "testRevision": "9328787c70cf9b72ec3e4e5319527ab4d0937ffc"
+    },
+    "pubspec.lock": {
+      "applicationRevision": "a473450cfb438962bd658d845b7c062c4376f782",
+      "testRevision": "a473450cfb438962bd658d845b7c062c4376f782"
+    },
+    "assets": {
+      "applicationRevision": "d6cb599373691c554514ffabd4d8c8f337c1d7ef",
+      "testRevision": "d6cb599373691c554514ffabd4d8c8f337c1d7ef"
+    },
+    "packaging": {
+      "applicationRevision": "6db00fdc68e30b01424bd1338ba879b182d034fd",
+      "testRevision": "6db00fdc68e30b01424bd1338ba879b182d034fd"
+    },
+    "tool/configure_macos.py": {
+      "applicationRevision": "77294c3fcac630366af09223df3bc6c6bea849b3",
+      "testRevision": "77294c3fcac630366af09223df3bc6c6bea849b3"
+    }
+  }
+}

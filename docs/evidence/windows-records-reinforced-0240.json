@@ -1,0 +1,16 @@
+{
+  "revision": "faf8a96bc15067ace8ad8a91f866016b610ac3e9",
+  "run": 52004391564,
+  "job": 160791899457,
+  "abiFixtures": 44,
+  "explicitSkips": 0,
+  "previouslyOmittedCasesNowExecuted": 3,
+  "evidence": [
+    "2026-12-26T20:32:41.4756320Z test_library_scan_never_follows_external_links (__main__.CoreTests.test_library_scan_never_follows_external_links) ... ok\r",
+    "2026-12-26T20:32:41.5091533Z test_private_record_rejects_link_and_keeps_external_target (__main__.CoreTests.test_private_record_rejects_link_and_keeps_external_target) ... ok\r",
+    "2026-12-26T20:32:41.5633685Z test_projects_refuse_linked_child_and_linked_json (__main__.CoreTests.test_projects_refuse_linked_child_and_linked_json) ... ok\r",
+    "2026-12-26T20:32:53.1793679Z Ran 44 tests in 11.907s\r",
+    "2026-12-26T20:34:05.6308160Z 🎉 110 tests passed, 1 skipped.\r",
+    "2026-12-26T20:40:58.1802264Z {\"backend\": \"llama.cpp\", \"transport\": \"Rust ABI 1\", \"format\": \"GGUF\", \"realInference\": true, \"outputCharacters\": 68, \"outputSha256\": \"34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89\", \"backendCompletionTokens\": 16, \"processCleanedUp\": true, \"rustOwnedProcessInference\": true, \"nativeOutputCharacters\": 68, \"nativeOutputSha256\": \"34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89\", \"rustOwnedProcessCleanedUp\": true, \"parentDeathCleanup\": true}\r"
+  ]
+}
