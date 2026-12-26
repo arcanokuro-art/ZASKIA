@@ -34,9 +34,11 @@ Las claves del nuevo adaptador solo permanecen en memoria de sesión, en un alma
 
 La cancelación no fuerza la detención del proceso de un servidor externo. Cierra la conexión de ZASKIA; el backend decide cuándo liberar su trabajo/GPU. La UI y el núcleo dejan de aceptar salida de la sesión cancelada. Una conexión TCP inicial puede tardar hasta tres segundos en terminar.
 
-## Lo que aún está en Dart
+## Lo que aún está en Dart (actualizado en 0.24.0)
 
-`ModelRuntime` conserva la fachada de compatibilidad y parte de la coordinación, persistencia y ciclo de vida. El transporte JNI de llama.cpp Android, Ollama, descargas, catálogo persistente, proyectos, asistentes, documentos, configuración y ciclo/herramientas del agente aún tienen implementación Dart. El proceso de escritorio y su transporte ya pertenecen a Rust. Se migrarán en etapas con pruebas de paridad; no se borran ni se sustituyen por interfaces vacías. Los adaptadores nativos de plataforma y llama.cpp C/C++ se conservan.
+`ModelRuntime` mantiene la fachada y parte de la coordinación/ciclo de vida, el transporte JNI de llama.cpp Android y el transporte de Ollama. `DownloadManager` y `ResumableTransfer` conservan cola/HTTP reanudable/verificación; `ModelCatalog` conserva caché persistente e importación. El ciclo del agente, registro/ejecución de herramientas, permisos de carpeta, MCP, terminal aislada y delegación conservan implementación Dart. La compresión y coordinación del respaldo también permanecen en Dart; validación/fusión/remapeo de sus datos del agente son Rust.
+
+Ya pertenecen a Rust: proceso/motor de escritorio, transporte local compatible, inspección/compatibilidad de modelos, descubrimiento de archivos, presupuestos de contexto y protocolo/validación de decisiones, fragmentación/recuperación documental, ajustes, asistentes, persistencia de proyectos/adjuntos/tareas/biblioteca del agente y selección de programación de primer plano. Flutter mantiene presentación, DTO, colas y notificaciones. C/C++ del motor y adaptadores nativos Android/Swift/escritorio siguen siendo integración de plataforma. No se declara terminada la migración completa ni se sustituyen servicios pendientes por fachadas vacías.
 
 El objetivo de uso desde 4 GB se conserva evitando runtimes GPU obligatorios, pesos empaquetados o varios modelos cargados por esta capa. Esto no permite ejecutar cualquier tamaño/formato en 4 GB. No se promete una mejora de velocidad sin un benchmark equivalente.
 

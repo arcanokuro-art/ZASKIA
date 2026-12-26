@@ -39,3 +39,7 @@ También se consultaron [proveedores de ejecución ONNX Runtime](https://onnxrun
 ## Continuación 0.23.0 — 13 de diciembre
 
 Se trasladan ajustes y biblioteca de asistentes a Rust y se incorporan asistentes a los respaldos con restauración optativa/no destructiva, compatibilidad de lectura con ZASKIA-1 y controles ante fallos. Se mantiene el objetivo del 1 de enero; las puertas de dispositivos físicos, RAM, motores externos, licencias y firma/notarización siguen sin darse por cerradas. Los resultados exactos están en VALIDATION_0230.md.
+
+## Continuación 0.24.0 — 26 de diciembre
+
+Se trasladan persistencia de proyectos/adjuntos/tareas y biblioteca del agente a Rust. El respaldo ZASKIA-3 conserva habilidades, memoria, programación e historial con importación optativa, desactivación y remapeo; no transporta autoridades, conexiones MCP ni archivos de carpetas de trabajo. macOS incorpora PDFKit con prueba real del decodificador compartido; las cifras definitivas se documentan al terminar CI en VALIDATION_0240.md. El resto de la migración se enumera actualizado en RUST_MIGRATION.md. Las puertas físicas de RAM, dispositivos/GPU/motores externos y firma/distribución comercial siguen abiertas: no se prometen como terminadas por aprobar una compilación.

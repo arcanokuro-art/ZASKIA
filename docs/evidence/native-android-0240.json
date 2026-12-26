@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "file": "lib/arm64-v8a/libapp.so",
+      "bytes": 7930784,
+      "sha256": "e9acf69581412a41de6f32f0ee212f57b7e7b21c98fb281cd235a2b456a15957"
+    },
+    {
+      "file": "lib/arm64-v8a/libflutter.so",
+      "bytes": 11277384,
+      "sha256": "8f8f295f1b5b757809c393c871cf7644a96d16da70c34a11cf42e929dfb4f52f"
+    },
+    {
+      "file": "lib/arm64-v8a/libggml-base.so",
+      "bytes": 996840,
+      "sha256": "bf932a8803cc8e6a41124294419115fb7a8fe8ce893809a2b6bcc0a27e74dd16"
+    },
+    {
+      "file": "lib/arm64-v8a/libggml-cpu.so",
+      "bytes": 733304,
+      "sha256": "bc5fe03d330f6dbe1f538b85718b44b52f56f92e727eed5ccf292aee4c1db0d7"
+    },
+    {
+      "file": "lib/arm64-v8a/libggml.so",
+      "bytes": 122896,
+      "sha256": "00757c2ad70c2611bc1e96136988bf73e25850e6476a2860b5603d5635d0e316"
+    },
+    {
+      "file": "lib/arm64-v8a/libllama.so",
+      "bytes": 2915128,
+      "sha256": "56176537d3a9e9130175ae8b38107be005390a7ba29f7296745dd737db6586c5"
+    },
+    {
+      "file": "lib/arm64-v8a/libllama_jni.so",
+      "bytes": 45360,
+      "sha256": "422298460919d402482a366b657a8b91abdfeb085b18b447404a9b039e9472fd"
+    },
+    {
+      "file": "lib/arm64-v8a/libomp.so",
+      "bytes": 961440,
+      "sha256": "268e38fc67be1ca5159b04d2ddfc6ded1e417bb1d00ec3e3f8f832f432319cd3"
+    },
+    {
+      "file": "lib/arm64-v8a/libzaskia_search.so",
+      "bytes": 987512,
+      "sha256": "2672d0abfc5b8c94bb8904b59e5fe44dda068c34be386c617e3455e8565e8ed8"
+    },
+    {
+      "file": "META-INF/androidx/annotation/annotation/LICENSE.txt",
+      "bytes": 10175,
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    }
+  ],
+  "scope": [
+    "APK shared libraries and packaged META-INF license/notice entries; Gradle resolution graph collected separately"
+  ],
+  "exclusions": [
+    "Model weights",
+    "Optional user-installed Ollama/ComfyUI environments",
+    "Hardware certification"
+  ],
+  "apkSha256": "d29113e1fce721ba004ccb2f2a84241be088f9b3f6588c650961e5ed3944d96c"
+}
