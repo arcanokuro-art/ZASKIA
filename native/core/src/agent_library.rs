@@ -141,11 +141,25 @@ pub fn validate(v: &Value) -> Result<Value, String> {
     Ok(out)
 }
 pub fn dispatch(v: &Value) -> Result<Value, String> {
-    let _guard = ACCESS
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .map_err(|_| "library_lock_failed")?;
-    match v["op"].as_str().ok_or("missing_op")? {
+    let op = v["op"].as_str().ok_or("missing_op")?;
+    // Pure validation/schedule calls must not wait for a filesystem write on the UI thread.
+    let _guard = if matches!(
+        op,
+        "agentLibrary.read"
+            | "agentLibrary.save"
+            | "agentLibrary.checkpoint"
+            | "agentLibrary.compareSave"
+    ) {
+        Some(
+            ACCESS
+                .get_or_init(|| Mutex::new(()))
+                .lock()
+                .map_err(|_| "library_lock_failed")?,
+        )
+    } else {
+        None
+    };
+    match op {
         "agentLibrary.checkpoint" => {
             let data = persistence::read(Path::new(v["path"].as_str().ok_or("missing_path")?))?;
             if let Some(ref data) = data {
