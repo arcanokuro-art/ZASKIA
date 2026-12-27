@@ -17,6 +17,7 @@ pub mod private_storage;
 mod process_job;
 pub mod providers;
 pub mod records;
+pub mod transfer;
 use serde_json::{json, Value};
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
@@ -26,6 +27,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("transfer.") => transfer::dispatch(&request),
         op if op.starts_with("broker.") => broker::dispatch(&request),
         op if op.starts_with("catalog.") || op.starts_with("downloads.") => {
             private_storage::dispatch(&request)

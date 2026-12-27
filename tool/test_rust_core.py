@@ -19,6 +19,26 @@ class CoreTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
     def call(self, op, **values): return self.core.call(op, **values)
+    def test_transfer_policy_rejects_unsafe_ranges_through_the_production_abi(self):
+        base=dict(status=206,offset=4,expectedSize=8,contentLength=4,range='bytes 4-7/8')
+        self.assertEqual(self.call('transfer.plan',**base),dict(offset=4,total=8))
+        for overrides in [dict(range='bytes 4-8/8'),dict(range='bytes 4-6/8'),
+                          dict(range='bytes 0-7/8'),dict(contentLength=3),
+                          dict(encoding='gzip'),dict(expectedSize=9),dict(offset=-1)]:
+            with self.subTest(overrides=overrides):
+                result=self.core.envelope(dict(op='transfer.plan',**(base|overrides)))
+                self.assertFalse(result['ok'])
+        self.assertEqual(self.call('transfer.validate',sha='AB'*32)['sha'],'ab'*32)
+        for sha in ['', 'g'*64, 4]:
+            self.assertFalse(self.core.envelope(dict(op='transfer.validate',sha=sha))['ok'])
+        # Exact integer comparison beyond floating point precision.
+        total=2**53+3
+        large=base|dict(range=f'bytes 4-{total-1}/{total}',expectedSize=total,
+                        contentLength=total-4)
+        self.assertEqual(self.call('transfer.plan',**large)['total'],total)
+        large['expectedSize']=total-1
+        self.assertFalse(self.core.envelope(dict(op='transfer.plan',**large))['ok'])
+
     def test_project_header_cache_is_bounded_to_headers_and_invalidated_by_writes(self):
         root=str(self.root/'projects')
         p=self.call('projects.create',root=root,name='Before')
