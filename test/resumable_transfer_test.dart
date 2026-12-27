@@ -266,6 +266,45 @@ void main() {
       }
     },
   );
+  test('oversized chunk preserves partial and its original validation error',
+      () async {
+    final root = await Directory.systemTemp.createTemp();
+    addTearDown(() => root.delete(recursive: true));
+    final file = await File('${root.path}/model.part').writeAsString('GGUF');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.statusCode = 206;
+      request.response.headers.set('content-range', 'bytes 4-7/8');
+      request.response.write('more-than-four');
+      await request.response.close();
+    });
+    await expectLater(
+        ResumableTransfer().fetch(
+            Uri.parse('http://127.0.0.1:${server.port}'), file,
+            expectedSize: 8),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', 'Tamaño excedido.')));
+    expect(await file.readAsString(), 'GGUF');
+  });
+  test('file write failures reach the caller without losing the directory',
+      () async {
+    final root = await Directory.systemTemp.createTemp();
+    addTearDown(() => root.delete(recursive: true));
+    final target = await Directory('${root.path}/existing').create();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.write('GGUFdata');
+      await request.response.close();
+    });
+    await expectLater(
+        ResumableTransfer().fetch(
+            Uri.parse('http://127.0.0.1:${server.port}'), File(target.path),
+            expectedSize: 8),
+        throwsA(isA<FileSystemException>()));
+    expect(await target.exists(), true);
+  });
   test(
     'persisted queue restores unfinished files paused and rejects traversal',
     () async {

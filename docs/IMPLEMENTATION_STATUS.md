@@ -89,3 +89,8 @@ Se traslada a Rust la política de tamaño, hash y rangos HTTP. El transporte y 
 ## Continuación 0.29.0 — verificación y presupuestos
 
 Rust calcula las obligaciones de lectura tras escritura, la lista de hashes observados en orden de inserción, el presupuesto compartido y el tamaño del siguiente paso. El bucle Flutter conserva efectos, permisos, temporizadores y notificaciones. Un fallo nativo al registrar un resultado aborta la ejecución. No se transmiten cuerpos de archivos a este registro. Se rechazan cargos negativos y desbordamientos. La validación de la revisión se mantiene en VALIDATION_0290.md; no se declaran terminados los motores multimedia, hardware físico, formatos externos ni toda la migración.
+
+
+## Corrección 0.29.1 — limpieza de transferencia fallida
+
+Una prueba adicional con respuesta chunked mayor que el rango detectó que el segundo cierre del sink podía sustituir el error de tamaño por FileSystemException: File closed. Se preserva la excepción primaria durante limpieza; las escrituras exitosas siguen esperando el cierre y propagando errores de disco. Se añaden regresiones para exceso de cuerpo sin modificación del parcial y destino no escribible. Análisis sin incidencias y 122 pruebas Flutter aprobadas; una neural omitida explícitamente sin pesos/motor. Detalles y compilaciones en VALIDATION_0291.md.

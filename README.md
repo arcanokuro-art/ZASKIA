@@ -1,6 +1,6 @@
-# ZASKIA 0.29.0
+# ZASKIA 0.29.1
 
-Ejecutor local modular con interfaz Flutter y núcleo en migración a Rust. La versión 0.29.0 traslada a Rust las obligaciones de verificación de archivos y los presupuestos del agente; conserva las mejoras de descargas 0.28. [Estado de validación y límites](docs/VALIDATION_0290.md).
+Ejecutor local modular con interfaz Flutter y núcleo en migración a Rust. La versión 0.29.0 traslada a Rust las obligaciones de verificación de archivos y los presupuestos del agente; conserva las mejoras de descargas 0.28. La revisión 0.29.1 conserva el error original al limpiar una descarga fallida. [Estado de validación y límites](docs/VALIDATION_0291.md).
 
 Rust también gestiona biblioteca, recuperación documental BM25, contexto y motor GGUF de escritorio. [Arquitectura y migración pendiente](docs/RUST_MIGRATION.md) · [Preparación del 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). Evidencias anteriores: [0.22.0](docs/VALIDATION_0220.md) y [0.21.0](docs/VALIDATION_0210.md).
 

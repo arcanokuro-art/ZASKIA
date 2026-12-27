@@ -20,8 +20,8 @@ class ResumableTransfer {
       final columns = lines.last.trim().split(RegExp(r'\s+'));
       return columns.length >= 4
           ? int.tryParse(columns[3]) == null
-                ? null
-                : int.parse(columns[3]) * 1024
+              ? null
+              : int.parse(columns[3]) * 1024
           : null;
     } catch (_) {
       return null;
@@ -96,8 +96,8 @@ class ResumableTransfer {
         if (offset > 0)
           request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
         final response = await request.close().timeout(
-          const Duration(seconds: 45),
-        );
+              const Duration(seconds: 45),
+            );
         _checkStopped();
         final plan = _policy({
           'op': 'transfer.plan',
@@ -106,9 +106,8 @@ class ResumableTransfer {
           'status': response.statusCode,
           'range': response.headers.value(HttpHeaders.contentRangeHeader),
           'encoding': response.headers.value(HttpHeaders.contentEncodingHeader),
-          'contentLength': response.contentLength < 0
-              ? null
-              : response.contentLength,
+          'contentLength':
+              response.contentLength < 0 ? null : response.contentLength,
         });
         offset = plan['offset'] as int;
         final total = plan['total'] as int?;
@@ -178,6 +177,9 @@ class ResumableTransfer {
     } finally {
       try {
         await sink?.close();
+      } catch (_) {
+        // Successful writes already await close above. Cleanup after a failed
+        // stream must preserve its original exception, not a second close error.
       } finally {
         client.close(force: true);
         _client = null;
