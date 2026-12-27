@@ -19,6 +19,35 @@ class CoreTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
     def call(self, op, **values): return self.core.call(op, **values)
+    def test_project_header_cache_is_bounded_to_headers_and_invalidated_by_writes(self):
+        root=str(self.root/'projects')
+        p=self.call('projects.create',root=root,name='Before')
+        p['data']={'body':'x'*4100000}
+        self.call('projects.save',root=root,project=p)
+        cold=self.call('projects.summaries',root=root)
+        warm=self.call('projects.summaries',root=root)
+        self.assertEqual(cold['recordReads'],1)
+        self.assertEqual(warm['recordReads'],0)
+        self.assertEqual(warm['metadataCacheHits'],1)
+        self.assertEqual(warm['projects'][0]['data'],{})
+        self.call('projects.configure',root=root,id=p['id'],name='After',options={'locked':True})
+        changed=self.call('projects.summaries',root=root)
+        self.assertEqual(changed['recordReads'],1)
+        self.assertEqual(changed['projects'][0]['name'],'After')
+        # Full reads always verify the current file, even after a warm summary.
+        path=Path(root)/p['id']/'project.json'
+        record=json.loads(path.read_text(encoding='utf-8'));record['options']['locked']=False
+        record['name']='External change';path.write_text(json.dumps(record),encoding='utf-8')
+        fresh=self.call('projects.read',root=root,id=p['id'])
+        self.assertFalse(fresh['options']['locked'])
+        self.assertEqual(len(fresh['data']['body']),4100000)
+        self.assertEqual(self.call('projects.summaries',root=root)['projects'][0]['name'],'External change')
+        path.write_text('{',encoding='utf-8')
+        result=self.call('projects.summaries',root=root)
+        self.assertEqual(result['projects'][0]['loadError'],'record_invalid_json')
+        self.call('projects.remove',root=root,id=p['id'])
+        self.assertEqual(self.call('projects.summaries',root=root)['projects'],[])
+
     def test_projects_native_roundtrip_preserves_options_and_owned_attachment(self):
         root=str(self.root/'projects')
         p=self.call('projects.create',root=root,name='Estudio 日本')

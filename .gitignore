@@ -15,3 +15,5 @@ android/app/*.jks
 /native/core/target/
 
 __pycache__/
+
+/native/pdf_worker/target/

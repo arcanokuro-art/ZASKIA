@@ -2,13 +2,92 @@
 use crate::persistence;
 use serde_json::{json, Value};
 use std::{
+    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 const PROJECT_LIMIT: usize = 32 * 1024 * 1024;
 static OPERATIONS: OnceLock<Mutex<()>> = OnceLock::new();
+
+// UI-only headers; full reads and authorization never consult this cache.
+struct Header {
+    value: Value,
+    size: u64,
+    modified: SystemTime,
+    cached: Instant,
+    bytes: usize,
+}
+static HEADERS: OnceLock<Mutex<HashMap<PathBuf, Header>>> = OnceLock::new();
+fn headers() -> &'static Mutex<HashMap<PathBuf, Header>> {
+    HEADERS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+fn invalidate_header(path: &Path) {
+    if let Ok(mut cache) = headers().lock() {
+        cache.remove(path);
+    }
+}
+fn read_header(path: &Path, id: &str) -> Result<(Option<Value>, bool), String> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((None, false)),
+        Err(_) => return Err("record_unreadable".into()),
+    };
+    if !meta.is_file() || meta.file_type().is_symlink() {
+        return Err("record_not_regular".into());
+    }
+    if meta.len() > PROJECT_LIMIT as u64 {
+        return Err("record_size_limit".into());
+    }
+    let modified = meta.modified().map_err(|_| "record_unreadable")?;
+    {
+        let cache = headers().lock().map_err(|_| "record_lock_failed")?;
+        if let Some(header) = cache.get(path) {
+            if header.size == meta.len()
+                && header.modified == modified
+                && header.cached.elapsed() < Duration::from_secs(30)
+            {
+                return Ok((Some(header.value.clone()), true));
+            }
+        }
+    }
+    let Some(mut value) = persistence::read_limited(path, PROJECT_LIMIT as u64)? else {
+        return Ok((None, false));
+    };
+    validate_project(&value)?;
+    if value["id"] != id {
+        return Err("project_id_mismatch".into());
+    }
+    value["data"] = json!({});
+    if value["options"].is_null() {
+        value["options"] = json!({});
+    }
+    let bytes = serde_json::to_vec(&value)
+        .map_err(|_| "invalid_project")?
+        .len();
+    if bytes <= 64 * 1024 {
+        let mut cache = headers().lock().map_err(|_| "record_lock_failed")?;
+        cache.remove(path);
+        if cache.len() >= 2048
+            || cache.values().map(|h| h.bytes).sum::<usize>() + bytes > 8 * 1024 * 1024
+        {
+            cache.clear();
+        }
+        cache.insert(
+            path.to_path_buf(),
+            Header {
+                value: value.clone(),
+                size: meta.len(),
+                modified,
+                cached: Instant::now(),
+                bytes,
+            },
+        );
+    }
+    Ok((Some(value), false))
+}
+
 fn lock() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     OPERATIONS
         .get_or_init(|| Mutex::new(()))
@@ -91,7 +170,7 @@ pub(crate) fn display(path: &Path) -> Result<String, String> {
         s.into()
     })
 }
-fn project(v: &Value) -> Result<Value, String> {
+fn validate_project(v: &Value) -> Result<(), String> {
     let id = v["id"].as_str().ok_or("invalid_project")?;
     component(id)?;
     if !v["name"].is_string()
@@ -101,6 +180,10 @@ fn project(v: &Value) -> Result<Value, String> {
     {
         return Err("invalid_project".into());
     }
+    Ok(())
+}
+fn project(v: &Value) -> Result<Value, String> {
+    validate_project(v)?;
     let mut p = v.clone();
     if p["options"].is_null() {
         p["options"] = json!({});
@@ -142,6 +225,8 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             let mut unreadable = Vec::new();
             let mut bytes = 0usize;
             let mut count = 0;
+            let mut cache_hits = 0;
+            let mut record_reads = 0;
             for item in fs::read_dir(&root).map_err(|_| "record_unreadable")? {
                 count += 1;
                 if count > 20_000 {
@@ -158,17 +243,24 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 }
                 let result: Result<Option<Value>, String> = (|| {
                     let dir = child(&root, &id)?;
+                    if summaries {
+                        let (value, cached) = read_header(&dir.join("project.json"), &id)?;
+                        if cached {
+                            cache_hits += 1;
+                        } else {
+                            record_reads += 1;
+                        }
+                        return Ok(value);
+                    }
+                    record_reads += 1;
                     let Some(p) =
                         persistence::read_limited(&dir.join("project.json"), PROJECT_LIMIT as u64)?
                     else {
                         return Ok(None);
                     };
-                    let mut p = project(&p)?;
+                    let p = project(&p)?;
                     if p["id"] != id {
                         return Err("project_id_mismatch".into());
-                    }
-                    if summaries {
-                        p["data"] = json!({});
                     }
                     Ok(Some(p))
                 })();
@@ -195,7 +287,9 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                     .cmp(&a["updated"].as_i64())
                     .then(a["id"].as_str().cmp(&b["id"].as_str()))
             });
-            Ok(json!({"projects":projects,"unreadable":unreadable}))
+            Ok(
+                json!({"projects":projects,"unreadable":unreadable,"metadataCacheHits":cache_hits,"recordReads":record_reads}),
+            )
         }
         "projects.read" => {
             let id = v["id"].as_str().ok_or("invalid_record_id")?;
@@ -220,6 +314,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 p["options"] = old["options"].as_object().map_or(json!({}), |m| json!(m));
             }
             persistence::write_limited(&file, &p, PROJECT_LIMIT)?;
+            invalidate_header(&file);
             Ok(json!(true))
         }
         "projects.configure" => {
@@ -237,6 +332,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 p["options"][k] = value.clone();
             }
             persistence::write_limited(&file, &p, PROJECT_LIMIT)?;
+            invalidate_header(&file);
             Ok(json!(true))
         }
         "projects.remove" => {
@@ -248,6 +344,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 let _ = fs::rename(&removed, &dir);
                 return Err("project_remove_failed".into());
             }
+            invalidate_header(&dir.join("project.json"));
             Ok(json!(true))
         }
         "projects.copyAttachment" => {

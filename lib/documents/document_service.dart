@@ -25,6 +25,14 @@ class DocumentService {
     if(ext=='pdf'){
       List<String> pages;
       if(Platform.isAndroid || Platform.isMacOS){pages=(await channel.invokeListMethod<String>('extractPdf',{'path':path}))??[];}
+      else if(Platform.isWindows){
+        final worker=Platform.environment['ZASKIA_PDF_WORKER'] ?? '${File(Platform.resolvedExecutable).parent.path}/zaskia-pdf.exe';
+        try {
+          pages=(await RustCore.call({'op':'documents.pdf','worker':worker,'path':path}) as List).cast<String>();
+        } on CoreException catch (_) {
+          throw const FormatException('No se pudo leer el PDF. Puede estar protegido o dañado.');
+        }
+      }
       else if(Platform.isLinux){
         final process=await Process.run('pdftotext',['-f','1','-l','100','-layout','-enc','UTF-8',path,'-']).timeout(const Duration(seconds:30));
         if(process.exitCode!=0)throw const FormatException('No se pudo leer el PDF. Puede estar protegido o dañado.');

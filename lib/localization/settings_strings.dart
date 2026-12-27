@@ -22,7 +22,7 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter sends the message. Shift+Enter adds a line. You can configure Enter in Conversation."
   },
   "fr": {
-    "No se pudieron recuperar algunas descargas.": "Certaines téléchargements n’ont pas pu être récupérés.",
+    "No se pudieron recuperar algunas descargas.": "Certains téléchargements n’ont pas pu être récupérés.",
     "No se pudo guardar el estado de descargas.": "Impossible d’enregistrer l’état des téléchargements.",
     "Restaurar habilidades e historial del agente": "Restaurer les compétences et l’historique de l’agent",
     "Las habilidades y programaciones se restauran desactivadas.": "Les compétences et programmations sont restaurées désactivées.",

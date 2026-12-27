@@ -62,3 +62,9 @@ Persistencia de proyectos/tareas/biblioteca implementada originalmente con los m
 ## Continuación 0.25.0
 
 Catálogo, cola e historial grande usan implementación original y el grafo Rust anterior, sin nuevos crates ni pesos. La extracción PDF Windows está en desarrollo separado y no se considera incorporada en esta revisión.
+
+## Lector PDF separado 0.26.0
+
+Windows incorpora lopdf 0.48.0, MIT, sin características predeterminadas (sin Rayon ni incrustación de fuentes). El ejecutable separado requiere Rust 1.88; el núcleo conserva 1.85.1. Su Cargo.lock y el inventario del cierre real de dependencias para x86_64-pc-windows-msvc incluyen 62 crates transitivos/de compilación y avisos originales con hashes. La selección se obtiene de cargo metadata --filter-platform, no de excluir licencias por su texto. El auditor predeterminado del núcleo sigue inventariando todos sus paquetes resueltos.
+
+La distribución de alloc-stdlib 0.2.4 no contiene LICENSE. Se recuperó el aviso BSD-3-Clause de la revisión exacta ae42d22078b98549e987d2f03d12df7b984fde47 de dropbox/rust-alloc-no-stdlib. La excepción documentada exige coincidencia de repositorio, .cargo_vcs_info, versión y SHA-256; cualquier otro aviso ausente sigue fallando. Los avisos del toolchain 1.88 se conservan en su nuevo formato, incluidos los avisos de terceros de su distribución; su inclusión no atribuye esas licencias a todo ZASKIA. El flujo Windows incorpora el inventario/avisos al ZIP y vuelve a probar el lector empaquetado con PDF real. No se incluyen pesos, OCR, fuentes nuevas ni motores externos. La revisión comercial global conserva los pendientes anteriores.

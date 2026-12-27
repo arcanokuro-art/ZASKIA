@@ -9,10 +9,13 @@ mod platform {
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
         SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
     };
     pub type Job = OwnedHandle;
     pub fn create() -> Result<Job, String> {
+        create_limited(0)
+    }
+    pub fn create_limited(memory: usize) -> Result<Job, String> {
         // SAFETY: unnamed, non-inheritable handle. OwnedHandle closes it exactly once.
         let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if handle.is_null() {
@@ -21,6 +24,10 @@ mod platform {
         let job = unsafe { OwnedHandle::from_raw_handle(handle) };
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if memory > 0 {
+            info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+            info.ProcessMemoryLimit = memory;
+        }
         let ok = unsafe {
             SetInformationJobObject(
                 handle,
@@ -47,6 +54,9 @@ mod platform {
 mod platform {
     pub struct Job;
     pub fn create() -> Result<Job, String> {
+        Ok(Job)
+    }
+    pub fn create_limited(_: usize) -> Result<Job, String> {
         Ok(Job)
     }
     pub fn attach(_: &Job, _: &std::process::Child) -> Result<(), String> {

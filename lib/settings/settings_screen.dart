@@ -281,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _select('backupHours','Respaldos mientras ZASKIA está abierta',{0:'Desactivados',1:'Cada hora',24:'Cada día',168:'Cada semana'}),
         if(s.get<int>('lastBackup')>0)Text(DateTime.fromMillisecondsSinceEpoch(s.get<int>('lastBackup')).toLocal().toString()),
         _action('Borrar todo el historial',Icons.delete_forever,()async{if(await _confirm('¿Borrar todo el historial?'))await _run(()async{
-          for(final p in await ProjectStore().list()){await ProjectStore().remove(p.id);}if(mounted)Navigator.pop(context,true);
+          for(final p in await ProjectStore().list(includeData:false)){await ProjectStore().remove(p.id);}if(mounted)Navigator.pop(context,true);
         });}),
       ],['backupFolder','backupHours','lastBackup']),
       _section('Mi equipo',[

@@ -1,0 +1,15 @@
+{
+  "realPdf": true,
+  "transport": "Rust ABI / owned Rust worker",
+  "pages": 3,
+  "citationPage": 2,
+  "unicodeText": true,
+  "invalidRejected": true,
+  "oversizeRejected": true,
+  "compressedExpansionRejected": true,
+  "closedOwnerRejected": true,
+  "sourceUnchanged": true,
+  "configuredWorkerMemoryBytes": 268435456,
+  "workerSha256": "186a8c174f55035a0824f5a07c0efdcf8cc5e3618117643f84b9b6ecb7f23c6a",
+  "platform": "linux"
+}

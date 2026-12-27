@@ -16,7 +16,7 @@ class DownloadsScreen extends StatelessWidget {
         if(manager.tasks.isEmpty)Padding(padding:const EdgeInsets.all(24),child:Text(S.t('Sin descargas'))),
         for(final t in manager.tasks.reversed)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(t.name,style:Theme.of(context).textTheme.titleMedium),Text(t.repo),Text(S.t(t.status)),
-          if(!t.finished)LinearProgressIndicator(value:t.progress),
+          if(!t.finished)LinearProgressIndicator(value:t.paused ? (t.progress??0) : t.progress),
           Text('${_size(t.received)}${t.total==null?'':' / ${_size(t.total!)}'} · ${_size(t.bytesPerSecond)}/s'),
           if(t.error.isNotEmpty)SelectableText(t.error),
           if(t.status=='Guardado')SelectableText(t.destination),

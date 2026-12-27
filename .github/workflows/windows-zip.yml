@@ -47,6 +47,20 @@ jobs:
           python tool/audit/rust_inventory.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "ZASKIA_CORE_LIBRARY=$env:GITHUB_WORKSPACE/native/search/target/release/zaskia_search.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build isolated Rust PDF reader and verify real documents
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:RUSTUP_TOOLCHAIN = '1.88.0'
+          cargo build --locked --release --manifest-path native/pdf_worker/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/audit/rust_inventory.py --manifest native/pdf_worker/Cargo.toml --output build/audit/pdf-rust-licenses --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:ZASKIA_PDF_WORKER = "$env:GITHUB_WORKSPACE/native/pdf_worker/target/release/zaskia-pdf.exe"
+          python tool/test_pdf_worker.py $env:ZASKIA_PDF_WORKER
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "ZASKIA_PDF_WORKER=$env:ZASKIA_PDF_WORKER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Resolve dependencies and build Windows app
         shell: pwsh
         run: |
@@ -86,6 +100,12 @@ jobs:
           Copy-Item build/windows-llama-source/vendor/cpp-httplib/LICENSE "$release/llama-third-party-licenses/cpp-httplib-LICENSE"
           Copy-Item THIRD_PARTY_NOTICES.md $release
           Copy-Item build/audit/rust-licenses "$release/rust-licenses" -Recurse
+          Copy-Item native/pdf_worker/target/release/zaskia-pdf.exe $release
+          Copy-Item build/audit/pdf-rust-licenses "$release/pdf-rust-licenses" -Recurse
+          $env:ZASKIA_CORE_LIBRARY = "$env:GITHUB_WORKSPACE/$release/zaskia_search.dll"
+          $env:ZASKIA_PDF_WORKER = "$env:GITHUB_WORKSPACE/$release/zaskia-pdf.exe"
+          python tool/test_pdf_worker.py $env:ZASKIA_PDF_WORKER
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "./$release/llama-server.exe" --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $app = Start-Process "./$release/zaskia.exe" -PassThru
@@ -110,6 +130,8 @@ jobs:
             build/audit/rust-provider-gguf.json
             build/rust-provider-gguf.log
             build/agent-fixture.json
+            build/audit/pdf-worker.json
+            build/audit/pdf-rust-licenses/inventory.json
       - uses: actions/upload-artifact@v4
         with:
           name: ZASKIA-Windows-x64

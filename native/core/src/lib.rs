@@ -9,6 +9,7 @@ pub mod documents;
 pub mod library;
 pub mod models;
 pub mod native_engine;
+pub mod pdf;
 mod persistence;
 pub mod preferences;
 pub mod private_storage;
@@ -58,6 +59,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             json!({"abi":1,"services":["models.inspect","context.build","search.contains","providers.models","providers.start","providers.poll","providers.cancel"]}),
         ),
         "library.scan" => library::scan(&request),
+        "documents.pdf" => pdf::read(&request),
         "documents.words" => documents::words(text("text")?),
         "documents.chunk" => documents::chunk(&request),
         "documents.retrieve" => documents::retrieve(&request),

@@ -68,3 +68,7 @@ Proyectos y adjuntos, historial de tareas y biblioteca del agente pasan a Rust. 
 ## Continuación 0.25.0 (validación en curso)
 
 Catálogo persistente y persistencia/validación de cola se trasladan a Rust. Se añade lectura bajo demanda para historiales de hasta 32 MiB y un ABI privado de almacenamiento acotado, conservando el límite del ABI del agente. Los respaldos no sobrescriben el archivo anterior si una conversación es ilegible. Se corrigen inicialización simultánea y persistencia fallida en la cola. Local: cinco pruebas de núcleo y 49 fixtures ABI aprobados; Flutter y compilaciones de esta revisión pendientes de CI. El transporte HTTPS/reanudación, coordinación del agente y otros servicios aún no están totalmente migrados. No se asigna un nuevo porcentaje sin una lista de aceptación medible.
+
+## Continuación 0.26.0 (validación en curso)
+
+Se implementa PDF Windows con proceso Rust separado y límites de recursos, prueba real de texto español/cita en página 2, rechazo de archivo inválido, entrada excesiva y expansión comprimida; el ZIP incorporará el lector y sus avisos. Se añade caché acotada de encabezados de conversación, con lectura completa/verificación de bloqueo al abrir. Local: cinco pruebas Rust, 50 fixtures ABI y extracción PDF real aprobadas. La comprobación Windows nativa, compilaciones y pruebas Flutter de 0.26 siguen pendientes de CI. Esto no cierra toda la migración ni las puertas físicas/comerciales.
