@@ -13,6 +13,7 @@ pub mod download_transport;
 pub mod library;
 pub mod models;
 pub mod native_engine;
+pub mod ollama;
 pub mod pdf;
 mod persistence;
 pub mod preferences;
@@ -30,6 +31,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("runtime.") => ollama::settings(&request),
+        op if op.starts_with("ollama.") => ollama::dispatch(&request),
         op if op.starts_with("agentRun.") => agent_run::dispatch(&request),
         op if op.starts_with("agentState.") => agent_state::dispatch(&request),
         op if op.starts_with("transfer.") => transfer::dispatch(&request),

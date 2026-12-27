@@ -1,6 +1,7 @@
 import 'local_provider.dart';
+import 'ollama_transport.dart';
+import '../core/rust_core.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -90,7 +91,7 @@ class ModelRuntime {
 
   String address = '';
   String model = '';
-  HttpClient? _generation;
+  OllamaTransport? _generation;
 
   Future<File> _settings() async => _stateFile ?? File(
     '${(await getApplicationSupportDirectory()).path}/runtime.json',
@@ -98,8 +99,9 @@ class ModelRuntime {
 
   Future<void> load() async {
     final file = await _settings();
-    if (!await file.exists()) return;
-    final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    final value=await RustCore.call({'op':'runtime.read','path':file.path});
+    if(value==null)return;
+    final data=Map<String,dynamic>.from(value as Map);
     useLocal = data['useLocal'] as bool? ?? false;
     localPath = data['localPath'] as String? ?? '';
     if (useLocal && !await File(localPath).exists()) {
@@ -139,28 +141,15 @@ class ModelRuntime {
 
   Future<void> save() async {
     final file = await _settings();
-    await file.parent.create(recursive:true);
-    final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(jsonEncode({'address': address, 'model': model, 'useLocal': useLocal, 'localPath': localPath,'providerKind':providerKind}), flush: true);
-    await temporary.rename(file.path);
+    await RustCore.call({'op':'runtime.save','path':file.path,'settings':{
+      'address':address,'model':model,'useLocal':useLocal,'localPath':localPath,'providerKind':providerKind}});
   }
 
   Future<Map<String, dynamic>> request(String endpoint, {String method = 'GET',
       Map<String, dynamic>? body}) async {
     if(usesLocalProvider)throw StateError('Esta operación requiere Ollama.');
     if(!_preferences.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final request = await client.openUrl(method, Uri.parse('$address$endpoint'));
-      request.headers.contentType = ContentType.json;
-      if (body != null) request.write(jsonEncode(body));
-      final response = await request.close().timeout(const Duration(seconds: 45));
-      final text = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 45));
-      if (response.statusCode >= 400) throw HttpException('El motor devolvió ${response.statusCode}.');
-      return text.isEmpty ? {} : jsonDecode(text) as Map<String, dynamic>;
-    } finally {
-      client.close(force: true);
-    }
+    return OllamaTransport().request('$address$endpoint',method:method,body:body);
   }
 
   Future<List<Map<String, dynamic>>> models() async {
@@ -213,30 +202,20 @@ class ModelRuntime {
         schema:body['format'] is Map?Map<String,dynamic>.from(body['format'] as Map):null);
       return;
     }
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    _generation = client;
-    try {
-      final request = await client.postUrl(Uri.parse('$address$endpoint'));
-      request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(body));
-      final response = await request.close().timeout(Duration(seconds:_preferences.get<int>('requestTimeoutSeconds')));
-      if (response.statusCode >= 400) throw HttpException('El motor devolvió ${response.statusCode}.');
-      await for (final line in response.transform(utf8.decoder).transform(const LineSplitter())
-          .timeout(Duration(seconds:_preferences.get<int>('requestTimeoutSeconds')))) {
-        if (line.trim().isEmpty) continue;
-        final data = jsonDecode(line) as Map<String, dynamic>;
-        if (data['error'] != null) throw StateError(data['error'].toString());
-        yield data;
-      }
-    } finally {
-      client.close(force: true);
-      if (identical(_generation, client)) _generation = null;
+    final transport=OllamaTransport();
+    _generation=transport;
+    try{
+      yield* transport.events('$address$endpoint',body:body,
+        requireDone:endpoint=='/api/chat'||endpoint=='/api/generate',
+        timeoutSeconds:settings.get<int>('requestTimeoutSeconds'));
+    }finally{
+      if(identical(_generation,transport))_generation=null;
     }
   }
 
   void stop() {
     _provider?.stop();
-    _generation?.close(force: true);
+    _generation?.stop();
     _cancelLocal = true;
     if (useLocal) _native.stop().catchError((Object e)async {await DiagnosticLog.record('native-stop',e);});
   }

@@ -43,6 +43,8 @@ class TransportTests(unittest.TestCase):
             def do_GET(self):
                 try: action(self)
                 except (ConnectionError, ssl.SSLError): pass
+            do_POST = do_GET
+            do_DELETE = do_GET
         server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         server.daemon_threads = True
         if tls:

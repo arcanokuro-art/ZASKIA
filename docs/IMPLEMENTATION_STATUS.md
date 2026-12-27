@@ -107,3 +107,8 @@ HTTP/HTTPS, rangos, disco, hash y cancelación pasan a Rust. Se mantienen permis
 ## Continuación 0.31.0 — controlador Rust del agente
 
 El bucle de decisiones, protocolo, construcción de contexto/gramática, fases, plazo, límites, parseo, evidencia y observaciones se trasladan a Rust. Flutter conduce inferencia y herramientas, persiste intención antes de efectos y conserva aprobación/cancelación. Sesiones limitadas y liberadas siempre; presupuesto compartido con analista secuencial. Se añaden pruebas nativas de fase/errores/plazo/presupuesto, paridad exacta del prompt y regresiones Flutter de denegación y recuperación. Se corrige detección de ediciones de parciales con igual tamaño/mtime y se respetan los bloqueos obligatorios de Windows en el harness. Pruebas y estado CI en VALIDATION_0310.md.
+
+
+## Continuación 0.32.0 — transporte Ollama y estado privado
+
+Rust gestiona HTTP/TLS, JSON/NDJSON, límites de memoria, plazo absoluto, cancelación y persistencia atómica de opciones de ejecución. Flutter conserva integración de plataforma, autorización de red y la fachada. Se añaden diez regresiones HTTP/TLS/estado y dos pruebas Flutter de chat truncado y cancelación antes de cabeceras con reutilización posterior. Local: 127 pruebas Flutter, una neural omitida explícitamente sin motor/pesos; análisis sin incidencias. CI y procedencia se registran en VALIDATION_0320.md. No se declara validado un Ollama externo real con pesos por usar un servidor HTTP controlado en fixtures.
