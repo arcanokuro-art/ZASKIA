@@ -6,6 +6,8 @@ on:
     paths-ignore: ['docs/**', '*.md']
 permissions:
   contents: read
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
 concurrency:
   group: zaskia-macos-${{ github.ref }}
   cancel-in-progress: true
@@ -48,6 +50,7 @@ jobs:
           python3 tool/audit/rust_inventory.py
           echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" >> "$GITHUB_ENV"
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_rust_core.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_download_transport.py
       - name: Analyze test and build Flutter
         run: |
           set -euo pipefail
@@ -56,13 +59,20 @@ jobs:
           flutter test
           flutter build macos --release --no-pub --config-only
           xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -derivedDataPath build/macos-derived ARCHS=${{ matrix.arch }} ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES build
+      - uses: actions/cache/restore@v4
+        id: cpu-engine-cache
+        with:
+          path: build/llama/bin/llama-server
+          key: llama-b1b770d9-${{ matrix.runner }}-${{ matrix.arch }}-cpu-accelerate-macos11-v1
       - name: Build pinned CPU engine and parent-lifetime wrapper
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v1.0.0 https://github.com/ggml-org/llama.cpp.git build/llama-source
           test "$(git -C build/llama-source rev-parse HEAD)" = b1b770d90d94cad9e9ea5b993bdbc383a522fb28
-          cmake -S build/llama-source -B build/llama -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_ACCELERATE=ON -DGGML_OPENMP=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
-          cmake --build build/llama --target llama-server --parallel 2
+          if [[ '${{ steps.cpu-engine-cache.outputs.cache-hit }}' != 'true' ]]; then
+            cmake -S build/llama-source -B build/llama -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_ACCELERATE=ON -DGGML_OPENMP=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+            cmake --build build/llama --target llama-server --parallel 2
+          fi
           clang -Wall -Wextra -Werror -O2 packaging/macos/engine_host.c -o build/llama/bin/zaskia-engine
       - name: Stage signed development bundle and real GGUF test
         run: |
@@ -95,6 +105,11 @@ jobs:
           mkdir -p build/macos-package
           ditto -c -k --sequesterRsrc --keepParent "$app" build/macos-package/ZASKIA-macos-${{ matrix.arch }}.zip
           shasum -a 256 build/macos-package/*.zip > build/macos-package/SHA256SUMS
+      - uses: actions/cache/save@v4
+        if: success() && steps.cpu-engine-cache.outputs.cache-hit != 'true'
+        with:
+          path: build/llama/bin/llama-server
+          key: llama-b1b770d9-${{ matrix.runner }}-${{ matrix.arch }}-cpu-accelerate-macos11-v1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

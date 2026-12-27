@@ -7,6 +7,8 @@ on:
   push:
     branches: [codex/chat-agent-integration, codex/zaskia-workspace-rust-windows]
     paths-ignore: ['docs/**', '*.md']
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
 concurrency:
   group: zaskia-windows-${{ github.ref }}
   cancel-in-progress: true
@@ -43,6 +45,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:ZASKIA_CORE_LIBRARY = "$env:GITHUB_WORKSPACE/native/search/target/release/zaskia_search.dll"
           python tool/test_rust_core.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/test_download_transport.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tool/audit/rust_inventory.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

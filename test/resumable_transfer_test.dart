@@ -305,6 +305,47 @@ void main() {
         throwsA(isA<FileSystemException>()));
     expect(await target.exists(), true);
   });
+  test('throwing progress releases the native writer before retry', () async {
+    final root = await Directory.systemTemp.createTemp();
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/model.part');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final release = Completer<void>();
+    var first = true;
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
+      await server.close(force: true);
+    });
+    server.listen((request) async {
+      try {
+        if (first) {
+          first = false;
+          request.response.bufferOutput = false;
+          request.response.contentLength = 8;
+          request.response.write('GGUF');
+          await request.response.flush();
+          await release.future;
+          request.response.write('data');
+        } else {
+          request.response.statusCode = 206;
+          request.response.headers.set('content-range', 'bytes 4-7/8');
+          request.response.write('data');
+        }
+        await request.response.close();
+      } on IOException catch (_) {}
+    });
+    final url = Uri.parse('http://127.0.0.1:${server.port}');
+    final transfer = ResumableTransfer();
+    await expectLater(
+        transfer.fetch(url, file, expectedSize: 8, progress: (n, total) {
+          if (n >= 4) throw StateError('progress callback');
+        }),
+        throwsStateError);
+    expect(await file.readAsString(), 'GGUF');
+    await transfer.fetch(url, file, expectedSize: 8, gguf: true);
+    expect(await file.readAsString(), 'GGUFdata');
+    release.complete();
+  });
   test(
     'persisted queue restores unfinished files paused and rejects traversal',
     () async {

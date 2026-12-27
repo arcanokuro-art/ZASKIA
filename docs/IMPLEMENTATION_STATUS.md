@@ -97,3 +97,8 @@ Una prueba adicional con respuesta chunked mayor que el rango detectó que el se
 
 
 La revisión 0.29.1 (3abb715) aprobó Android, Debian, Windows y macOS Apple Silicon/Intel. Se comprobaron GGUF real en escritorios, agente Linux con archivos y lectores PDF Windows/macOS. Paquetes y procedencia en VALIDATION_0291.md y evidence/validation-0291.json. Se mantienen abiertos los pendientes físicos, de motores y de migración completa.
+
+
+## Continuación 0.30.0 — transporte de descargas
+
+HTTP/HTTPS, rangos, disco, hash y cancelación pasan a Rust. Se mantienen permisos de red existentes y fachadas de progreso. Hay bloqueos de archivo, validación TLS y comprobación periódica de espacio; una excepción del callback espera al escritor antes de devolver el control. Local: 13 regresiones por ABI, 123 pruebas Flutter con una neural omitida sin pesos y 55 fixtures ABI previos. Compilaciones e inferencia HTTPS real de esta revisión en curso; detalles y límites en VALIDATION_0300.md.

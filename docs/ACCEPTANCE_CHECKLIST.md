@@ -5,7 +5,7 @@ No se usa el anterior 70 % como medición de código, funcionalidades o preparac
 | Entregable | Estado / evidencia | Pendiente para declararlo cerrado |
 |---|---|---|
 | Núcleo de modelos, catálogo, ajustes, asistentes, proyectos, tareas y biblioteca del agente en Rust | Implementado; pruebas ABI, datos existentes y compilaciones CI | Lectura/importación mediante APIs de plataforma continúa en Dart |
-| Cola persistente de descargas en Rust | Implementada 0.25; validación, escrituras atómicas y recuperación pausada | Política de rangos/SHA en Rust 0.28; HTTP, hash e IO de transferencia aún en Dart |
+| Cola persistente de descargas en Rust | Implementada 0.25; validación, escrituras atómicas y recuperación pausada | HTTP/HTTPS, reanudación, SHA y escritura en Rust 0.30; coordinación/publicación y pruebas físicas pendientes |
 | Conversaciones grandes y lista fluida | Hasta 32 MiB, carga al abrir, caché de encabezados 0.26 | Prueba física de grandes bibliotecas en equipos modestos |
 | Chat + Agent | GGUF y escritura/lectura real Linux comprobados en CI | FIFO, obligaciones de verificación y presupuestos en Rust (0.27/0.29); bucle, permisos/herramientas y MCP aún mantienen coordinación Dart |
 | Documentos con citas | Fragmentación/BM25 Rust; PDF Android/Linux/macOS; lector Windows 0.26 | Windows 0.27 aprobado con PDF real; interacción física pendiente, OCR fuera del alcance actual |

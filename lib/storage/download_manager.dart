@@ -136,7 +136,7 @@ class DownloadManager extends ChangeNotifier {
       await transfer.fetch(Uri.https('huggingface.co','/${t.repo}/resolve/${t.revision}/${t.name}'),partial,
         expectedSize:(t.metadata['size'] as num? ?? lfs?['size'] as num?)?.toInt(),
         sha:lfs?['sha256'] as String?,gguf:t.name.toLowerCase().endsWith('.gguf'),
-        progress:(n,total){t.received=n;t.total=total;t.progress=total==null?null:n/total;
+        progress:(n,total){t.received=n;t.total=total;t.progress=total==null||total==0?null:(n/total).clamp(0.0,1.0).toDouble();
           final now=DateTime.now();final ms=now.difference(last).inMilliseconds;
           if(ms>=300){t.bytesPerSecond=((n-prior)*1000/ms).clamp(0,double.infinity).toDouble();prior=n;last=now;_notify();}});
       if(t.cancelled||t.paused)return;

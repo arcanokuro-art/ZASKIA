@@ -8,6 +8,7 @@ pub mod broker;
 pub mod compatibility;
 pub mod context;
 pub mod documents;
+pub mod download_transport;
 pub mod library;
 pub mod models;
 pub mod native_engine;

@@ -1,2 +1,3 @@
 # Preserve exact upstream notice bytes: the audit verifies their SHA-256.
 licenses/rust-overrides/*.LICENSE -text
+licenses/rust-overrides/*.AUTHORS -text

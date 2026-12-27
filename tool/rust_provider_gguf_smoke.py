@@ -10,6 +10,7 @@ import socket
 import sys
 import queue
 import threading
+import tempfile
 import subprocess
 import time
 from rust_core_client import Core
@@ -21,6 +22,25 @@ model=Path(args.model).resolve()
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 report={'backend':'llama.cpp','transport':'Rust ABI 1','format':'GGUF','realInference':False}
 core=Core()
+# Keep the download runtime alive in this same process before spawning the
+# model engine, as happens after downloading a model in the application.
+with tempfile.TemporaryDirectory(prefix='zaskia-download-runtime-') as root:
+    probe=Path(root).resolve()/'ready.part';probe.write_bytes(b'GGUF')
+    ident=core.call('transfer.start',url='https://127.0.0.1:1',path=str(probe),
+                    expectedSize=4,sha=hashlib.sha256(b'GGUF').hexdigest(),gguf=True)['id']
+    deadline=time.monotonic()+10
+    try:
+        while True:
+            state=core.call('transfer.poll',id=ident)
+            if state['done']:
+                assert state['phase']=='completed',state
+                break
+            if time.monotonic()>deadline:raise TimeoutError('download runtime did not initialize')
+            time.sleep(.01)
+    finally:
+        core.call('transfer.cancel',id=ident)
+        if core.call('transfer.poll',id=ident)['done']:core.call('transfer.release',id=ident)
+report['nativeDownloadRuntimeInitializedBeforeInference']=True
 profile={'provider':'openai_local','address':f'http://127.0.0.1:{port}/v1','allowLocalHttp':True}
 log=Path('build/rust-provider-gguf.log');log.parent.mkdir(parents=True,exist_ok=True)
 with log.open('w') as output:

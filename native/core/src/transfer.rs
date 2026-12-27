@@ -1,4 +1,4 @@
-//! Pure download policy. HTTP/TLS and file streams remain platform adapters.
+//! Download policy and dispatch to the owned native streaming transport.
 use serde_json::{json, Value};
 
 // Dart's native int and file offsets are signed 64-bit, including over the ABI.
@@ -43,6 +43,10 @@ pub fn dispatch(request: &Value) -> Result<Value, String> {
             Ok(json!({"sha":sha}))
         }
         Some("transfer.plan") => plan(request),
+        Some(
+            "transfer.start" | "transfer.poll" | "transfer.cancel" | "transfer.release"
+            | "transfer.freeSpace",
+        ) => crate::download_transport::dispatch(request),
         _ => Err("unknown_operation".into()),
     }
 }

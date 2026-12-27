@@ -5,6 +5,8 @@ on:
     branches: [codex/chat-agent-integration]
 permissions:
   contents: read
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
 concurrency:
   group: chat-agent-audit
   cancel-in-progress: true
@@ -36,6 +38,7 @@ jobs:
           python3 tool/audit/rust_inventory.py
           echo "ZASKIA_CORE_LIBRARY=$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" >> "$GITHUB_ENV"
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_rust_core.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_download_transport.py
       - name: Baseline and integration checks
         run: |
           set -o pipefail
