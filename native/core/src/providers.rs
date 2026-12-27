@@ -595,6 +595,14 @@ pub fn cancel(v: &Value) -> Result<Value, String> {
     Ok(json!({"cancelled":true}))
 }
 
+pub fn busy() -> bool {
+    active().lock().unwrap().is_some()
+}
+
+pub fn diagnostics() -> Value {
+    json!({"interruptedReads":INTERRUPTED_READS.load(Ordering::Relaxed)})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -615,12 +623,4 @@ mod tests {
             assert!(Endpoint::parse(s).is_ok());
         }
     }
-}
-
-pub fn busy() -> bool {
-    active().lock().unwrap().is_some()
-}
-
-pub fn diagnostics() -> Value {
-    json!({"interruptedReads":INTERRUPTED_READS.load(Ordering::Relaxed)})
 }

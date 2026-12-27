@@ -102,3 +102,8 @@ La revisión 0.29.1 (3abb715) aprobó Android, Debian, Windows y macOS Apple Sil
 ## Continuación 0.30.0 — transporte de descargas
 
 HTTP/HTTPS, rangos, disco, hash y cancelación pasan a Rust. Se mantienen permisos de red existentes y fachadas de progreso. Hay bloqueos de archivo, validación TLS y comprobación periódica de espacio; una excepción del callback espera al escritor antes de devolver el control. Local: 13 regresiones por ABI, 123 pruebas Flutter con una neural omitida sin pesos y 55 fixtures ABI previos. Compilaciones e inferencia HTTPS real de esta revisión en curso; detalles y límites en VALIDATION_0300.md.
+
+
+## Continuación 0.31.0 — controlador Rust del agente
+
+El bucle de decisiones, protocolo, construcción de contexto/gramática, fases, plazo, límites, parseo, evidencia y observaciones se trasladan a Rust. Flutter conduce inferencia y herramientas, persiste intención antes de efectos y conserva aprobación/cancelación. Sesiones limitadas y liberadas siempre; presupuesto compartido con analista secuencial. Se añaden pruebas nativas de fase/errores/plazo/presupuesto, paridad exacta del prompt y regresiones Flutter de denegación y recuperación. Se corrige detección de ediciones de parciales con igual tamaño/mtime y se respetan los bloqueos obligatorios de Windows en el harness. Pruebas y estado CI en VALIDATION_0310.md.

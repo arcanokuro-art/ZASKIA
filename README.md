@@ -1,6 +1,6 @@
-# ZASKIA 0.30.0
+# ZASKIA 0.31.0
 
-Ejecutor local modular con interfaz Flutter y núcleo Rust. La versión 0.30.0 traslada HTTP/HTTPS, reanudación, archivos, SHA-256 y cancelación de descargas a Rust; Flutter mantiene la presentación del progreso. [Validación y límites](docs/VALIDATION_0300.md).
+Ejecutor local modular con interfaz Flutter y núcleo Rust. La versión 0.31.0 traslada el controlador del agente a Rust: protocolo, contexto, decisiones, límites, evidencias y obligaciones de verificación. Conserva las solicitudes de permiso y los adaptadores de plataforma. Las descargas HTTP/HTTPS también son nativas. [Validación y límites](docs/VALIDATION_0310.md).
 
 Rust también gestiona biblioteca, recuperación documental BM25, contexto y motor GGUF de escritorio. [Arquitectura y migración pendiente](docs/RUST_MIGRATION.md) · [Preparación del 1 de enero de 2027](docs/RELEASE_PLAN_2027.md). Evidencias anteriores: [0.22.0](docs/VALIDATION_0220.md) y [0.21.0](docs/VALIDATION_0210.md).
 

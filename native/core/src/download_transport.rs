@@ -332,6 +332,23 @@ fn start(request: &Value) -> Result<Value, String> {
     Ok(json!({"id":id}))
 }
 
+// Compare content as well as metadata: NTFS timestamps can be cached/coarse,
+// and another writer can deliberately preserve mtime. Bounded-memory, cancellable.
+fn fingerprint(job: &Job, file: &mut File) -> Result<[u8; 32], String> {
+    io(file.seek(SeekFrom::Start(0)))?;
+    let mut digest = Sha256::new();
+    let mut buffer = [0u8; BLOCK];
+    loop {
+        job.check()?;
+        let read = io(file.read(&mut buffer))?;
+        if read == 0 {
+            break;
+        }
+        digest.update(&buffer[..read]);
+    }
+    Ok(digest.finalize().into())
+}
+
 async fn run(job: &Job, input: Input) -> Result<(), String> {
     job.check()?;
     let metadata = regular_metadata(&job.path)?;
@@ -343,6 +360,13 @@ async fn run(job: &Job, input: Input) -> Result<(), String> {
     };
     let existing = metadata.as_ref().map(fs::Metadata::len).unwrap_or(0);
     let complete = metadata.is_some() && input.expected == Some(existing);
+    // Release this shared lock before HTTP so cancellation remains responsive and
+    // independent edits remain possible; recheck under the exclusive lock below.
+    let baseline_hash = if !complete && metadata.is_some() {
+        Some(fingerprint(job, &mut open_file(&job.path, false, false)?)?)
+    } else {
+        None
+    };
     let mut file;
     if complete {
         file = open_file(&job.path, false, false)?;
@@ -434,6 +458,11 @@ async fn run(job: &Job, input: Input) -> Result<(), String> {
         // Do not overwrite a partial modified independently while HTTP was pending.
         if !unchanged(metadata.as_ref(), &io(file.metadata())?) {
             return Err("transfer_conflict".into());
+        }
+        if let Some(expected) = baseline_hash {
+            if fingerprint(job, &mut file)? != expected {
+                return Err("transfer_conflict".into());
+            }
         }
         if offset == 0 {
             io(file.set_len(0))?;

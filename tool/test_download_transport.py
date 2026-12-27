@@ -42,7 +42,7 @@ class TransportTests(unittest.TestCase):
             def log_message(self, *args): pass
             def do_GET(self):
                 try: action(self)
-                except (BrokenPipeError, ConnectionResetError, ssl.SSLError): pass
+                except (ConnectionError, ssl.SSLError): pass
         server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         server.daemon_threads = True
         if tls:
@@ -195,8 +195,9 @@ class TransportTests(unittest.TestCase):
         def second(r):self.body(r,b'56789abc',206,Content_Range='bytes 8-15/16')
         other=self.start(self.server(second),alias,expectedSize=16)
         self.assertEqual(self.wait(other)['error'],'transfer_busy')
-        self.assertEqual(file.read_bytes(),b'GGUF1234')
+        # Windows mandatory byte locks prohibit independent reads while active.
         self.core.call('transfer.cancel',id=ident);self.wait(ident)
+        self.assertEqual(file.read_bytes(),b'GGUF1234')
 
     def test_same_size_edit_or_replacement_during_headers_is_not_overwritten(self):
         for replacement in [False,True]:
@@ -213,7 +214,10 @@ class TransportTests(unittest.TestCase):
                     other=self.root/'replacement';other.write_bytes(b'EDIT')
                     os.utime(other,ns=(before.st_atime_ns,before.st_mtime_ns))
                     os.replace(other,file)
-                else:file.write_bytes(b'EDIT')
+                else:
+                    file.write_bytes(b'EDIT')
+                    # Equal size and preserved timestamp must still detect an edit.
+                    os.utime(file,ns=(before.st_atime_ns,before.st_mtime_ns))
                 release.set()
                 self.assertEqual(self.wait(ident)['error'],'transfer_conflict')
                 self.assertEqual(file.read_bytes(),b'EDIT')

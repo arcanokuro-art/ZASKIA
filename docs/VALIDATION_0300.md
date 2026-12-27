@@ -25,3 +25,8 @@ macOS podrá reutilizar el servidor CPU de fuente fijada por sistema/arquitectur
 ## Pendientes
 
 `DownloadManager` mantiene coordinación/publicación; el bucle y herramientas/permisos/MCP del agente, transportes Android/Ollama y compresión/coordinación del respaldo siguen sus implementaciones existentes. No se certifican dispositivos físicos de 4 GB, todos los formatos, GPU/NPU, motores multimedia completos, firma/notarización Apple ni distribución comercial. No se incluyen pesos del fixture en los paquetes.
+
+
+## Resultado CI de esta revisión
+
+Android (52185570597) y Debian (52185570617) aprobaron para d74f0ec. Windows (52185570581) detectó dos diferencias reales: la detección por metadatos no observó una edición de igual tamaño y el harness intentó leer un archivo bajo un bloqueo exclusivo obligatorio. Se corrigen en 0.31 con comparación de contenido antes de escribir y comprobación del archivo tras cancelar/liberar. No se registra 0.30 como una matriz aprobada; el resultado de macOS se conserva en el historial del flujo.

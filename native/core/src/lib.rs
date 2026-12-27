@@ -2,6 +2,7 @@
 pub mod agent_archive;
 pub mod agent_library;
 pub mod agent_protocol;
+pub mod agent_run;
 pub mod agent_state;
 pub mod assistants;
 pub mod broker;
@@ -29,6 +30,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("agentRun.") => agent_run::dispatch(&request),
         op if op.starts_with("agentState.") => agent_state::dispatch(&request),
         op if op.starts_with("transfer.") => transfer::dispatch(&request),
         op if op.starts_with("broker.") => broker::dispatch(&request),
