@@ -1,0 +1,17 @@
+{
+  "applicationCodeCommit": "1c1185796b5b8b7629454d8164cd046431d4da2b",
+  "verifiedCommit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce",
+  "commitsAhead": 2,
+  "changedFiles": [
+    {
+      "path": ".gitattributes",
+      "status": "added"
+    },
+    {
+      "path": ".github/workflows/android-apk.yml",
+      "status": "modified"
+    }
+  ],
+  "applicationSourceChanged": false,
+  "scope": "Application source unchanged; CI host dependency and exact license checkout format changed."
+}
