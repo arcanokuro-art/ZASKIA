@@ -94,3 +94,6 @@ Rust calcula las obligaciones de lectura tras escritura, la lista de hashes obse
 ## Corrección 0.29.1 — limpieza de transferencia fallida
 
 Una prueba adicional con respuesta chunked mayor que el rango detectó que el segundo cierre del sink podía sustituir el error de tamaño por FileSystemException: File closed. Se preserva la excepción primaria durante limpieza; las escrituras exitosas siguen esperando el cierre y propagando errores de disco. Se añaden regresiones para exceso de cuerpo sin modificación del parcial y destino no escribible. Análisis sin incidencias y 122 pruebas Flutter aprobadas; una neural omitida explícitamente sin pesos/motor. Detalles y compilaciones en VALIDATION_0291.md.
+
+
+La revisión 0.29.1 (3abb715) aprobó Android, Debian, Windows y macOS Apple Silicon/Intel. Se comprobaron GGUF real en escritorios, agente Linux con archivos y lectores PDF Windows/macOS. Paquetes y procedencia en VALIDATION_0291.md y evidence/validation-0291.json. Se mantienen abiertos los pendientes físicos, de motores y de migración completa.

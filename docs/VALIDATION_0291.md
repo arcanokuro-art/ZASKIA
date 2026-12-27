@@ -15,7 +15,21 @@ Dos regresiones usan servidores HTTP locales reales: el cuerpo chunked excesivo 
 - El núcleo Rust no cambia respecto de 0.29: 12 pruebas del núcleo y 55 fixtures ABI aprobados, Clippy sin advertencias y biblioteca de producción reconstruida.
 - Versionado 0.29.1+45 para distinguir el APK y los paquetes de la revisión anterior.
 
-Las compilaciones de esta revisión se registrarán cuando terminen. Los paquetes de commits anteriores no incluyen esta corrección.
+## Matriz aprobada
+
+Código verificado: 3abb715a5df53079ba38c4844f671a83661550e0. Los informes posteriores no cambian el código de aplicación.
+
+| Destino | Ejecución aprobada | Paquete |
+|---|---|---|
+| Debian amd64 | [52136165802](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165802) | [DEB](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165802/artifacts/17986807451) |
+| Android ARM64 | [52136165803](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165803) | [APK firmado](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165803/artifacts/17987286776) |
+| Windows x64 | [52136165834](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165834) | [Portable](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165834/artifacts/17987431549) |
+| macOS Apple Silicon | [52136165897](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165897) | [Bundle ARM64](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165897/artifacts/17986963758) |
+| macOS Intel | [52136165897](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165897) | [Bundle Intel](https://github.com/arcanokuro-art/ZASKIA/actions/runs/52136165897/artifacts/17986624309) |
+
+Se verificaron inferencia GGUF real y cierre de procesos en escritorios, tarea real de agente con archivos en Linux, lector PDF Windows también empaquetado y PDFKit real en ambos macOS. Apple conserva firma ad hoc: el test de motor por ABI antes de la firma heredada y el arranque del bundle firmado son pruebas separadas; no certifican toda la interacción con modelos elegidos desde la aplicación sandboxed.
+
+IDs, SHA-256 de los ZIP de Actions, pasos aprobados y reportes nativos están en evidence/validation-0291.json. Los hashes del ZIP no son los de los ejecutables internos. Los artefactos pueden requerir acceso al repositorio y caducan según su retención. Los paquetes de revisiones anteriores no incluyen esta corrección.
 
 ## Pendientes
 

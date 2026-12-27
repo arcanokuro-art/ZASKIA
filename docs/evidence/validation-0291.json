@@ -1,0 +1,296 @@
+{
+  "version": "0.29.1+45",
+  "sourceCommit": "3abb715a5df53079ba38c4844f671a83661550e0",
+  "scope": "Recorded from completed GitHub Actions jobs, artifact metadata and decoded job logs. Physical-device tests remain open.",
+  "localValidation": {
+    "flutterPassed": 122,
+    "neuralSkipped": 1,
+    "coreRustPassed": 12,
+    "abiFixturesPassed": 55,
+    "analyzer": "passed",
+    "clippy": "passed",
+    "lockedDependencies": true
+  },
+  "matrix": [
+    {
+      "platform": "Debian amd64",
+      "run": 52136165802,
+      "job": 161214214346,
+      "result": "success",
+      "artifact": {
+        "id": 17986807451,
+        "name": "ZASKIA-Debian-amd64",
+        "sizeBytes": 22717820,
+        "archiveSha256": "sha256:8b67e5567c9415e249076344b64d0601badc59c6499a667a00cc6f18c1e13c19",
+        "scope": "SHA-256 of Actions ZIP archive; not the internal installer hash"
+      },
+      "verifiedSteps": [
+        "Set up job",
+        "Initialize containers",
+        "Install Debian build dependencies",
+        "Run actions/checkout@v4",
+        "Run subosito/flutter-action@v2",
+        "Generate Linux desktop runner",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build Rust application services for host tests",
+        "Analyze and test",
+        "Build Linux application",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build and test Rust search",
+        "Run actions/cache/restore@v4",
+        "Fetch pinned engine source and licenses",
+        "Package and validate installation",
+        "Verify native minimize restore drag fullscreen resize and close",
+        "Capture installed workspace in light, dark and tablet layouts",
+        "Run actions/upload-artifact@v4",
+        "Verify real GGUF inference and cleanup",
+        "Record native artifact inventory",
+        "Run actions/upload-artifact@v4",
+        "Verify real local agent file task",
+        "Run actions/upload-artifact@v4",
+        "Run actions/upload-artifact@v4",
+        "Post Run subosito/flutter-action@v2",
+        "Post Run actions/checkout@v4",
+        "Stop containers",
+        "Complete job"
+      ]
+    },
+    {
+      "platform": "Android ARM64",
+      "run": 52136165803,
+      "job": 161214261591,
+      "result": "success",
+      "artifact": {
+        "id": 17987286776,
+        "name": "ZASKIA-APK",
+        "sizeBytes": 24601020,
+        "archiveSha256": "sha256:cf29a0482a92f12f5208054b1d4f59bf80235d3f2686fd475e7d05179e5fb2aa",
+        "scope": "SHA-256 of Actions ZIP archive; not the internal installer hash"
+      },
+      "verifiedSteps": [
+        "Set up job",
+        "Run actions/checkout@v4",
+        "Run actions/setup-java@v4",
+        "Run subosito/flutter-action@v2",
+        "Generate Android Flutter scaffold",
+        "Resolve dependencies",
+        "Configure portable Android ARM64 CPU",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build Rust application services for host tests",
+        "Install host PDF test dependency",
+        "Analyze Dart code",
+        "Test chat interface",
+        "Configure persistent APK signing",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build Rust search for Android ARM64",
+        "Build signed release APK",
+        "Verify signed APK",
+        "Record native artifact inventory",
+        "Run actions/upload-artifact@v4",
+        "Upload APK artifact",
+        "Post Run subosito/flutter-action@v2",
+        "Post Run actions/setup-java@v4",
+        "Post Run actions/checkout@v4",
+        "Complete job"
+      ]
+    },
+    {
+      "platform": "Windows x64",
+      "run": 52136165834,
+      "job": 161214184916,
+      "result": "success",
+      "artifact": {
+        "id": 17987431549,
+        "name": "ZASKIA-Windows-x64",
+        "sizeBytes": 20804534,
+        "archiveSha256": "sha256:5b5ef71f0514f48982ebe3c2e890b512d2c3f182737f5d40479a89e58bb9a6f3",
+        "scope": "SHA-256 of Actions ZIP archive; not the internal installer hash"
+      },
+      "verifiedSteps": [
+        "Set up job",
+        "Run actions/checkout@v4",
+        "Run subosito/flutter-action@v2",
+        "Generate Windows Flutter scaffold",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build and test Rust search",
+        "Build isolated Rust PDF reader and verify real documents",
+        "Resolve dependencies and build Windows app",
+        "Build pinned CPU inference engine",
+        "Stage application and smoke-test executables",
+        "Verify real GGUF through Rust and Windows process lifetime",
+        "Run actions/upload-artifact@v4",
+        "Run actions/upload-artifact@v4",
+        "Post Run subosito/flutter-action@v2",
+        "Post Run actions/checkout@v4",
+        "Complete job"
+      ]
+    },
+    {
+      "platform": "macOS Apple Silicon",
+      "run": 52136165897,
+      "job": 161214156144,
+      "result": "success",
+      "artifact": {
+        "id": 17986963758,
+        "name": "ZASKIA-macos-arm64",
+        "sizeBytes": 21685910,
+        "archiveSha256": "sha256:1a8f2d0d4d86903759a73da5411529c25705c075595964d66e97b35702a8e70b",
+        "scope": "SHA-256 of Actions ZIP archive; not the internal installer hash"
+      },
+      "verifiedSteps": [
+        "Set up job",
+        "Run actions/checkout@v4",
+        "Run subosito/flutter-action@v2",
+        "Generate macOS scaffold with sandbox preserved",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build and test Rust services",
+        "Analyze test and build Flutter",
+        "Build pinned CPU engine and parent-lifetime wrapper",
+        "Stage signed development bundle and real GGUF test",
+        "Run actions/upload-artifact@v4",
+        "Run actions/upload-artifact@v4",
+        "Post Run subosito/flutter-action@v2",
+        "Post Run actions/checkout@v4",
+        "Complete job"
+      ]
+    },
+    {
+      "platform": "macOS Intel",
+      "run": 52136165897,
+      "job": 161214156438,
+      "result": "success",
+      "artifact": {
+        "id": 17986624309,
+        "name": "ZASKIA-macos-x86_64",
+        "sizeBytes": 23374858,
+        "archiveSha256": "sha256:efad147e55c032681c9b68f5ccd33c3c822e5459aeab9fc0563f7644ea86968b",
+        "scope": "SHA-256 of Actions ZIP archive; not the internal installer hash"
+      },
+      "verifiedSteps": [
+        "Set up job",
+        "Run actions/checkout@v4",
+        "Run subosito/flutter-action@v2",
+        "Generate macOS scaffold with sandbox preserved",
+        "Run dtolnay/rust-toolchain@1.85.1",
+        "Build and test Rust services",
+        "Analyze test and build Flutter",
+        "Build pinned CPU engine and parent-lifetime wrapper",
+        "Stage signed development bundle and real GGUF test",
+        "Run actions/upload-artifact@v4",
+        "Run actions/upload-artifact@v4",
+        "Post Run subosito/flutter-action@v2",
+        "Post Run actions/checkout@v4",
+        "Complete job"
+      ]
+    }
+  ],
+  "nativeReports": {
+    "windows": [
+      {
+        "realPdf": true,
+        "transport": "Rust ABI / owned Rust worker",
+        "pages": 3,
+        "citationPage": 2,
+        "unicodeText": true,
+        "invalidRejected": true,
+        "oversizeRejected": true,
+        "compressedExpansionRejected": true,
+        "closedOwnerRejected": true,
+        "sourceUnchanged": true,
+        "configuredWorkerMemoryBytes": 268435456,
+        "workerSha256": "8573db8fb14b3a045b08095deff73ed7173901e57f4a345525139c6fc5f225a8",
+        "platform": "win32"
+      },
+      {
+        "realPdf": true,
+        "transport": "Rust ABI / owned Rust worker",
+        "pages": 3,
+        "citationPage": 2,
+        "unicodeText": true,
+        "invalidRejected": true,
+        "oversizeRejected": true,
+        "compressedExpansionRejected": true,
+        "closedOwnerRejected": true,
+        "sourceUnchanged": true,
+        "configuredWorkerMemoryBytes": 268435456,
+        "workerSha256": "8573db8fb14b3a045b08095deff73ed7173901e57f4a345525139c6fc5f225a8",
+        "platform": "win32"
+      },
+      {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true
+      }
+    ],
+    "macosArm64": [
+      {
+        "decoder": "PDFKit",
+        "actualPdf": true,
+        "pages": 1,
+        "textFound": true,
+        "invalidRejected": true,
+        "oversizeRejected": true
+      },
+      {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true,
+        "macosEngineChildrenCleaned": true
+      }
+    ],
+    "macosIntel": [
+      {
+        "decoder": "PDFKit",
+        "actualPdf": true,
+        "pages": 1,
+        "textFound": true,
+        "invalidRejected": true,
+        "oversizeRejected": true
+      },
+      {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true,
+        "macosEngineChildrenCleaned": true
+      }
+    ]
+  },
+  "remaining": [
+    "Full Rust migration of download transport/hash/IO and agent/platform adapters",
+    "Complete multimedia engines and external-format/GPU/NPU validation",
+    "Physical 4GB and end-user device/UI validation",
+    "Apple distribution signing/notarization and commercial review"
+  ],
+  "merged": false,
+  "commerciallyPublished": false
+}
