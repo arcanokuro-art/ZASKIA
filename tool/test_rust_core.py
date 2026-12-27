@@ -48,6 +48,42 @@ class CoreTests(unittest.TestCase):
         self.call('projects.remove',root=root,id=p['id'])
         self.assertEqual(self.call('projects.summaries',root=root)['projects'],[])
 
+    def test_broker_fifo_queued_cancel_does_not_overtake_owner(self):
+        scope=self.call('broker.scope')
+        def enqueue():return self.call('broker.enqueue',scope=scope)
+        def action(op,ticket):return self.call('broker.'+op,scope=scope,ticket=ticket)
+        first=enqueue();second=enqueue();third=enqueue()
+        self.addCleanup(lambda:action('release',third))
+        self.addCleanup(lambda:action('release',second))
+        self.addCleanup(lambda:action('release',first))
+        self.assertEqual(action('wait',first),'active')
+        self.assertEqual(action('wait',second),'queued')
+        ready=threading.Event();result=[]
+        waiter=threading.Thread(target=lambda:(result.append(action('wait',third)),ready.set()))
+        waiter.start()
+        action('cancel',second)
+        self.assertEqual(action('wait',second),'cancelled')
+        self.assertEqual(action('wait',first),'active')
+        action('release',first);waiter.join(timeout=2)
+        self.assertTrue(ready.is_set());self.assertEqual(result,['active'])
+        action('release',first) # stale owner cannot release the new owner
+        self.assertEqual(action('wait',third),'active')
+
+    def test_broker_active_cancel_holds_ownership_until_release_and_isolates_scopes(self):
+        scope=self.call('broker.scope');other=self.call('broker.scope')
+        first=self.call('broker.enqueue',scope=scope);second=self.call('broker.enqueue',scope=scope)
+        parallel=self.call('broker.enqueue',scope=other)
+        for group,ticket in [(scope,first),(scope,second),(other,parallel)]:
+            self.addCleanup(lambda g=group,t=ticket:self.call('broker.release',scope=g,ticket=t))
+        self.call('broker.cancel',scope=other,ticket=first)
+        self.assertEqual(self.call('broker.wait',scope=scope,ticket=first),'active')
+        self.call('broker.cancel',scope=scope,ticket=first)
+        self.assertEqual(self.call('broker.wait',scope=scope,ticket=first),'cancelled')
+        self.assertEqual(self.call('broker.wait',scope=scope,ticket=second),'queued')
+        self.assertEqual(self.call('broker.wait',scope=other,ticket=parallel),'active')
+        self.call('broker.release',scope=scope,ticket=first)
+        self.assertEqual(self.call('broker.wait',scope=scope,ticket=second),'active')
+
     def test_projects_native_roundtrip_preserves_options_and_owned_attachment(self):
         root=str(self.root/'projects')
         p=self.call('projects.create',root=root,name='Estudio 日本')

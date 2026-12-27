@@ -3,6 +3,7 @@ pub mod agent_archive;
 pub mod agent_library;
 pub mod agent_protocol;
 pub mod assistants;
+pub mod broker;
 pub mod compatibility;
 pub mod context;
 pub mod documents;
@@ -25,6 +26,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("broker.") => broker::dispatch(&request),
         op if op.starts_with("catalog.") || op.starts_with("downloads.") => {
             private_storage::dispatch(&request)
         }

@@ -72,3 +72,7 @@ Catálogo persistente y persistencia/validación de cola se trasladan a Rust. Se
 ## Continuación 0.26.0 (validación en curso)
 
 Se implementa PDF Windows con proceso Rust separado y límites de recursos, prueba real de texto español/cita en página 2, rechazo de archivo inválido, entrada excesiva y expansión comprimida; el ZIP incorporará el lector y sus avisos. Se añade caché acotada de encabezados de conversación, con lectura completa/verificación de bloqueo al abrir. Local: cinco pruebas Rust, 50 fixtures ABI y extracción PDF real aprobadas. La comprobación Windows nativa, compilaciones y pruebas Flutter de 0.26 siguen pendientes de CI. Esto no cierra toda la migración ni las puertas físicas/comerciales.
+
+## Continuación 0.27.0 (validación en curso)
+
+La propiedad FIFO entre Chat y Agente pasa a Rust; la fachada Dart conecta stream, cancelación y contador visible. Se comprueban cancelación en espera, propietario cancelado que retiene el turno hasta terminar, aislamiento de scopes y liberaciones antiguas idempotentes. Cinco pruebas de núcleo y 52 fixtures ABI pasaron localmente; Flutter, PDF Windows empaquetado y matriz de compilación 0.27 pendientes de CI. La revisión 0.25 (`4cc4ba1`) ya aprobó Android, Debian, Windows y macOS ARM64/Intel: 114 pruebas Flutter por trabajo, 49 fixtures ABI y agente de archivos real Linux. El documento de aceptación registra los trabajos/hardware todavía pendientes, sin porcentajes inventados.
