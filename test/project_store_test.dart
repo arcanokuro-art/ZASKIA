@@ -34,7 +34,7 @@ void main() {
     addTearDown(()=>directory.delete(recursive:true));
     final store=ProjectStore(directory:directory);
     final p=await store.create('Estudio');
-    final draft=List.filled(4_100_000,'x').join();
+    final draft=List.filled(4100000,'x').join();
     await store.save(Project(p.id,p.name,1,{'draft':draft,'messages':[]}));
     final summary=(await store.list(includeData:false)).single;
     expect(summary.data,isEmpty);expect(summary.loadError,isNull);

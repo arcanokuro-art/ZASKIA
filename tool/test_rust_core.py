@@ -212,14 +212,14 @@ class CoreTests(unittest.TestCase):
 
     def test_download_queue_preserves_invalid_legacy_records_without_restarting_work(self):
         path=self.root/'queue.json'
-        good={'repo':'org/model','revision':'a'*40,'metadata':{'rfilename':'weights/model.gguf'},'destination':'','finished':False,'received':0,'total':None,'status':'Descargando…','error':''}
+        good={'repo':'org/model','revision':'a'*40,'metadata':{'rfilename':'weights/模型.gguf'},'destination':'','finished':False,'received':0,'total':None,'status':'Descargando…','error':''}
         bad={**good,'metadata':{'rfilename':'../outside'}}
         path.write_text(json.dumps([bad,good]))
         loaded=self.call('downloads.read',path=str(path))
         self.assertEqual(len(loaded['items']),1);self.assertEqual(len(loaded['unreadable']),1)
         self.assertEqual(loaded['items'][0]['status'],'Pausada')
         self.call('downloads.save',path=str(path),items=loaded['items'])
-        self.assertEqual(json.loads(path.read_text())[-1],bad)
+        self.assertEqual(json.loads(path.read_text(encoding='utf-8'))[-1],bad)
         self.assertEqual(len(self.call('downloads.read',path=str(path))['items']),1)
         original=path.read_bytes()
         for name in ['../outside','/absolute','drive:stream','CON','foo\\bar','part/../file','nul.txt']:
