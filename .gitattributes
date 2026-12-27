@@ -1,3 +1,6 @@
 # Preserve exact upstream notice bytes: the audit verifies their SHA-256.
 licenses/rust-overrides/*.LICENSE -text
 licenses/rust-overrides/*.AUTHORS -text
+
+# Golden model protocol must keep LF bytes on Windows checkouts too.
+native/core/testdata/agent_full_system.txt -text

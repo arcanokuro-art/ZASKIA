@@ -24,3 +24,6 @@ La matriz nueva se inicia al guardar el código. Los éxitos de Android/Debian 0
 ## Pendientes externos y de implementación
 
 La orquestación/publicación de descargas, herramientas/permisos/MCP, transporte JNI/Ollama y compresión/coordinación de respaldo conservan adaptadores Dart. No se certifican motores multimedia completos, inferencia de todos los formatos, GPU/NPU, dispositivos físicos de 4 GB ni firma/notarización Apple o distribución comercial. No se fusiona main ni se empaquetan pesos de pruebas.
+
+
+Windows detectó conversión CRLF en el fixture dorado durante checkout (el protocolo de producción conserva LF). Se fija `-text` para ese fixture en .gitattributes: se mantienen la igualdad exacta y el contrato original, sin normalizar la aserción. La matriz de la corrección se ejecutará de nuevo; el fallo del primer intento no se cuenta como aprobación.
