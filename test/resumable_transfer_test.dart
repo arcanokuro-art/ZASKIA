@@ -45,4 +45,36 @@ void main(){
     await expectLater(manager.enqueue('org/model','a'*40,{'rfilename':'../secret'}),throwsFormatException);
     await manager.flush();await restored.flush();
   });
+  test('simultaneous enqueue and settings changes preserve restored records',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-queue-init-');
+    addTearDown(()=>root.delete(recursive:true));
+    final state=File('${root.path}/queue.json');
+    final settings=AppSettings(file:File('${root.path}/settings.json'));await settings.set('allowNetwork',false);
+    final previous={'repo':'org/previous','revision':'a'*40,'metadata':{'rfilename':'model.gguf'},
+      'destination':'${root.path}/previous.gguf','finished':false,'received':0,'status':'Descargando…','total':null,'error':''};
+    final rejected={...previous,'metadata':{'rfilename':'../outside'}};
+    await state.writeAsString(jsonEncode([previous,rejected]));
+    final manager=DownloadManager(stateFile:state,settings:settings,root:root);addTearDown(manager.dispose);
+    await settings.set('theme','dark');
+    await Future.wait([manager.enqueue('org/one','b'*40,{'rfilename':'one.gguf'}),
+      manager.enqueue('org/two','c'*40,{'rfilename':'two.gguf'})]);
+    await manager.flush();
+    expect(manager.tasks.length,3);expect(manager.activeCount,0);expect(manager.tasks.every((t)=>t.paused),true);
+    expect(manager.persistenceError,isNotNull);
+    final rows=jsonDecode(await state.readAsString()) as List;
+    expect(rows.length,4);expect(rows.any((r)=>r['metadata']['rfilename']=='../outside'),true);
+    final restored=DownloadManager(stateFile:state,settings:settings,root:root);addTearDown(restored.dispose);
+    await restored.initialize();expect(restored.tasks.length,3);expect(restored.tasks.every((t)=>t.paused),true);
+  });
+
+  test('failed queue save retains the original file and does not leave an uncommitted task',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-queue-failure-');
+    addTearDown(()=>root.delete(recursive:true));
+    final blocked=await File('${root.path}/blocked').writeAsString('Conservar');
+    final settings=AppSettings(file:File('${root.path}/settings.json'));await settings.set('allowNetwork',false);
+    final manager=DownloadManager(stateFile:File('${blocked.path}/queue.json'),settings:settings,root:root);addTearDown(manager.dispose);
+    await expectLater(manager.enqueue('org/model','a'*40,{'rfilename':'model.gguf'}),throwsA(anything));
+    await manager.flush();expect(manager.tasks,isEmpty);expect(manager.persistenceError,isNotNull);expect(await blocked.readAsString(),'Conservar');
+  });
+
 }

@@ -1,5 +1,7 @@
 const settingsStrings = <String, Map<String,String>>{
   "en": {
+    "No se pudieron recuperar algunas descargas.": "Some downloads could not be recovered.",
+    "No se pudo guardar el estado de descargas.": "The download state could not be saved.",
     "Restaurar habilidades e historial del agente": "Restore agent skills and history",
     "Las habilidades y programaciones se restauran desactivadas.": "Skills and schedules are restored disabled.",
     "Restaurar asistentes también": "Restore assistants too",
@@ -20,6 +22,8 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter sends the message. Shift+Enter adds a line. You can configure Enter in Conversation."
   },
   "fr": {
+    "No se pudieron recuperar algunas descargas.": "Certaines téléchargements n’ont pas pu être récupérés.",
+    "No se pudo guardar el estado de descargas.": "Impossible d’enregistrer l’état des téléchargements.",
     "Restaurar habilidades e historial del agente": "Restaurer les compétences et l’historique de l’agent",
     "Las habilidades y programaciones se restauran desactivadas.": "Les compétences et programmations sont restaurées désactivées.",
     "Restaurar asistentes también": "Restaurer aussi les assistants",
@@ -40,6 +44,8 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Entrée envoie le message. Maj+Entrée ajoute une ligne. Le comportement d’Entrée se règle dans Conversation."
   },
   "zh": {
+    "No se pudieron recuperar algunas descargas.": "部分下载记录无法恢复。",
+    "No se pudo guardar el estado de descargas.": "无法保存下载状态。",
     "Restaurar habilidades e historial del agente": "恢复智能体技能和历史记录",
     "Las habilidades y programaciones se restauran desactivadas.": "恢复的技能和计划任务处于停用状态。",
     "Restaurar asistentes también": "同时恢复助手",
@@ -60,6 +66,8 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter 发送消息。Shift+Enter 换行。可以在对话设置中配置 Enter 的行为。"
   },
   "ja": {
+    "No se pudieron recuperar algunas descargas.": "一部のダウンロードを復元できませんでした。",
+    "No se pudo guardar el estado de descargas.": "ダウンロード状態を保存できませんでした。",
     "Restaurar habilidades e historial del agente": "エージェントのスキルと履歴を復元",
     "Las habilidades y programaciones se restauran desactivadas.": "スキルとスケジュールは無効な状態で復元されます。",
     "Restaurar asistentes también": "アシスタントも復元する",
@@ -80,6 +88,8 @@ const settingsStrings = <String, Map<String,String>>{
     "Ctrl+Enter envía el mensaje. Shift+Enter añade una línea. Puedes configurar el comportamiento de Enter en Conversación.": "Ctrl+Enter で送信し、Shift+Enter で改行します。Enter の動作は会話設定で変更できます。"
   },
   "ko": {
+    "No se pudieron recuperar algunas descargas.": "일부 다운로드를 복구하지 못했습니다.",
+    "No se pudo guardar el estado de descargas.": "다운로드 상태를 저장하지 못했습니다.",
     "Restaurar habilidades e historial del agente": "에이전트 기술 및 기록 복원",
     "Las habilidades y programaciones se restauran desactivadas.": "기술과 일정은 비활성화된 상태로 복원됩니다.",
     "Restaurar asistentes también": "도우미도 복원",

@@ -11,6 +11,7 @@ pub mod models;
 pub mod native_engine;
 mod persistence;
 pub mod preferences;
+pub mod private_storage;
 mod process_job;
 pub mod providers;
 pub mod records;
@@ -23,6 +24,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("catalog.") || op.starts_with("downloads.") => {
+            private_storage::dispatch(&request)
+        }
         op if op.starts_with("agentArchive.") => agent_archive::dispatch(&request),
         op if op.starts_with("agentLibrary.") => agent_library::dispatch(&request),
         op if op.starts_with("projects.") || op.starts_with("tasks.") => {

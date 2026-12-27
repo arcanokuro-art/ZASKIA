@@ -160,6 +160,73 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):self.call('agentLibrary.schedule',schedule={**schedule,'repeatMinutes':1})
         with self.assertRaises(RuntimeError):self.call('agentLibrary.skill',skill={'id':'ok','name':'😀'*41,'instructions':'','enabled':True})
 
+    def test_large_legacy_project_is_visible_lazy_loaded_and_saved_without_expanding_agent_abi(self):
+        root=str(self.root/'projects')
+        p=self.call('projects.create',root=root,name='Long conversation')
+        p['data']={'draft':'x'*4_100_000,'messages':[]}
+        file=Path(root)/p['id']/'project.json'
+        file.write_text(json.dumps(p),encoding='utf-8')
+        original=file.read_bytes()
+        summary=self.call('projects.summaries',root=root)['projects'][0]
+        self.assertEqual(summary['data'],{});self.assertEqual(summary['name'],p['name'])
+        self.assertEqual(self.call('projects.read',root=root,id=p['id'])['data'],p['data'])
+        self.assertEqual(file.read_bytes(),original)
+        request={'op':'projects.save','root':root,'project':p}
+        self.assertEqual(self.core.envelope(request)['error'],'request_limit')
+        self.assertTrue(self.core.envelope(request,storage=True)['ok'])
+        self.assertEqual(self.core.envelope({'op':'version'},storage=True)['error'],'unsupported_storage_operation')
+        self.call('projects.configure',root=root,id=p['id'],name='Renamed',options={'pinned':True})
+        self.call('projects.save',root=root,project=p,preserveOptions=True)
+        read=self.call('projects.read',root=root,id=p['id'])
+        self.assertEqual(read['name'],'Renamed');self.assertTrue(read['options']['pinned'])
+        self.assertEqual(read['data'],p['data'])
+
+    def test_unreadable_projects_have_summary_rows_and_original_bytes_are_retained(self):
+        root=self.root/'projects';folder=root/'project-broken';folder.mkdir(parents=True)
+        file=folder/'project.json';file.write_text('{')
+        result=self.call('projects.summaries',root=str(root))
+        self.assertEqual(result['projects'][0]['id'],'project-broken')
+        self.assertTrue(result['projects'][0]['loadError'])
+        self.assertEqual(file.read_text(),'{')
+        with self.assertRaises(RuntimeError):self.call('projects.read',root=str(root),id='project-broken')
+
+    def test_catalog_cache_scope_and_probe_stat_without_loading_weight_payload(self):
+        path=str(self.root/'catalog.json');file=self.root/'model.gguf';file.write_bytes(b'GGUF')
+        probe=self.call('catalog.probe',files=[str(file),str(file.parent/'.'/file.name)],entries={})
+        self.assertEqual(len(probe),1)
+        row=probe[0];info={'path':str(file),'bytes':4,'mtime':row['mtime'],'format':'GGUF','capabilities':'Text','engine':'CPU','metadata':{}}
+        data={'version':1,'scope':'folders','entries':{row['key']:info}}
+        self.call('catalog.save',path=path,catalog=data)
+        entries=self.call('catalog.read',path=path,scope='folders')['entries']
+        self.assertEqual(self.call('catalog.probe',files=[str(file)],entries=entries)[0]['cached'],info)
+        self.assertEqual(self.call('catalog.read',path=path,scope='other')['entries'],{})
+        with file.open('r+b') as f:f.truncate(5*1024**3)
+        self.assertIsNone(self.call('catalog.probe',files=[str(file)],entries=entries)[0]['cached'])
+        self.assertEqual(self.call('catalog.probe',files=[str(file)],entries=entries)[0]['sourceBytes'],5*1024**3)
+
+    def test_catalog_groups_package_shards_and_always_rechecks_package_metadata(self):
+        (self.root/'config.json').write_text('{}')
+        a=self.root/'a.safetensors';b=self.root/'b.safetensors';a.write_bytes(b'1');b.write_bytes(b'2')
+        result=self.call('catalog.probe',files=[str(a),str(b)],entries={})
+        self.assertEqual(len(result),1);self.assertIsNone(result[0]['cached'])
+
+    def test_download_queue_preserves_invalid_legacy_records_without_restarting_work(self):
+        path=self.root/'queue.json'
+        good={'repo':'org/model','revision':'a'*40,'metadata':{'rfilename':'weights/model.gguf'},'destination':'','finished':False,'received':0,'total':None,'status':'Descargando…','error':''}
+        bad={**good,'metadata':{'rfilename':'../outside'}}
+        path.write_text(json.dumps([bad,good]))
+        loaded=self.call('downloads.read',path=str(path))
+        self.assertEqual(len(loaded['items']),1);self.assertEqual(len(loaded['unreadable']),1)
+        self.assertEqual(loaded['items'][0]['status'],'Pausada')
+        self.call('downloads.save',path=str(path),items=loaded['items'])
+        self.assertEqual(json.loads(path.read_text())[-1],bad)
+        self.assertEqual(len(self.call('downloads.read',path=str(path))['items']),1)
+        original=path.read_bytes()
+        for name in ['../outside','/absolute','drive:stream','CON','foo\\bar','part/../file','nul.txt']:
+            with self.assertRaises(RuntimeError):self.call('downloads.validate',download={**good,'metadata':{'rfilename':name}})
+        with self.assertRaises(RuntimeError):self.call('downloads.save',path=str(path),items=[bad])
+        self.assertEqual(path.read_bytes(),original)
+
     def package(self, config, keys=('linear.weight',), shards=1):
         (self.root/'config.json').write_text(json.dumps(config))
         (self.root/'tokenizer.json').write_text('{}')

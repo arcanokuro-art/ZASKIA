@@ -5,8 +5,9 @@ import 'package:path_provider/path_provider.dart';
 import '../core/rust_core.dart';
 
 class Project {
-  Project(this.id, this.name, this.updated, this.data, {this.options = const {}});
+  Project(this.id, this.name, this.updated, this.data, {this.options = const {}, this.loadError});
 
+  final String? loadError;
   final Map<String, dynamic> options;
   bool get pinned => options['pinned'] == true;
   bool get archived => options['archived'] == true;
@@ -32,16 +33,24 @@ class ProjectStore {
     final data = Map<String, dynamic>.from(value as Map);
     return Project(data['id'] as String, data['name'] as String,
       data['updated'] as int, Map<String, dynamic>.from(data['data'] as Map),
-      options: Map<String, dynamic>.from(data['options'] as Map));
+      loadError: data['loadError'] as String?, options: Map<String, dynamic>.from(data['options'] as Map));
   }
 
   Future<dynamic> _call(String op, [Map<String, dynamic> fields = const {}]) async =>
       RustCore.call({'op': op, 'root': (await _root()).path, ...fields});
 
-  Future<List<Project>> list() async {
+  Future<List<Project>> list({bool includeData = true, bool strict = false}) async {
     await _writes;
-    final result = await _call('projects.list') as Map;
+    final result = await _call(includeData ? 'projects.list' : 'projects.summaries') as Map;
+    if (strict && (result['unreadable'] as List).isNotEmpty) {
+      throw const FormatException('Hay conversaciones que no se pudieron leer; el respaldo se conserva sin cambios.');
+    }
     return (result['projects'] as List).map(_decode).toList();
+  }
+
+  Future<Project> read(String id) async {
+    await _writes;
+    return _decode(await _call('projects.read', {'id': id}));
   }
 
   Future<Project> create(String name) async =>

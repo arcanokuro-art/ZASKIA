@@ -29,4 +29,20 @@ void main() {
     expect(await File((reopened.data['references'] as List).single as String)
         .readAsString(), 'Ficha');
   });
+  test('large conversation loads on demand and keeps its draft after metadata changes', () async {
+    final directory=await Directory.systemTemp.createTemp('zaskia-large-project-');
+    addTearDown(()=>directory.delete(recursive:true));
+    final store=ProjectStore(directory:directory);
+    final p=await store.create('Estudio');
+    final draft=List.filled(4_100_000,'x').join();
+    await store.save(Project(p.id,p.name,1,{'draft':draft,'messages':[]}));
+    final summary=(await store.list(includeData:false)).single;
+    expect(summary.data,isEmpty);expect(summary.loadError,isNull);
+    expect((await store.read(p.id)).data['draft'],draft);
+    await store.configure(p.id,name:'Conservar título',options:{'pinned':true});
+    await store.save(Project(p.id,'Título anterior',2,{'draft':draft,'messages':[]}),preserveOptions:true);
+    final loaded=await store.read(p.id);
+    expect(loaded.name,'Conservar título');expect(loaded.pinned,true);expect(loaded.data['draft'],draft);
+  });
+
 }

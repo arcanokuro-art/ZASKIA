@@ -58,3 +58,7 @@ Implementación original de ajustes, asistentes y persistencia con los mismos cr
 ## Ampliación 0.24.0
 
 Persistencia de proyectos/tareas/biblioteca implementada originalmente con los mismos crates fijados. El adaptador PDF macOS utiliza PDFKit del sistema mediante código Swift original; no se empaqueta otra biblioteca PDF ni se añaden pesos. Las licencias y firmas comerciales pendientes conservan su estado.
+
+## Continuación 0.25.0
+
+Catálogo, cola e historial grande usan implementación original y el grafo Rust anterior, sin nuevos crates ni pesos. La extracción PDF Windows está en desarrollo separado y no se considera incorporada en esta revisión.

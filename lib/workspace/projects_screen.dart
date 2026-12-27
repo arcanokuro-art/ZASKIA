@@ -37,22 +37,27 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       _error = null;
     });
     try {
-      var items = await _store.list();
+      var items = await _store.list(includeData:false);
       final selected = items.where((item) => item.id == select).firstOrNull;
       if (selected?.locked == true && _active?.id != selected?.id && !await _authenticate()) return;
-      if (create || (selected == null && !items.any((item) => !item.archived && !item.locked))) {
+      if (create || (selected == null && !items.any((item) => !item.archived && !item.locked && item.loadError == null))) {
         final project = await _store.create(S.t('Nuevo chat'));
         select = project.id;
         items = [project, ...items];
       }
-      final active = items.firstWhere((item) => item.id == select, orElse: () => items.firstWhere((item) => !item.archived && !item.locked));
-      await AppSettings.instance.set('lastProject',active.id);
+      final active = items.firstWhere((item) => item.id == select, orElse: () => items.firstWhere((item) => !item.archived && !item.locked && item.loadError == null));
+      final loaded = await _store.read(active.id);
+      if (loaded.locked && selected?.locked != true && _active?.id != loaded.id && !await _authenticate()) return;
+      await AppSettings.instance.set('lastProject',loaded.id);
       if (mounted) setState(() {
         _projects = [...items.where((item) => item.pinned), ...items.where((item) => !item.pinned)];
-        _active = active;
+        _active = loaded;
       });
     } on Exception {
-      if (mounted) setState(() => _error = 'No se pudo abrir el historial local.');
+      if (mounted) {
+        if (_active == null) { setState(() => _error = 'No se pudo abrir el historial local.'); }
+        else { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(S.t('No se pudo abrir el historial local.')))); }
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

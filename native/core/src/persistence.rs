@@ -8,6 +8,9 @@ use std::{
 };
 static WRITES: OnceLock<Mutex<()>> = OnceLock::new();
 pub fn read(path: &Path) -> Result<Option<Value>, String> {
+    read_limited(path, 4_000_000)
+}
+pub fn read_limited(path: &Path, limit: u64) -> Result<Option<Value>, String> {
     let meta = match fs::symlink_metadata(path) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -16,16 +19,16 @@ pub fn read(path: &Path) -> Result<Option<Value>, String> {
     if !meta.is_file() || meta.file_type().is_symlink() {
         return Err("record_not_regular".into());
     }
-    if meta.len() > 4_000_000 {
+    if meta.len() > limit {
         return Err("record_size_limit".into());
     }
     let mut bytes = Vec::new();
     File::open(path)
         .map_err(|_| "record_unreadable")?
-        .take(4_000_001)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "record_unreadable")?;
-    if bytes.len() > 4_000_000 {
+    if bytes.len() as u64 > limit {
         return Err("record_size_limit".into());
     }
     serde_json::from_slice(&bytes)
@@ -33,12 +36,15 @@ pub fn read(path: &Path) -> Result<Option<Value>, String> {
         .map_err(|_| "record_invalid_json".into())
 }
 pub fn write(path: &Path, value: &Value) -> Result<Value, String> {
+    write_limited(path, value, 4_000_000)
+}
+pub fn write_limited(path: &Path, value: &Value, limit: usize) -> Result<Value, String> {
     let _guard = WRITES
         .get_or_init(|| Mutex::new(()))
         .lock()
         .map_err(|_| "record_lock_failed")?;
     let data = serde_json::to_vec(value).map_err(|_| "record_invalid_json")?;
-    if data.len() > 4_000_000 {
+    if data.len() > limit {
         return Err("record_size_limit".into());
     }
     let parent = path

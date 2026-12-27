@@ -71,3 +71,33 @@ pub unsafe extern "C" fn zaskia_core_free(value: *mut c_char) {
         drop(std::ffi::CString::from_raw(value));
     }
 }
+
+/// Private storage envelope: larger records, never agent decisions or tools.
+/// # Safety
+/// Same pointer/ownership contract as zaskia_core_call.
+#[no_mangle]
+pub unsafe extern "C" fn zaskia_storage_call(input: *const c_char) -> *mut c_char {
+    use std::ffi::CString;
+    let result = std::panic::catch_unwind(|| {
+        if input.is_null() {
+            return Err("null_request".to_string());
+        }
+        let text = CStr::from_ptr(input)
+            .to_str()
+            .map_err(|_| "invalid_utf8".to_string())?;
+        if text.len() > 64 * 1024 * 1024 {
+            return Err("storage_request_limit".into());
+        }
+        let value = zaskia_core::parse_request(text)?;
+        if !matches!(
+            value["op"].as_str(),
+            Some("projects.save" | "catalog.save" | "catalog.probe" | "downloads.save")
+        ) {
+            return Err("unsupported_storage_operation".into());
+        }
+        zaskia_core::dispatch(value)
+    });
+    CString::new(zaskia_core::envelope(result))
+        .unwrap()
+        .into_raw()
+}

@@ -23,6 +23,7 @@ class CoreException implements Exception {
 class RustCore {
   static final DynamicLibrary _library = _open();
   static final _Call _call = _library.lookupFunction<_CallNative, _Call>('zaskia_core_call');
+  static final _Call _storageCall = _library.lookupFunction<_CallNative, _Call>('zaskia_storage_call');
   static final _Free _free = _library.lookupFunction<_FreeNative, _Free>('zaskia_core_free');
 
   static DynamicLibrary _open() {
@@ -40,7 +41,8 @@ class RustCore {
   static dynamic callSync(Map<String, dynamic> request) {
     return using((arena) {
       final input = jsonEncode(request).toNativeUtf8(allocator: arena);
-      final output = _call(input);
+      final storage = const {'projects.save','catalog.save','catalog.probe','downloads.save'}.contains(request['op']);
+      final output = storage ? _storageCall(input) : _call(input);
       if (output == nullptr) throw const CoreException('null_response');
       try {
         final envelope = jsonDecode(output.toDartString()) as Map<String, dynamic>;

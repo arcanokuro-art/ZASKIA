@@ -7,6 +7,7 @@ use std::{
     sync::{Mutex, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
+const PROJECT_LIMIT: usize = 32 * 1024 * 1024;
 static OPERATIONS: OnceLock<Mutex<()>> = OnceLock::new();
 fn lock() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     OPERATIONS
@@ -78,7 +79,7 @@ fn child(root: &Path, id: &str) -> Result<PathBuf, String> {
     }
     Ok(dir)
 }
-fn display(path: &Path) -> Result<String, String> {
+pub(crate) fn display(path: &Path) -> Result<String, String> {
     let s = path.to_str().ok_or("path_not_utf8")?;
     Ok(if cfg!(windows) {
         if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
@@ -116,7 +117,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
     let create = matches!(op, "projects.create" | "tasks.save");
     let Some(root) = root(root_path, create)? else {
         return match op {
-            "projects.list" => Ok(json!({"projects":[],"unreadable":[]})),
+            "projects.list" | "projects.summaries" => Ok(json!({"projects":[],"unreadable":[]})),
             "tasks.list" | "tasks.export" => Ok(json!([])),
             _ => Err("record_directory_missing".into()),
         };
@@ -135,7 +136,8 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             }
             Ok(p)
         }
-        "projects.list" => {
+        "projects.list" | "projects.summaries" => {
+            let summaries = op == "projects.summaries";
             let mut projects = Vec::new();
             let mut unreadable = Vec::new();
             let mut bytes = 0usize;
@@ -156,12 +158,17 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 }
                 let result: Result<Option<Value>, String> = (|| {
                     let dir = child(&root, &id)?;
-                    let Some(p) = persistence::read(&dir.join("project.json"))? else {
+                    let Some(p) =
+                        persistence::read_limited(&dir.join("project.json"), PROJECT_LIMIT as u64)?
+                    else {
                         return Ok(None);
                     };
-                    let p = project(&p)?;
+                    let mut p = project(&p)?;
                     if p["id"] != id {
                         return Err("project_id_mismatch".into());
+                    }
+                    if summaries {
+                        p["data"] = json!({});
                     }
                     Ok(Some(p))
                 })();
@@ -174,7 +181,12 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                         projects.push(p);
                     }
                     Ok(None) => {}
-                    Err(code) => unreadable.push(json!({"id":id,"code":code})),
+                    Err(code) => {
+                        unreadable.push(json!({"id":id,"code":code}));
+                        if summaries {
+                            projects.push(json!({"id":id,"name":id,"updated":0,"data":{},"options":{},"loadError":code}));
+                        }
+                    }
                 }
             }
             projects.sort_by(|a, b| {
@@ -185,22 +197,38 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             });
             Ok(json!({"projects":projects,"unreadable":unreadable}))
         }
+        "projects.read" => {
+            let id = v["id"].as_str().ok_or("invalid_record_id")?;
+            let dir = child(&root, id)?;
+            let p = project(
+                &persistence::read_limited(&dir.join("project.json"), PROJECT_LIMIT as u64)?
+                    .ok_or("project_missing")?,
+            )?;
+            if p["id"] != id {
+                return Err("project_id_mismatch".into());
+            }
+            Ok(p)
+        }
         "projects.save" => {
             let mut p = project(&v["project"])?;
             let dir = child(&root, p["id"].as_str().unwrap())?;
             let file = dir.join("project.json");
             if v["preserveOptions"] == true {
-                let old = persistence::read(&file)?.ok_or("project_missing")?;
+                let old = persistence::read_limited(&file, PROJECT_LIMIT as u64)?
+                    .ok_or("project_missing")?;
                 p["name"] = old["name"].clone();
                 p["options"] = old["options"].as_object().map_or(json!({}), |m| json!(m));
             }
-            persistence::write(&file, &p)?;
+            persistence::write_limited(&file, &p, PROJECT_LIMIT)?;
             Ok(json!(true))
         }
         "projects.configure" => {
             let dir = child(&root, v["id"].as_str().ok_or("invalid_record_id")?)?;
             let file = dir.join("project.json");
-            let mut p = project(&persistence::read(&file)?.ok_or("project_missing")?)?;
+            let mut p = project(
+                &persistence::read_limited(&file, PROJECT_LIMIT as u64)?
+                    .ok_or("project_missing")?,
+            )?;
             if !v["name"].is_null() {
                 p["name"] = json!(v["name"].as_str().ok_or("invalid_project_name")?);
             }
@@ -208,7 +236,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             for (k, value) in options {
                 p["options"][k] = value.clone();
             }
-            persistence::write(&file, &p)?;
+            persistence::write_limited(&file, &p, PROJECT_LIMIT)?;
             Ok(json!(true))
         }
         "projects.remove" => {

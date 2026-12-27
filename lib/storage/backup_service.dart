@@ -37,7 +37,7 @@ class BackupService {
     if (_working) throw StateError('Hay un respaldo en curso.');
     _working = true;
     try {
-      final projects = await (projectStore ?? ProjectStore()).list();
+      final projects = await (projectStore ?? ProjectStore()).list(strict:true);
       final profiles=await (assistantStore??AssistantStore()).list();
       final agent=await AgentArchive.export(await AgentArchive.directory(agentDirectory));
       final attachments = <String,String>{};

@@ -156,4 +156,23 @@ void main(){
       agentDirectory:destination,temporaryDirectory:root),1);
   });
 
+  test('unreadable conversation is listed and prevents replacing a complete backup',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-unreadable-backup-');
+    addTearDown(()=>root.delete(recursive:true));
+    final projects=Directory('${root.path}/projects');final store=ProjectStore(directory:projects);
+    await store.create('Conservar');
+    final broken=await Directory('${projects.path}/project-broken').create();
+    final original=await File('${broken.path}/project.json').writeAsString('{invalid');
+    final rows=await store.list(includeData:false);
+    expect(rows.length,2);expect(rows.firstWhere((p)=>p.id=='project-broken').loadError,isNotNull);
+    final archive=await File('${root.path}/archive.zaskia').writeAsString('Conservar respaldo anterior');
+    final profiles=AssistantStore(file:File('${root.path}/profiles.json'));
+    await expectLater(BackupService.export(archive.path,projectStore:store,assistantStore:profiles,
+      agentDirectory:Directory('${root.path}/agent')),throwsFormatException);
+    expect(await archive.readAsString(),'Conservar respaldo anterior');expect(await original.readAsString(),'{invalid');
+    await store.remove('project-broken');
+    await BackupService.export(archive.path,projectStore:store,assistantStore:profiles,agentDirectory:Directory('${root.path}/agent'));
+    expect((jsonDecode(utf8.decode(gzip.decode(await archive.readAsBytes()))) as Map)['projects'].length,1);
+  });
+
 }
