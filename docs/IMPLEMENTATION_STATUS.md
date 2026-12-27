@@ -80,3 +80,12 @@ La propiedad FIFO compartida entre Chat y Agente pasa a Rust. La fachada Dart co
 Código de aplicación 1c1185796b5b8b7629454d8164cd046431d4da2b, verificado en a70381ea6b8142fc70ffff8f556ba0e5c191b4ce (dos ajustes posteriores de CI/checkout, sin cambios en fuente productiva). Android, Debian, Windows y macOS Intel/Apple Silicon aprobaron: 114 pruebas Flutter y 52 fixtures ABI por trabajo; GGUF real y limpieza de procesos en escritorios; agente Linux creó/leyó hello.txt con hashes coincidentes. PDF Windows se probó otra vez con los binarios empaquetados; PDFKit real en macOS. Apple Silicon se reintentó después de una cancelación de GitHub sin pasos ejecutados.
 
 Descargas, procedencia y límites en VALIDATION_0270.md. Quedan pendientes partes del ciclo/herramientas/permisos/MCP del agente, transporte HTTP de descargas, JNI/Ollama y otros adaptadores descritos en RUST_MIGRATION.md. No se declara completa la migración, pruebas físicas de 4 GB/GPU/formatos externos, firma Apple final o publicación comercial. El anterior 70 % no era una medición verificable.
+
+
+## Continuación 0.28.0 — descargas
+
+Se traslada a Rust la política de tamaño, hash y rangos HTTP. El transporte y la escritura permanecen en Dart, con control de flujo, pausa antes de abrir el parcial y rechazo de operaciones simultáneas. Análisis sin incidencias, 119 pruebas Flutter aprobadas y una neural omitida por ausencia de pesos/motor locales; 53 fixtures ABI. Matriz de compilación iniciada sobre fe80ea4; no se confunde con la base 0.27. Evidencia y límites en VALIDATION_0280.md.
+
+## Continuación 0.29.0 — verificación y presupuestos
+
+Rust calcula las obligaciones de lectura tras escritura, la lista de hashes observados en orden de inserción, el presupuesto compartido y el tamaño del siguiente paso. El bucle Flutter conserva efectos, permisos, temporizadores y notificaciones. Un fallo nativo al registrar un resultado aborta la ejecución. No se transmiten cuerpos de archivos a este registro. Se rechazan cargos negativos y desbordamientos. La validación de la revisión se mantiene en VALIDATION_0290.md; no se declaran terminados los motores multimedia, hardware físico, formatos externos ni toda la migración.

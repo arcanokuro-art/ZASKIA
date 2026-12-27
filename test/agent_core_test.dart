@@ -11,6 +11,16 @@ import 'package:zaskia/tools/tool_registry.dart';
 import 'package:zaskia/tools/workspace_tools.dart';
 
 void main(){
+  test('shared budget charges natively and rejects refunds and overflow',(){
+    final budget=AgentBudget(10);
+    budget.charge(4);expect(budget.used,4);expect(budget.remaining,6);
+    expect(()=>budget.charge(-1),throwsStateError);expect(budget.used,4);
+    expect(()=>budget.charge(7),throwsStateError);expect(budget.used,11);
+    expect(budget.remaining,-1);
+    final huge=AgentBudget(0x7fffffffffffffff)..used=0x7fffffffffffffff;
+    expect(()=>huge.charge(1),throwsStateError);
+    expect(huge.used,0x7fffffffffffffff);
+  });
   test('strict structured decisions never execute raw commands or extra fields',(){
     expect(()=>AgentDecision.parse('rm -rf /'),throwsFormatException);
     expect(()=>AgentDecision.parse('{"type":"tool","tool":"files.read","arguments":{},"reason":"x","root":"/"}'),throwsFormatException);

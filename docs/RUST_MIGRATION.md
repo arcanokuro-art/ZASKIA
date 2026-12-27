@@ -96,3 +96,12 @@ PDF Windows usa lopdf en un ejecutable Rust separado, con límites de recursos y
 `transfer.rs` valida tamaños enteros, normaliza SHA-256 y decide el intervalo de escritura antes de abrir el archivo. Rechaza rangos cuyo inicio/final/total o Content-Length sean incompatibles, números fuera del rango de archivos de Dart, y contenido comprimido que invalidaría los offsets. El adaptador actual solicita todo el resto del archivo; no soporta intervalos parciales cortos ni multipart. Una respuesta HTTP 200 a una reanudación reinicia el archivo, sin concatenar el cuerpo completo.
 
 La fachada conserva HTTP/TLS, cálculo SHA-256 y streams de disco en Dart; esta etapa no declara migrado ese transporte. `IOSink.addStream` aplica control de flujo y propaga errores. Una pausa mientras se comprueba el espacio libre impide abrir/truncar el parcial. Un objeto de transferencia no admite dos operaciones simultáneas. El tamaño cero crea el archivo incluso si no existía. No se añaden dependencias Rust, motores ni permisos. Ver `VALIDATION_0280.md` para la evidencia de esta revisión.
+
+
+## Etapa 0.29.0 — verificación y presupuestos del agente
+
+`agent_state.rs` conserva como DTO las versiones leídas y las escrituras pendientes de lectura independiente. El núcleo decide si puede ofrecerse `final` y qué hashes observados puede incluir la gramática. Una lectura de otro archivo o con otro hash no resuelve la obligación; una nueva escritura invalida la observación anterior. Se conserva el orden de inserción de los hashes para mantener la gramática de generación del motor. No se transmiten cuerpos de archivos a este servicio: solo herramienta, ruta, hash y marca de verificación.
+
+El presupuesto compartido y el tamaño de cada paso se calculan en Rust con enteros comprobados. No se admiten cargos negativos ni desbordamientos. La fachada mantiene el DTO compartido por el analista secuencial. Un error de la ABI al actualizar obligaciones aborta la ejecución; no continúa hasta un final sin verificar los efectos.
+
+Esto no traslada todo el bucle ni los permisos/herramientas, temporizadores, cancelación de plataforma, MCP, terminal o JNI/Ollama. Esas operaciones conservan su implementación existente. La inicialización del estado está dentro de la limpieza protegida del runner; no se incorporan motores, dependencias o permisos nuevos. Evidencia en `VALIDATION_0290.md`.

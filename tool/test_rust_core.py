@@ -19,6 +19,41 @@ class CoreTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
     def call(self, op, **values): return self.core.call(op, **values)
+    def test_agent_verification_obligations_are_independent_and_hash_exact(self):
+        state=self.call('agentState.initial')
+        untouched=self.call('agentState.initial')
+        def observe(tool,path,hash):
+            nonlocal state
+            state=self.call('agentState.observe',state=state,tool=tool,
+                            result=dict(path=path,sha256=hash,verified=True))
+        observe('files.write','nota.txt','a'*64)
+        self.assertFalse(state['allowFinal'])
+        observe('files.read','nota.txt','b'*64)
+        self.assertFalse(state['allowFinal'])
+        self.assertEqual(state['pendingPaths'],['nota.txt'])
+        observe('files.read','otro.txt','a'*64)
+        self.assertFalse(state['allowFinal'])
+        observe('files.read','nota.txt','a'*64)
+        self.assertTrue(state['allowFinal'])
+        self.assertTrue(untouched['allowFinal'])
+        observe('files.write','nota.txt','c'*64)
+        self.assertFalse(state['allowFinal'])
+        self.assertNotIn('nota.txt',state['observed'])
+        malformed=self.core.envelope(dict(op='agentState.observe',state=dict(pending={'x':1},observed={}),
+                                         tool='files.read',result={}))
+        self.assertFalse(malformed['ok'])
+
+    def test_agent_budget_exact_charge_and_overflow_are_native(self):
+        self.assertEqual(self.call('agentState.budget',limit=100,used=90,tokens=11),
+                         dict(used=101,remaining=-1,exhausted=True))
+        for used,tokens in [(0,-1),(2**63-1,1),(2**63,0)]:
+            self.assertFalse(self.core.envelope(dict(op='agentState.budget',limit=100,used=used,tokens=tokens))['ok'])
+
+        self.assertEqual(self.call('agentState.step',context=1024,maxTokens=512,
+                                   remaining=100,limit=4096,used=0),50)
+        self.assertFalse(self.core.envelope(dict(op='agentState.step',context=1024,maxTokens=512,
+                                                remaining=63,limit=4096,used=0))['ok'])
+
     def test_transfer_policy_rejects_unsafe_ranges_through_the_production_abi(self):
         base=dict(status=206,offset=4,expectedSize=8,contentLength=4,range='bytes 4-7/8')
         self.assertEqual(self.call('transfer.plan',**base),dict(offset=4,total=8))
