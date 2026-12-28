@@ -100,6 +100,7 @@ pub unsafe extern "C" fn zaskia_storage_call(input: *const c_char) -> *mut c_cha
                     | "backups.project"
                     | "downloadQueue.plan"
                     | "downloadQueue.restore"
+                    | "modelStorage.deletePlan"
             )
         ) {
             return Err("unsupported_storage_operation".into());

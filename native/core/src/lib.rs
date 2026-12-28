@@ -10,6 +10,7 @@ pub mod backup_coordinator;
 pub mod broker;
 pub mod compatibility;
 pub mod context;
+pub mod document_files;
 pub mod documents;
 pub mod download_queue;
 pub mod download_transport;
@@ -40,6 +41,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("documentFiles.") => document_files::dispatch(&request),
         op if op.starts_with("backupService.") => backup_coordinator::dispatch(&request),
         op if op.starts_with("backups.") => backup::dispatch(&request),
         op if op.starts_with("runtime.") => ollama::settings(&request),
@@ -91,6 +93,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             json!({"abi":1,"services":["models.inspect","context.build","search.contains","providers.models","providers.start","providers.poll","providers.cancel"]}),
         ),
         "library.scan" => library::scan(&request),
+        "documents.context" => documents::context(&request),
+        "documents.cited" => documents::cited(&request),
         "documents.pdf" => pdf::read(&request),
         "documents.words" => documents::words(text("text")?),
         "documents.chunk" => documents::chunk(&request),

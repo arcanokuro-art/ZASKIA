@@ -267,3 +267,40 @@ pub fn retrieve(v: &Value) -> Result<Value, String> {
     }
     Ok(json!(out))
 }
+
+pub fn context(v: &Value) -> Result<Value, String> {
+    let sources: Vec<Source> =
+        serde_json::from_value(v["sources"].clone()).map_err(|_| "invalid_sources")?;
+    Ok(json!(sources
+        .iter()
+        .map(|s| format!("[{}] {} · {}\n{}", s.id, s.name, s.location, s.text))
+        .collect::<Vec<_>>()
+        .join("\n\n")))
+}
+pub fn cited(v: &Value) -> Result<Value, String> {
+    let answer = v["answer"].as_str().ok_or("invalid_answer")?.as_bytes();
+    let sources: Vec<Source> =
+        serde_json::from_value(v["sources"].clone()).map_err(|_| "invalid_sources")?;
+    let mut ids = BTreeSet::new();
+    for (i, c) in answer.iter().enumerate() {
+        if *c != b'[' {
+            continue;
+        }
+        let mut end = i + 1;
+        while end < answer.len() && answer[end].is_ascii_digit() {
+            end += 1;
+        }
+        if end > i + 1 && answer.get(end) == Some(&b']') {
+            if let Ok(id) = std::str::from_utf8(&answer[i + 1..end])
+                .map_err(|_| "invalid_answer")?
+                .parse::<u64>()
+            {
+                ids.insert(id);
+            }
+        }
+    }
+    Ok(json!(sources
+        .into_iter()
+        .filter(|s| ids.contains(&s.id))
+        .collect::<Vec<_>>()))
+}

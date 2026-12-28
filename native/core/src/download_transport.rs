@@ -176,6 +176,15 @@ pub(crate) fn open_file(path: &Path, write: bool, create: bool) -> Result<File, 
     }
 }
 
+/// Unlink/rename authorization needs an exclusive lock but no write access to
+/// file contents (a user may remove a read-only file from a writable folder).
+pub(crate) fn open_exclusive_read(path: &Path) -> Result<File, String> {
+    let file = open_file(path, false, false)?;
+    fs4::fs_std::FileExt::unlock(&file).map_err(|_| "transfer_io")?;
+    lock_file(&file, true)?;
+    Ok(file)
+}
+
 fn unchanged(before: Option<&fs::Metadata>, after: &fs::Metadata) -> bool {
     let Some(before) = before else {
         return after.len() == 0;

@@ -116,3 +116,71 @@ pub fn read(v: &Value) -> Result<Value, String> {
     }
     Ok(json!(pages))
 }
+
+/// Fixed Poppler adapter on Linux. No shell, inherited stdin or unbounded output.
+pub fn read_poppler(path: &Path) -> Result<Value, String> {
+    let _serial = DECODER
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| "pdf_lock_failed")?;
+    let path = path.canonicalize().map_err(|_| "pdf_unreadable")?;
+    let job = process_job::create_limited(256 * 1024 * 1024)?;
+    let child = Command::new("pdftotext")
+        .args(["-f", "1", "-l", "100", "-layout", "-enc", "UTF-8"])
+        .arg(path)
+        .arg("-")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "pdf_worker_unavailable")?;
+    let mut owner = Owner {
+        child,
+        _job: job,
+        input: None,
+    };
+    process_job::attach(&owner._job, &owner.child)?;
+    let stdout = owner.child.stdout.take().ok_or("pdf_worker_pipe")?;
+    let (sender, receiver) = mpsc::channel();
+    let reader = std::thread::Builder::new()
+        .name("zaskia-poppler".into())
+        .spawn(move || {
+            let mut bytes = Vec::new();
+            let result = stdout
+                .take(8 * 1024 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .map(|_| bytes);
+            let _ = sender.send(result);
+        })
+        .map_err(|_| "pdf_worker_pipe")?;
+    let received = receiver.recv_timeout(Duration::from_secs(30));
+    if received.is_err() {
+        drop(owner);
+        let _ = reader.join();
+        return Err("pdf_timeout".into());
+    }
+    let bytes = received
+        .map_err(|_| "pdf_timeout")?
+        .map_err(|_| "pdf_worker_output")?;
+    let _ = reader.join();
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err("pdf_output_limit".into());
+    }
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let status = loop {
+        if let Some(status) = owner.child.try_wait().map_err(|_| "pdf_worker_exit")? {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            return Err("pdf_timeout".into());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    if !status.success() {
+        return Err("pdf_worker_failed".into());
+    }
+    Ok(json!(String::from_utf8_lossy(&bytes)
+        .split('\u{c}')
+        .take(100)
+        .collect::<Vec<_>>()))
+}

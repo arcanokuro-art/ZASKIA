@@ -15,29 +15,15 @@ class DownloadedModels {
 
   String name(File file) => file.uri.pathSegments.last;
 
-  bool singleFile(File file) => !RegExp(r'-\d{5}-of-\d{5}\.gguf$', caseSensitive: false)
-      .hasMatch(name(file));
-
+  bool singleFile(File file)=>RustCore.callSync({'op':'modelStorage.singleFile','name':name(file)}) as bool;
   Future<File> import(String source) async {
-    final input = await File(source).open();
+    final root=directory??await ModelStorage.root();
     try {
-      if (String.fromCharCodes(await input.read(4)) != 'GGUF') {
-        throw const FormatException('Elige un archivo GGUF válido.');
-      }
-    } finally {
-      await input.close();
-    }
-    final root = directory ?? await ModelStorage.root();
-    final imports = await Directory('${root.path}/imports').create(recursive: true);
-    final folder = await imports.createTemp('model-');
-    final name = File(source).uri.pathSegments.last;
-    final target = File('${folder.path}/$name');
-    try {
-      await File(source).copy('${target.path}.part');
-      return await File('${target.path}.part').rename(target.path);
-    } catch (_) {
-      await folder.delete(recursive: true);
-      rethrow;
+      return File(await RustCore.call({'op':'modelStorage.import',
+        'root':root.absolute.path,'source':File(source).absolute.path}) as String);
+    } on CoreException catch(error) {
+      if(error.code=='model_import_gguf')throw const FormatException('Elige un archivo GGUF válido.');
+      throw FileSystemException('No se pudo importar el modelo.',source);
     }
   }
 }

@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.38.0
+# Migración incremental del núcleo a Rust — estado 0.39.0
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -192,3 +192,12 @@ Las pruebas de política no sustituyen ejecución aislada: si el host prohíbe n
 Ante fallo posterior, revierte biblioteca del agente con compare-and-save, tareas/conversaciones creadas por esta restauración y ajustes previamente guardados. Si la reversión falla, devuelve un error explícito. No se afirma una transacción resistente a caída del proceso ni aislamiento global frente a toda edición concurrente de otras instancias. Un mutex nativo impide dos coordinaciones de respaldo simultáneas.
 
 Flutter conserva temporizador de plataforma, selección de opciones/rutas y DTO. Sus fachadas de conversaciones/asistentes serializan las operaciones nativas con sus guardados. La fachada de ajustes publica la configuración restaurada en memoria solo tras éxito completo; una edición UI posterior prevalece y su guardado espera la operación en curso. Se conservan rutas y programación del equipo destino. Evidencia en VALIDATION_0380.md.
+
+
+## Etapa 0.39 — IO de modelos y documentos
+
+`model_storage.rs` importa mediante descriptor compartido, comprueba magia GGUF, conserva el nombre elegido, copia por streaming a carpeta privada nueva y publica solo tras sincronizar y volver a comprobar la versión. Rust detecta archivos GGUF divididos y planifica la eliminación: coincidencias con cola/modelo elegido, descarga activa, recibo de identidad/tamaño del archivo confirmado y eliminación exclusiva de ese archivo. Flutter mantiene diálogo y descarga del modelo de memoria. Los índices de tareas se aplican a una instantánea de sus DTO.
+
+Se conserva la posibilidad de eliminar un archivo de solo lectura cuando su directorio permite eliminarlo: la exclusión requiere bloqueo, no permiso de escritura del contenido. Los parciales tampoco se eliminan si otro escritor tiene el archivo abierto. La publicación de descargas mantiene el descriptor bloqueado durante el rename para no abrir una ventana entre comprobación y publicación.
+
+`document_files.rs` posee lectura, metadatos, límites de 10 MiB/1 M de unidades UTF-16, extensiones y caché de tres documentos. Un cambio de identidad/tamaño/fecha invalida caché y cualquier handoff de PDF. Rust ejecuta Poppler en Linux con salida acotada y timeout de 30 segundos; Windows mantiene su worker Rust anterior. Android/macOS conservan sus decodificadores de plataforma y devuelven páginas a Rust para comprobar versión y segmentar. Formato de contexto y filtrado de citas también son Rust. No se añade OCR. Evidencia en VALIDATION_0390.md.

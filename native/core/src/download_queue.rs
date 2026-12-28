@@ -282,7 +282,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 let _guard = crate::workspace::WriteGuard::acquire(
                     part.parent().ok_or("download_destination")?,
                 )?;
-                let file = crate::download_transport::open_file(&part, true, false)?;
+                let file = crate::download_transport::open_exclusive_read(&part)?;
                 fs::remove_file(part).map_err(|_| "transfer_io")?;
                 drop(file);
                 return Ok(json!(true));
@@ -309,8 +309,8 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             {
                 return Err("transfer_conflict".into());
             }
-            drop(file);
             fs::rename(part, destination).map_err(|_| "transfer_io")?;
+            drop(file);
             Ok(json!({"received":v["receipt"]["bytes"]}))
         }
         _ => Err("unknown_operation".into()),

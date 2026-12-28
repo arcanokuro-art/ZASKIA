@@ -22,7 +22,7 @@ class Core:
         finally:
             self.library.zaskia_core_free(result)
     def call(self, op, **values):
-        data = self.envelope(dict(op=op, **values), storage=op in {'projects.save','catalog.save','catalog.probe','downloads.save','backups.export','backups.project','downloadQueue.plan','downloadQueue.restore'})
+        data = self.envelope(dict(op=op, **values), storage=op in {'projects.save','catalog.save','catalog.probe','downloads.save','backups.export','backups.project','downloadQueue.plan','downloadQueue.restore','modelStorage.deletePlan'})
         if not data['ok']:
             raise RuntimeError(data['error'])
         return data['data']
