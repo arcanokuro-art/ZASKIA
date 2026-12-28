@@ -63,6 +63,8 @@ class SandboxTests(unittest.TestCase):
         self.assertIsNone(result['error']);value=result['result']
         self.assertEqual(value['exitCode'],0);self.assertEqual(value['network'],False)
         env=dict(line.split('=',1) for line in value['stdout'].splitlines())
+        # Bubblewrap derives PWD from --chdir; it is not inherited host data.
+        self.assertEqual(env.pop('PWD', '/work'), '/work')
         self.assertEqual(env,dict(PATH='/usr/bin:/bin',HOME='/tmp',LANG='C.UTF-8'))
     @unittest.skipUnless(os.name=='posix' and Path('/usr/bin/bwrap').exists(),'Linux bubblewrap')
     def test_output_limit_and_cancellation_stop_owned_process(self):
