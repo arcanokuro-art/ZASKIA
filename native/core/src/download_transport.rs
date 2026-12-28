@@ -44,6 +44,7 @@ struct Progress {
     total: Option<u64>,
     error: Option<String>,
     http_status: Option<u16>,
+    file_stamp: Option<Value>,
 }
 struct Job {
     path: PathBuf,
@@ -87,7 +88,7 @@ impl Job {
     fn snapshot(&self) -> Value {
         let p = self.progress.lock().unwrap_or_else(|e| e.into_inner());
         json!({"phase":p.phase,"received":p.received,"total":p.total,
-            "error":p.error,"httpStatus":p.http_status,"done":self.done.load(Ordering::Acquire)})
+            "error":p.error,"httpStatus":p.http_status,"fileStamp":p.file_stamp,"done":self.done.load(Ordering::Acquire)})
     }
 }
 
@@ -123,7 +124,7 @@ fn available_space(path: &Path) -> Option<u64> {
     }
 }
 
-fn regular_metadata(path: &Path) -> Result<Option<fs::Metadata>, String> {
+pub(crate) fn regular_metadata(path: &Path) -> Result<Option<fs::Metadata>, String> {
     match fs::symlink_metadata(path) {
         Ok(m) if m.is_file() && !m.file_type().is_symlink() => {
             #[cfg(windows)]
@@ -141,7 +142,7 @@ fn regular_metadata(path: &Path) -> Result<Option<fs::Metadata>, String> {
     }
 }
 
-fn open_file(path: &Path, write: bool, create: bool) -> Result<File, String> {
+pub(crate) fn open_file(path: &Path, write: bool, create: bool) -> Result<File, String> {
     let mut options = OpenOptions::new();
     options.read(true).write(write).truncate(false);
     if create {
@@ -150,7 +151,7 @@ fn open_file(path: &Path, write: bool, create: bool) -> Result<File, String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW);
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
     #[cfg(windows)]
     {
@@ -292,6 +293,7 @@ fn start(request: &Value) -> Result<Value, String> {
             total: input.expected,
             error: None,
             http_status: None,
+            file_stamp: None,
         }),
     });
     let mut random = [0u8; 16];
@@ -546,7 +548,37 @@ async fn run(job: &Job, input: Input) -> Result<(), String> {
         }
     }
     job.check()?;
+    job.progress
+        .lock()
+        .map_err(|_| "transfer_state")?
+        .file_stamp = Some(file_stamp(&file)?);
     Ok(())
+}
+
+pub(crate) fn file_stamp(file: &File) -> Result<Value, String> {
+    let metadata = io(file.metadata())?;
+    let mut result = json!({"bytes":metadata.len()});
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let modified = io(metadata.modified())?;
+        let (sign, nanos) = match modified.duration_since(std::time::UNIX_EPOCH) {
+            Ok(v) => ("", v.as_nanos()),
+            Err(v) => ("-", v.duration().as_nanos()),
+        };
+        result["device"] = json!(metadata.dev().to_string());
+        result["inode"] = json!(metadata.ino().to_string());
+        result["modified"] = json!(format!("{sign}{nanos}"));
+    }
+    #[cfg(windows)]
+    {
+        // Windows write times may be cached until a writer closes. File identity
+        // and size remain stable across that close and detect native replacements.
+        let (volume, index) = file_identity(file)?;
+        result["volume"] = json!(volume);
+        result["index"] = json!(index.to_string());
+    }
+    Ok(result)
 }
 
 pub fn dispatch(request: &Value) -> Result<Value, String> {

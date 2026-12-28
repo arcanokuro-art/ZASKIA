@@ -41,7 +41,7 @@ class RustCore {
   static dynamic callSync(Map<String, dynamic> request) {
     return using((arena) {
       final input = jsonEncode(request).toNativeUtf8(allocator: arena);
-      final storage = const {'projects.save','catalog.save','catalog.probe','downloads.save','backups.export','backups.project'}.contains(request['op']);
+      final storage = const {'projects.save','catalog.save','catalog.probe','downloads.save','backups.export','backups.project','downloadQueue.plan','downloadQueue.restore'}.contains(request['op']);
       final output = storage ? _storageCall(input) : _call(input);
       if (output == nullptr) throw const CoreException('null_response');
       try {

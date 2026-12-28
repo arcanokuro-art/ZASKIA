@@ -10,10 +10,12 @@ pub mod broker;
 pub mod compatibility;
 pub mod context;
 pub mod documents;
+pub mod download_queue;
 pub mod download_transport;
 pub mod library;
 pub mod mcp_protocol;
 pub mod mcp_transport;
+pub mod model_storage;
 pub mod models;
 pub mod native_engine;
 pub mod ollama;
@@ -66,6 +68,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         }
         "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
+        op if op.starts_with("modelStorage.") => model_storage::dispatch(&request),
+        op if op.starts_with("downloadQueue.") => download_queue::dispatch(&request),
         op if op.starts_with("workspace.") => workspace::dispatch(&request),
         op if op.starts_with("mcpHttp.") => mcp_transport::dispatch(&request),
         op if op.starts_with("mcp.") => mcp_protocol::dispatch(&request),

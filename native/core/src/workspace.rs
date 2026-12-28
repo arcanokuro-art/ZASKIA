@@ -141,7 +141,7 @@ fn resolve(v: &Value, relative: &str, creating: bool) -> Result<PathBuf, String>
     }
     Ok(path)
 }
-fn display(path: &Path) -> Result<String, String> {
+pub(crate) fn display(path: &Path) -> Result<String, String> {
     let text = path.to_str().ok_or("workspace-path")?;
     #[cfg(windows)]
     {
@@ -238,9 +238,9 @@ impl Job {
 }
 // Serialize writers to the same directory within this process, including two
 // overlapping user-selected roots. Never wait on a cancelled previous writer.
-struct WriteGuard(String);
+pub(crate) struct WriteGuard(String);
 impl WriteGuard {
-    fn acquire(parent: &Path) -> Result<Self, String> {
+    pub(crate) fn acquire(parent: &Path) -> Result<Self, String> {
         let key = identity(parent)?;
         let mut active = WRITES
             .get_or_init(Default::default)

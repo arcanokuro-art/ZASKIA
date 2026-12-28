@@ -1,4 +1,6 @@
-# ZASKIA 0.35.0
+# ZASKIA 0.36.0
+
+La cola de descargas y el almacenamiento de modelos pasan a Rust: planificación, pausas/cancelación, progreso, recuperación, publicación del parcial verificado y limpieza conservadora. [Validación 0.36](docs/VALIDATION_0360.md).
 
 Ejecutor local modular con interfaz Flutter y núcleo Rust. La versión 0.33.0 añade compresión/restauración de respaldos y reconstrucción de conversaciones/adjuntos en Rust, conservando ZASKIA-1/2/3. El transporte Ollama, controlador del agente y descargas también son nativos. Flutter conserva presentación, permisos y adaptadores de plataforma. [Validación y límites](docs/VALIDATION_0330.md).
 

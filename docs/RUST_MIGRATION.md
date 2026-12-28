@@ -161,3 +161,14 @@ El registro HTTP admite 16 trabajos; respuestas de 64 KiB y sesiones ASCII de 51
 `workspace.rs` valida la identidad del directorio elegido por el usuario, resuelve rutas relativas y rechaza escapes, enlaces/reparse points y nombres protegidos. Posee listado, lectura, hash, respaldo previo, escritura con temporal/sincronización/reemplazo/verificación, mkdir y búsqueda acotada. Flutter mantiene selección de carpeta, DTO y callbacks de cancelación. Documentos conserva la adaptación a sus decodificadores nativos existentes.
 
 Los trabajos se limitan a 16 y se liberan después de detener y drenar; cada escritura conserva exclusión de directorio dentro del proceso. El contenido se limita a 64 KiB, con páginas UTF-16 sin dividir caracteres. Se rechazan archivos especiales antes de leer, con apertura no bloqueante/no-follow en Unix. No se afirma protección formal frente a procesos hostiles del mismo usuario ni reversión automática de cambios ya confirmados. Evidencia en VALIDATION_0350.md.
+
+
+## Etapa 0.36 — coordinación de descargas y almacenamiento de modelos
+
+`download_queue.rs` selecciona tareas según autorización de red/concurrencia, impide escritores simultáneos del mismo ID/destino, define transiciones y calcula progreso/velocidad. Reconstruye la cola pausada a partir del estado persistido y del parcial. Genera destinos y URL con segmentos escapados. Flutter conserva DTO, ChangeNotifier, selección de carpetas por plataforma y el puente de callbacks; el transporte ya era nativo.
+
+La publicación compara un recibo de identidad/tamaño del archivo abierto y verificado por el transporte contra el parcial actual; el bloqueo de directorio evita intercalado con escritores propios. Identificadores de archivo de 64 bits viajan como cadenas para no perder precisión en JSON/Dart. Una sustitución atómica entre verificación y publicación se rechaza. No se afirma defensa formal frente a modificaciones de procesos hostiles del mismo usuario.
+
+`model_storage.rs` crea/canonicaliza raíces, suma tamaños sin seguir enlaces y elimina únicamente parciales de los patrones administrados anteriores. Deduplica raíces, respeta raíces superpuestas, omite preferencias vacías y parciales bloqueados por otro escritor. Recorrido limitado a 100000 entradas por raíz. La cancelación prevalece sobre una pausa posterior y no se convierte en Pausada al finalizar. Evidencia en VALIDATION_0360.md.
+
+Siguen pendientes coordinación global de respaldos, terminal aislada y partes de ejecución/multimedia, diagnósticos, métricas y mantenimiento. La migración completa y las pruebas físicas no se declaran terminadas.

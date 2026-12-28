@@ -12,6 +12,7 @@ class ResumableTransfer {
         'path': Directory(path).absolute.path
       }) as int?;
 
+  Map<String,dynamic>? publicationReceipt;
   bool stopped = false;
   bool _running = false;
   String? _id;
@@ -86,6 +87,7 @@ class ResumableTransfer {
       void Function(int received, int? total)? progress}) async {
     if (_running) throw StateError('Ya hay una descarga en curso.');
     _running = true;
+    publicationReceipt=null;
     stopped = false;
     final path = partial.absolute.path;
     String? id;
@@ -127,6 +129,7 @@ class ResumableTransfer {
             _failure(snapshot['error'] as String? ?? 'transfer_failed', path,
                 snapshot['httpStatus'] as int?);
           }
+          publicationReceipt=Map<String,dynamic>.from(snapshot['fileStamp'] as Map);
           return;
         }
         await Future<void>.delayed(const Duration(milliseconds: 75));

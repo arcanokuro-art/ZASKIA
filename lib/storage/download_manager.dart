@@ -21,6 +21,22 @@ class ModelDownload {
   double bytesPerSecond = 0;
   bool cancelled = false, finished = false, running = false, paused = false;
   ResumableTransfer? transfer;
+  Future<void>? cleanup;
+  Map<String,dynamic> get state => {'id':id,'destination':destination,
+    'status':status,'error':error,'progress':progress,'received':received,
+    'total':total,'bytesPerSecond':bytesPerSecond,'cancelled':cancelled,
+    'finished':finished,'running':running,'paused':paused};
+  void apply(Map value) {
+    destination=value['destination'] as String? ?? '';
+    status=value['status'] as String? ?? 'En cola';
+    error=value['error'] as String? ?? '';
+    progress=(value['progress'] as num?)?.toDouble();
+    received=(value['received'] as num? ?? 0).toInt();
+    total=(value['total'] as num?)?.toInt();
+    bytesPerSecond=(value['bytesPerSecond'] as num? ?? 0).toDouble();
+    cancelled=value['cancelled']==true; finished=value['finished']==true;
+    running=value['running']==true; paused=value['paused']==true;
+  }
   Map<String,dynamic> toJson() => {'repo':repo,'revision':revision,'metadata':metadata,
     'destination':destination,'finished':finished,'status':status,'error':error,'received':received,'total':total};
 }
@@ -54,18 +70,11 @@ class DownloadManager extends ChangeNotifier {
     try {
       final f = await _state();
       final saved=await RustCore.call({'op':'downloads.read','path':f.path}) as Map;
-      for (final raw in saved['items'] as List) {
-        final t = ModelDownload(raw['repo'] as String, raw['revision'] as String, Map<String,dynamic>.from(raw['metadata'] as Map));
-        _validate(t);
-        t.destination = raw['destination'] as String? ?? '';
-        t.finished = raw['finished'] == true;
-        t.status = t.finished ? raw['status'] as String : 'Pausada';
-        t.error = raw['error'] as String? ?? '';
-        t.paused = !t.finished;
-        t.received=(raw['received'] as num? ?? 0).toInt();t.total=(raw['total'] as num?)?.toInt();
-        if (t.destination.isNotEmpty && await File('${t.destination}.part').exists()) t.received = await File('${t.destination}.part').length();
-        if(t.total!=null&&t.total!>0)t.progress=(t.received/t.total!).clamp(0.0,1.0).toDouble();
-        tasks.add(t);
+      final restored=await RustCore.call({'op':'downloadQueue.restore','items':saved['items']}) as List;
+      for(final raw in restored) {
+        final task=ModelDownload(raw['repo'] as String,raw['revision'] as String,
+          Map<String,dynamic>.from(raw['metadata'] as Map));
+        task.apply(raw as Map); tasks.add(task);
       }
       if((saved['unreadable'] as List).isNotEmpty)_readIncomplete=true;
     } catch (_) { _readIncomplete=true; }
@@ -86,71 +95,137 @@ class DownloadManager extends ChangeNotifier {
     });
     _writes = operation.catchError((Object _) {}); return operation;
   }
+  List<Map<String,dynamic>> get _rows => tasks.map((task)=>task.state).toList();
+  Map _transition(ModelDownload task,String event,[Map<String,dynamic> extra=const {}]) {
+    final result=RustCore.callSync({'op':'downloadQueue.transition',
+      'state':task.state,'event':event,...extra}) as Map;
+    task.apply(result['state'] as Map);
+    if(result['stop']==true)task.transfer?.stop();
+    return result;
+  }
+  Future<void> _deletePartial(ModelDownload task) async {
+    try {
+      await RustCore.call({'op':'downloadQueue.deletePartial','destination':task.destination});
+    } catch (_) {
+      task.error='No se pudo eliminar el archivo parcial.';
+    }
+  }
   Future<void> enqueue(String repo, String revision, Map<String,dynamic> metadata) async {
     final pauseVersion=_pauseVersion;
     await initialize();
-    final task = ModelDownload(repo,revision,metadata); _validate(task);
-    if (tasks.any((t)=>t.id==task.id && !t.finished)) return;
-    final folder = root ?? await ModelStorage.root();
-    task.destination = '${folder.path}/${repo.replaceAll('/','--')}/$revision/${task.name}';
-    task.paused=true;
+    final task=ModelDownload(repo,revision,metadata); _validate(task);
+    if(RustCore.callSync({'op':'downloadQueue.plan','action':'duplicate',
+      'rows':_rows,'id':task.id})==true)return;
+    final folder=root ?? await ModelStorage.root();
+    final prepared=await RustCore.call({'op':'downloadQueue.prepare',
+      'root':folder.absolute.path,'download':task.toJson()}) as Map;
+    // Preparation awaits filesystem work; another enqueue may have finished.
+    if(RustCore.callSync({'op':'downloadQueue.plan','action':'duplicate',
+      'rows':_rows,'id':task.id})==true)return;
+    task.destination=prepared['destination'] as String; task.paused=true;
     tasks.add(task);
-    try { await _persist(); } catch (_) { tasks.remove(task); rethrow; }
-    task.paused=_disposed || pauseVersion!=_pauseVersion;
-    if(task.paused)task.status='Pausada';
-    _notify(); _pump();
+    try {await _persist();}catch(_){tasks.remove(task);rethrow;}
+    _transition(task,'enqueueReady',{'initialGeneration':pauseVersion,
+      'generation':_pauseVersion,'disposed':_disposed});
+    _notify();_pump();
   }
-  void pause(ModelDownload t) { if(t.finished)return; t.paused=true; t.status='Pausada'; t.transfer?.stop(); _saveSoon(); _notify(); }
+  void pause(ModelDownload task) {
+    final result=_transition(task,'pause');
+    if(result['persist']==true)_saveSoon();
+    if(result['notify']==true)_notify();
+  }
   void pauseAll() {
     _pauseVersion++;
     var changed=false;
-    for(final t in tasks.where((t)=>!t.finished)) {
-      if(!t.paused || t.status!='Pausada')changed=true;
-      t.paused=true; t.status='Pausada'; t.transfer?.stop();
+    for(final task in tasks) {
+      final result=_transition(task,'pause');
+      changed=changed || result['persist']==true;
     }
     if(changed){_saveSoon();_notify();}
   }
-  void resume(ModelDownload t) { if(t.destination.isEmpty){t.error='Ruta de descarga no válida.';_notify();return;} if(t.running||tasks.any((other)=>!identical(other,t)&&other.id==t.id&&!other.finished))return; t.paused=false; t.cancelled=false; t.finished=false; t.error=''; t.status='En cola'; _saveSoon(); _pump(); _notify(); }
-  void cancel(ModelDownload t) { t.cancelled=true; t.paused=false; t.transfer?.stop(); if(!t.running){t.finished=true;t.status='Cancelada';if(t.destination.isNotEmpty)unawaited(File('${t.destination}.part').delete().catchError((Object _) => File('${t.destination}.part')));} _saveSoon(); _notify(); }
-  void cancelAll() { for(final t in tasks.where((t)=>!t.finished)){cancel(t);} }
-  Future<void> flush() => _writes;
-  Future<void> remove(ModelDownload t) async { if(t.running || !t.finished)return; tasks.remove(t); await _persist(); _notify(); }
+  void resume(ModelDownload task) {
+    final pending=task.cleanup;
+    if(pending!=null){unawaited(pending.then((_)=>resume(task)));return;}
+    final index=tasks.indexOf(task); if(index<0 || _disposed)return;
+    if(RustCore.callSync({'op':'downloadQueue.plan','action':'resume',
+      'rows':_rows,'index':index})!=true)return;
+    final result=_transition(task,'resume');
+    if(result['persist']==true)_saveSoon();
+    if(result['pump']==true)_pump();
+    _notify();
+  }
+  void cancel(ModelDownload task) {
+    final result=_transition(task,'cancel');
+    if(result['delete']==true){
+      final pending=_deletePartial(task);
+      task.cleanup=pending;
+      unawaited(pending.whenComplete((){
+        if(identical(task.cleanup,pending))task.cleanup=null;
+        _saveSoon();_notify();
+      }));
+    }
+    _saveSoon();_notify();
+  }
+  void cancelAll() {for(final task in tasks.toList()){if(!task.finished)cancel(task);}}
+  Future<void> flush()=>_writes;
+  Future<void> remove(ModelDownload task) async {
+    if(RustCore.callSync({'op':'downloadQueue.canRemove','state':task.state})!=true)return;
+    tasks.remove(task);await _persist();_notify();
+  }
   void _pump() {
     if(_disposed)return;
     if(!_ready){unawaited(initialize().then((_)=>_pump()));return;}
-    if(!settings.get<bool>('allowNetwork')) { pauseAll(); return; }
-    while(activeCount<settings.get<int>('maxDownloads')) {
-      final t=tasks.where((t)=>!t.running&&!t.finished&&!t.paused&&!tasks.any((other)=>other.running&&other.id==t.id)).firstOrNull;
-      if(t==null)break;
-      t.running=true; unawaited(_download(t));
+    while(true) {
+      final plan=RustCore.callSync({'op':'downloadQueue.plan','action':'pick',
+        'rows':_rows,'allowNetwork':settings.get<bool>('allowNetwork'),
+        'maxActive':settings.get<int>('maxDownloads')}) as Map;
+      if(plan['pauseAll']==true){pauseAll();return;}
+      final index=plan['index'] as int?; if(index==null)return;
+      final task=tasks[index]; _transition(task,'begin');
+      unawaited(_download(task));
     }
   }
-  Future<void> _download(ModelDownload t) async {
-    final partial=File('${t.destination}.part');
-    final transfer=ResumableTransfer(); t.transfer=transfer;
-    var last=DateTime.now(); var prior=t.received;
+  Future<void> _download(ModelDownload task) async {
+    final transfer=ResumableTransfer(); task.transfer=transfer;
+    var priorTime=DateTime.now().millisecondsSinceEpoch;
+    var priorBytes=task.received;
     try {
-      if(t.destination.isEmpty)throw const FormatException('Ruta de descarga no válida.');
-      t.status='Descargando…'; _notify();
-      final lfs=t.metadata['lfs'] as Map?;
-      await transfer.fetch(Uri.https('huggingface.co','/${t.repo}/resolve/${t.revision}/${t.name}'),partial,
-        expectedSize:(t.metadata['size'] as num? ?? lfs?['size'] as num?)?.toInt(),
-        sha:lfs?['sha256'] as String?,gguf:t.name.toLowerCase().endsWith('.gguf'),
-        progress:(n,total){t.received=n;t.total=total;t.progress=total==null||total==0?null:(n/total).clamp(0.0,1.0).toDouble();
-          final now=DateTime.now();final ms=now.difference(last).inMilliseconds;
-          if(ms>=300){t.bytesPerSecond=((n-prior)*1000/ms).clamp(0,double.infinity).toDouble();prior=n;last=now;_notify();}});
-      if(t.cancelled||t.paused)return;
-      await partial.rename(t.destination); t.received=await File(t.destination).length(); t.total=t.received; t.finished=true;t.status='Guardado';t.progress=1;
-    } catch(e) {
-      if(!t.paused&&!t.cancelled){t.error=e.toString();t.status='Error';t.finished=true;}
-    } finally {
-      t.running=false;t.transfer=null;t.bytesPerSecond=0;
-      if(t.cancelled){t.finished=true;t.status='Cancelada';if(t.destination.isNotEmpty&&await partial.exists())await partial.delete();}
-      if(t.paused)t.status='Pausada';
-      try{await _persist();}catch(_){t.error='No se pudo guardar el estado de descargas.';}
+      final prepared=await RustCore.call({'op':'downloadQueue.prepare','download':task.toJson()}) as Map;
+      // Preparation crosses an isolate: a pause/cancel can arrive while waiting.
+      if(task.paused || task.cancelled)return;
+      _notify();
+      await transfer.fetch(Uri.parse(prepared['url'] as String),File('${task.destination}.part'),
+        expectedSize:(prepared['expectedSize'] as num?)?.toInt(),
+        sha:prepared['sha'] as String?,gguf:prepared['gguf']==true,
+        progress:(received,total){
+          final value=RustCore.callSync({'op':'downloadQueue.progress',
+            'received':received,'total':total,'now':DateTime.now().millisecondsSinceEpoch,
+            'priorTime':priorTime,'priorBytes':priorBytes,'bytesPerSecond':task.bytesPerSecond}) as Map;
+          task.received=(value['received'] as num).toInt();
+          task.total=(value['total'] as num?)?.toInt();
+          task.progress=(value['progress'] as num?)?.toDouble();
+          task.bytesPerSecond=(value['bytesPerSecond'] as num).toDouble();
+          priorTime=(value['priorTime'] as num).toInt();priorBytes=(value['priorBytes'] as num).toInt();
+          if(value['notify']==true)_notify();
+        });
+      if(task.cancelled || task.paused)return;
+      final published=await RustCore.call({'op':'downloadQueue.publish',
+        'destination':task.destination,'receipt':transfer.publicationReceipt}) as Map;
+      task.received=(published['received'] as num).toInt();
+      _transition(task,'complete');
+    }catch(error){_transition(task,'failed',{'error':error.toString()});}
+    finally {
+      task.transfer=null;
+      final result=_transition(task,'settle');
+      if(result['delete']==true)await _deletePartial(task);
+      try{await _persist();}catch(_){task.error='No se pudo guardar el estado de descargas.';}
       _notify();_pump();
     }
   }
   @override
-  void dispose(){_disposed=true;_pauseVersion++;settings.removeListener(_pump);for(final t in tasks){if(!t.finished)t.paused=true;t.transfer?.stop();}super.dispose();}
+  void dispose() {
+    _disposed=true;_pauseVersion++;settings.removeListener(_pump);
+    for(final task in tasks){_transition(task,'pause');task.transfer?.stop();}
+    super.dispose();
+  }
 }
