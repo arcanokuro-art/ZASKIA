@@ -12,6 +12,8 @@ pub mod context;
 pub mod documents;
 pub mod download_transport;
 pub mod library;
+pub mod mcp_protocol;
+pub mod mcp_transport;
 pub mod models;
 pub mod native_engine;
 pub mod ollama;
@@ -22,9 +24,8 @@ pub mod private_storage;
 mod process_job;
 pub mod providers;
 pub mod records;
-pub mod transfer;
 pub mod tool_policy;
-pub mod mcp_protocol;
+pub mod transfer;
 use serde_json::{json, Value};
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
@@ -64,8 +65,11 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         }
         "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
+        op if op.starts_with("mcpHttp.") => mcp_transport::dispatch(&request),
         op if op.starts_with("mcp.") => mcp_protocol::dispatch(&request),
-        "tools.identifier" | "tools.approvalRequired" | "tools.output" => tool_policy::dispatch(&request),
+        "tools.identifier" | "tools.approvalRequired" | "tools.output" => {
+            tool_policy::dispatch(&request)
+        }
         "tools.validate" => agent_protocol::dispatch(&request),
         "native.load" => native_engine::load(&request),
         "native.isLoaded" => Ok(json!(native_engine::is_loaded())),

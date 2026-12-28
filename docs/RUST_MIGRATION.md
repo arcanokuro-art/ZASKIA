@@ -147,3 +147,10 @@ La restauración limita descompresión, comprueba gzip/CRC y JSON y trata los ca
 `backups.project` crea una conversación nueva, copia adjuntos a rutas propias, remapea referencias/mensajes/ramas, filtra opciones y guarda mediante los servicios Rust existentes. Si falla, elimina su propia creación; devuelve solo identidad/opciones, evitando reenviar el cuerpo completo por la ABI. Flutter serializa esta llamada con los guardados de su fachada y conserva el rollback del conjunto si fallan luego ajustes/asistentes/agente. No se afirma una transacción resistente a caída del proceso entre varios registros.
 
 El ABI privado de almacenamiento admite únicamente `backups.export/project` además de sus operaciones anteriores; el ABI general mantiene el límite de 4 MB y no se habilita despacho arbitrario privado para herramientas. `flate2` 1.1.11 usa backend Rust y `base64` 0.22.1; cinco crates nuevos en locks fijados/MSRV 1.85, inventario con 156 avisos comprobados. Evidencia en `VALIDATION_0330.md`.
+
+
+## Etapa 0.34 — MCP y política de herramientas
+
+MCP HTTP/SSE, validación de destinos, JSON-RPC, catálogos/esquemas, sesiones y cancelación pertenecen ahora a Rust. Flutter mantiene DTO del cliente, callbacks de autorización y registro de adaptadores. El perfil conserva MCP 2025-11-25 sobre loopback sin credenciales, stdio, sampling o elicitation. No se amplía la autoridad del servidor ni se sigue una redirección. La política de identificadores, aprobación y tamaño de salida de herramientas también es Rust.
+
+El registro HTTP admite 16 trabajos; respuestas de 64 KiB y sesiones ASCII de 512 bytes. Timeout absoluto de 45 segundos y cancelación durante cabeceras/cuerpo. El adaptador cancela, drena y libera en finally, incluso al recibir un resultado SSE antes de EOF. Los datos del servidor no conceden permisos. Evidencia en VALIDATION_0340.md. Las menciones anteriores de MCP en Dart describen revisiones históricas.
