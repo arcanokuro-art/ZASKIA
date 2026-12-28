@@ -70,6 +70,14 @@ class ProjectStore {
     });
   });
 
+  /// Native archive remapping/copying; returns a metadata-only project.
+  /// Serializes with this facade's saves.
+  Future<Project> restoreArchive(Map<String,dynamic> entry,Map<String,String> files){
+    final operation=_writes.then((_)async=>_decode(await _call('backups.project',{'entry':entry,'files':files})));
+    _writes=operation.then<void>((_) {},onError:(Object error,StackTrace stack){});
+    return operation;
+  }
+
   Future<void> configure(String id, {String? name, Map<String, Object?> options = const {}}) =>
       _queue(() async {
         await _call('projects.configure', {'id': id, 'name': name, 'options': options});

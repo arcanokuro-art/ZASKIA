@@ -91,7 +91,14 @@ pub unsafe extern "C" fn zaskia_storage_call(input: *const c_char) -> *mut c_cha
         let value = zaskia_core::parse_request(text)?;
         if !matches!(
             value["op"].as_str(),
-            Some("projects.save" | "catalog.save" | "catalog.probe" | "downloads.save")
+            Some(
+                "projects.save"
+                    | "catalog.save"
+                    | "catalog.probe"
+                    | "downloads.save"
+                    | "backups.export"
+                    | "backups.project"
+            )
         ) {
             return Err("unsupported_storage_operation".into());
         }

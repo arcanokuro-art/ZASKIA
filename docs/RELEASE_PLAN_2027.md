@@ -22,7 +22,7 @@ Fecha objetivo indicada por el propietario: **2027-01-01**. No equivale a autori
 | Nuevos motores | EXL2/EXL3/MLX/AWQ/GPTQ: validar con pesos y hardware compatibles, o identificar claramente la conexión externa pendiente |
 | Licencias/distribución | Resolver revisión comercial de fuentes, dependencias y pesos, más identidad/firma/notarización Apple cuando corresponda |
 
-La migración pendiente incluye orquestación/publicación de descargas, ejecución/adaptadores de herramientas y permisos, MCP, compresión/coordinación de respaldos y transporte JNI de Android. Ollama y su configuración usan Rust desde 0.32. Catálogo, persistencia/configuración, asistentes, documentos y controlador del agente ya cuentan con servicios Rust; el estado actualizado está en RUST_MIGRATION.md. Rust es el núcleo elegido y Flutter conserva presentación e integración de plataforma. C/C++ del motor existente permanece.
+La migración pendiente incluye orquestación/publicación de descargas, ejecución/adaptadores de herramientas y permisos, MCP, coordinación de respaldos y transporte JNI de Android. Compresión, codec/adjuntos y reconstrucción del respaldo usan Rust desde 0.33. Ollama y su configuración usan Rust desde 0.32. Catálogo, persistencia/configuración, asistentes, documentos y controlador del agente ya cuentan con servicios Rust; el estado actualizado está en RUST_MIGRATION.md. Rust es el núcleo elegido y Flutter conserva presentación e integración de plataforma. C/C++ del motor existente permanece.
 
 ## Investigación técnica: 7 de diciembre de 2026
 

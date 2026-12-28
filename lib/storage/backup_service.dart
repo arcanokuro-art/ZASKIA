@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
 import '../assistants/assistant_store.dart';
 import '../workspace/project_store.dart';
 import '../diagnostics/diagnostic_log.dart';
 import 'agent_archive.dart';
+import '../core/rust_core.dart';
 
 class BackupService {
   static const limit = 64 * 1024 * 1024;
@@ -40,41 +39,19 @@ class BackupService {
       final projects = await (projectStore ?? ProjectStore()).list(strict:true);
       final profiles=await (assistantStore??AssistantStore()).list();
       final agent=await AgentArchive.export(await AgentArchive.directory(agentDirectory));
-      final attachments = <String,String>{};
-      var bytes = 0;
-      for (final p in projects) {
-        final data = p.data;
-        final lists = <List>[data['attachments'] as List? ?? [],data['references'] as List? ?? [],
-          for (final m in data['messages'] as List? ?? []) (m as Map)['attachments'] as List? ?? [],
-          for (final b in data['branches'] as List? ?? [])
-            for(final m in (b as Map)['messages'] as List? ?? []) (m as Map)['attachments'] as List? ?? []];
-        for (final list in lists) {
-          for (final item in list) {
-            final original = (item as Map)['path'] as String?;
-            if (original == null || attachments.containsKey(original)) continue;
-            final file = File(original);
-            if (!await file.exists()) continue;
-            if (await file.length()>limit~/2-bytes) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
-            final content=BytesBuilder(copy:false);
-            await for(final chunk in file.openRead()){
-              bytes+=chunk.length;
-              if(bytes>limit~/2)throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
-              content.add(chunk);
-            }
-            attachments[original] = base64Encode(content.takeBytes());
-          }
-        }
+      try{
+        await RustCore.call({'op':'backups.export','path':path,'payload':{
+          'format':'ZASKIA-3','agent':agent,'settings':AppSettings.instance.snapshot,
+          'assistants':profiles.map((p)=>p.toJson()).toList(),
+          'projects':[for(final p in projects){'id':p.id,'name':p.name,'data':p.data,'options':p.options}]}});
+      }on CoreException catch(error){
+        throw StateError(switch(error.code){
+          'backup-attachment-limit'=>'El respaldo supera el límite de 32 MB de adjuntos.',
+          'backup-size-limit'=>'El respaldo supera 64 MB.',
+          'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+          _=>'No se pudo crear el respaldo; se conservó el archivo anterior.',
+        });
       }
-      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-3','agent':agent,'settings':AppSettings.instance.snapshot,'assistants':profiles.map((p)=>p.toJson()).toList(),
-        'projects':[for(final p in projects) {'id':p.id,'name':p.name,'data':p.data,'options':p.options}], 'files':attachments}));
-      if (encoded.length>limit) throw StateError('El respaldo supera 64 MB.');
-      final target = File(path);
-      final temporary=await target.parent.createTemp('.zaskia-backup-');
-      try {
-        final tmp=File('${temporary.path}/archive');
-        await tmp.writeAsBytes(gzip.encode(encoded),flush:true);
-        await tmp.rename(target.path);
-      } finally {await temporary.delete(recursive:true);}
     } finally { _working = false; }
   }
   static Future<int> restore(String path, {bool settings = false, bool assistants = false, bool agent = false, Directory? agentDirectory, ProjectStore? projectStore, AssistantStore? assistantStore, Directory? temporaryDirectory}) async {
@@ -88,64 +65,34 @@ class BackupService {
     var attemptedSettings=false;
     final previousSettings=AppSettings.instance.snapshot;
     try {
-      final source = File(path);
-      if (await source.length()>limit) throw const FormatException('Respaldo demasiado grande.');
-      final bytes = BytesBuilder(copy:false);
-      await for (final chunk in gzip.decoder.bind(source.openRead())) {
-        if (bytes.length+chunk.length>limit) throw const FormatException('Respaldo demasiado grande.');
-        bytes.add(chunk);
+      scratch=await (temporaryDirectory ?? await getTemporaryDirectory()).createTemp('zaskia-restore-');
+      late Map<String,dynamic> payload;
+      try{
+        payload=Map<String,dynamic>.from(await RustCore.call({
+          'op':'backups.unpack','path':path,'directory':scratch.path}) as Map);
+      }on CoreException catch(error){
+        throw FormatException(switch(error.code){
+          'backup-format'=>'Formato de respaldo desconocido.',
+          'backup-size-limit'=>'Respaldo demasiado grande.',
+          'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+          _=>'No se pudo leer o validar el respaldo.',
+        });
       }
-      final payload = jsonDecode(utf8.decode(bytes.takeBytes())) as Map<String,dynamic>;
-      if (!['ZASKIA-1','ZASKIA-2','ZASKIA-3'].contains(payload['format'])) throw const FormatException('Formato de respaldo desconocido.');
       final profiles=payload['format']!='ZASKIA-1'
         ? AssistantStore.fromArchive(payload['assistants'])
         : <AssistantProfile>[];
       final agentData=payload['format']=='ZASKIA-3' ? await AgentArchive.validate(payload['agent']) : null;
       final projects = (payload['projects'] as List).cast<Map<String,dynamic>>();
       if (projects.length>1000) throw const FormatException('Demasiadas conversaciones.');
-      final files = (payload['files'] as Map<String,dynamic>).map((k,v)=>MapEntry(k,base64Decode(v as String)));
-      scratch = await (temporaryDirectory ?? await getTemporaryDirectory()).createTemp('zaskia-restore-');
+      final files=Map<String,String>.from(payload['files'] as Map);
       for (final entry in projects) {
-        if(entry['name'] is! String || entry['data'] is! Map)throw const FormatException('Invalid conversation');
-        final p = await store.create(entry['name'] as String);
+        final p=await store.restoreArchive(entry,files);
         created.add(p.id);
         if(payload['format']=='ZASKIA-3') {
           final oldId=entry['id'];
           if(oldId is! String || oldId=='standalone' || projectIds.containsKey(oldId))throw const FormatException('Identificador de conversación no válido.');
           projectIds[oldId]=p.id;
         }
-        final paths = <String,String>{};
-        final data = Map<String,dynamic>.from(entry['data'] as Map);
-        Future<List<dynamic>> restoreItems(dynamic value) async {
-          final list = <dynamic>[];
-          for(final raw in value as List? ?? []) {
-            final item = Map<String,dynamic>.from(raw as Map);
-            if(item['name'] is! String || item['path'] is! String || item['image'] is! bool)throw const FormatException('Invalid attachment');
-            final old = item['path'] as String;
-            final content = files[old];
-            if(content==null) continue;
-            if(!paths.containsKey(old)) {
-              final f = File('${scratch!.path}/content');
-              await f.writeAsBytes(content);
-              paths[old] = await store.copyAttachment(p.id,f.path);
-            }
-            item['path']=paths[old]; list.add(item);
-          }
-          return list;
-        }
-        data['attachments']=await restoreItems(data['attachments']);
-        data['references']=await restoreItems(data['references']);
-        for(final message in data['messages'] as List? ?? []) {
-          (message as Map)['attachments']=await restoreItems(message['attachments']);
-        }
-        for(final branch in data['branches'] as List? ?? []) {
-          for(final message in (branch as Map)['messages'] as List? ?? []) {
-            (message as Map)['attachments']=await restoreItems(message['attachments']);
-          }
-        }
-        await store.save(Project(p.id,p.name,DateTime.now().millisecondsSinceEpoch,data,
-          options:{for(final o in Map<String,dynamic>.from(entry['options'] as Map? ?? {}).entries)
-            if((['pinned','archived','locked'].contains(o.key)&&o.value is bool)||(o.key=='folder'&&o.value is String))o.key:o.value}));
       }
       if(settings) {
         final saved = AppSettings.validate(Map<String,dynamic>.from(payload['settings'] as Map));

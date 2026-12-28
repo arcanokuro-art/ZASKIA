@@ -112,3 +112,8 @@ El bucle de decisiones, protocolo, construcción de contexto/gramática, fases, 
 ## Continuación 0.32.0 — transporte Ollama y estado privado
 
 Rust gestiona HTTP/TLS, JSON/NDJSON, límites de memoria, plazo absoluto, cancelación y persistencia atómica de opciones de ejecución. Flutter conserva integración de plataforma, autorización de red y la fachada. Se añaden diez regresiones HTTP/TLS/estado y dos pruebas Flutter de chat truncado y cancelación antes de cabeceras con reutilización posterior. Local: 127 pruebas Flutter, una neural omitida explícitamente sin motor/pesos; análisis sin incidencias. CI y procedencia se registran en VALIDATION_0320.md. No se declara validado un Ollama externo real con pesos por usar un servidor HTTP controlado en fixtures.
+
+
+## Continuación 0.33.0 — archivo de respaldo y reconstrucción en Rust
+
+Rust comprime/descomprime con límites y CRC, lee/extrae adjuntos referenciados a temporales privados y reconstruye conversaciones con rutas propias, deduplicación local y opciones filtradas. Se conservan formatos anteriores y rollback entre conversaciones/agente/asistentes. La fachada mantiene selección, programación y coordinación/notificaciones. Once fixtures ABI añaden corrupción, límites de bytes/cantidad, rutas hostiles como claves, limpieza, adjuntos no utilizados, reconstrucción y preservación del respaldo anterior. Se comprobaron las seis pruebas integradas de respaldo, suite Flutter de 127 con una neural omitida sin pesos, análisis/Clippy y avisos de 156 crates. Estado CI y alcance en VALIDATION_0330.md.
