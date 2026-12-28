@@ -1,4 +1,6 @@
-# ZASKIA 0.44.0
+# ZASKIA 0.45.0
+
+El gestor de motores traslada a Rust instalaciones, rollback, componentes y procesos Linux con cancelación y cierre al terminar la aplicación. Se corrige la comparación de rutas de eliminación en Windows. [Validación 0.45](docs/VALIDATION_0450.md).
 
 El transporte multimedia JSON/binario/multipart se ejecuta en Rust, junto con métricas, galería, catálogo inicial y selección de actualizaciones. [Validación 0.44](docs/VALIDATION_0440.md).
 

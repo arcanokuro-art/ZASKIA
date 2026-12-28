@@ -1,0 +1,9 @@
+# Validación 0.45.0
+
+El gestor de motores usa Rust para registros de instalación, publicación atómica con comparación de versión, rollback, planes ComfyUI fijados a commit, validación de releases y origen/digest, copia de componentes, revisión de archivos tar y propiedad de procesos Linux. Flutter conserva selector, confirmación, callbacks de prueba, DTO, notificaciones y monitor de disponibilidad HTTP. No se instalaron paquetes de terceros ni modelos en estas pruebas.
+
+Las pruebas reales del controlador verificaron argumentos y entorno, cancelación de un grupo sin detener otro, timeout y límites de salida, señales heredadas bloqueadas/ignoradas, finalización al morir la aplicación y exclusión de dos servidores del mismo motor. El hilo nativo propietario permanece vivo durante el proceso. El wrapper empaquetado es obligatorio: no hay alternativa a un proceso sin propietario. Se observa el hijo con waitid/WNOWAIT y se detiene el grupo antes de recolectarlo para no usar un PID ya reciclado.
+
+Pruebas de almacenamiento verificaron publicación/rollback y entornos preservados, cambios concurrentes rechazados, vecinos intactos, descarte limitado a construcciones propias no activas, commit/venv/CPU del plan, copia de componentes y rechazo de enlaces de tar que escapan. Releases comprueban etiqueta, commit y origen/digest publicados. Clippy --all-targets con advertencias como error y compilación release aprobados. Las pruebas de procesos se omiten fuera de Linux; CI valida las fachadas Flutter.
+
+Se corrigió una comparación de rutas de eliminación en Windows: ambos lados deben usar la representación canónica, incluidos prefijos de rutas extendidas. La instalación administrada conserva su alcance Linux; las otras plataformas mantienen texto integrado y conexión a motores externos. El controlador ComfyUI y partes de importación/exportación/mantenimiento siguen pendientes.

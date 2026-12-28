@@ -239,7 +239,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 .as_array()
                 .filter(|r| r.len() <= 2000)
                 .ok_or("download_count_limit")?;
-            let target = Path::new(target);
+            let target = absolute(target)?;
             let mut matching = Vec::new();
             for (index, row) in rows.iter().enumerate() {
                 let destination = row["destination"].as_str().ok_or("download_state")?;

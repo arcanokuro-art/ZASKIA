@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.44.0
+# Migración incremental del núcleo a Rust — estado 0.45.0
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -208,3 +208,8 @@ Se conserva la posibilidad de eliminar un archivo de solo lectura cuando su dire
 Rust posee detección/interpretación de recursos y recomendaciones conservadoras, métricas y contadores de rendimiento, informes y registro privado, persistencia de galería, transformaciones de flujos API, catálogo inicial y selección de actualizaciones. Flutter mantiene relojes, notificaciones, DTO, selección de rutas y aprobación del usuario.
 
 El transporte de motores multimedia es nativo: HTTP(S) verificado, red, cancelación, JSON de 16 MiB, subida multipart de 64 KiB por bloque y descarga a temporal privado con publicación. Las solicitudes están limitadas a 16; la fachada cancela/drena/libera sin detener trabajos ajenos. Hugging Face reutiliza el adaptador de JSON nativo. La dependencia directa futures-core ya existía en los locks. La coordinación ComfyUI, instalación/vida de motores y partes de mantenimiento continúan pendientes. Validación por revisión en VALIDATION_0400.md a VALIDATION_0440.md.
+
+
+## Etapa 45 — gestión de motores
+
+Registros, publicación y rollback con comparación de versión, planes fijados a commit, componentes y validación de releases se ejecutan en Rust. Linux usa un hilo propietario y wrapper obligatorio para cada proceso, con cancelación del grupo propio, límites, restablecimiento de señales heredadas y cierre al morir la aplicación. Se corrige la representación canónica al comparar rutas de eliminación en Windows. Véase `VALIDATION_0450.md`. El controlador multimedia y partes de importación/exportación siguen en revisión.

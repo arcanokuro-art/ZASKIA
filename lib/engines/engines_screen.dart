@@ -60,10 +60,7 @@ class _EnginesScreenState extends State<EnginesScreen> {
         for(final entry in {'checkpoints':'Checkpoint','diffusion_models':'Modelo de difusión','text_encoders':'Codificador de texto','vae':'VAE','loras':'LoRA','audio_encoders':'Codificador de audio'}.entries)
           SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,entry.key),child:Text(S.t(entry.value)))]));
       if(selected==null)return;
-      final ext=path.split('.').last.toLowerCase();if(!['safetensors','gguf','pt','pth','bin','onnx'].contains(ext))throw const FormatException('Elige un archivo de pesos compatible.');
-      final root=await manager.root();final target=await Directory('${root.path}/${k.name}/models/models/$selected').create(recursive:true);
-      final file=File('${target.path}/${File(path).uri.pathSegments.last}');if(await file.exists())throw StateError('Ya existe un componente con ese nombre.');
-      final partial=File('${file.path}.part');try{await File(path).copy(partial.path);await partial.rename(file.path);}catch(_){if(await partial.exists())await partial.delete();rethrow;}
+      await manager.importComponent(k,selected,path);
     });
   }
   Widget _endpoint(String label,TextEditingController c,String kind)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

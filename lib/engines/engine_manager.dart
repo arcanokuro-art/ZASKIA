@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
+import '../core/rust_core.dart';
 import '../hardware/hardware_snapshot.dart';
 import '../storage/resumable_transfer.dart';
 import '../media/engine_http.dart';
@@ -29,162 +29,177 @@ class EngineManager extends ChangeNotifier {
   bool get canManage=>supported??(Platform.isLinux&&HardwareProbe.supportsNativeRuntime());
   bool busy=false,cancelled=false;
   String status='',log='';
-  Process? _command;
+  String? _command;
+  bool _disposed=false;
   ResumableTransfer? _transfer;
-  final _running=<EngineKind,Process>{};
+  final _running=<EngineKind,String>{};
   final _addresses=<EngineKind,String>{};
-  final _clients=<HttpClient>{};
+  final _clients=<EngineHttp>{};
   bool running(EngineKind kind)=>_running.containsKey(kind);
   String address(EngineKind kind)=>_addresses[kind]??(kind==EngineKind.ollama?'http://127.0.0.1:11434':'http://127.0.0.1:8188');
-  Future<Directory> root()async=>(directory??Directory('${(await getApplicationSupportDirectory()).path}/engines')).create(recursive:true);
-  Future<Directory> _folder(EngineKind kind)async=>Directory('${(await root()).path}/${kind.name}').create(recursive:true);
-  Future<Map<String,dynamic>?> installation(EngineKind kind)async{
-    final f=File('${(await _folder(kind)).path}/installation.json');
-    if(!await f.exists())return null;
-    final data=Map<String,dynamic>.from(jsonDecode(await f.readAsString()) as Map);
-    final active=data['active'] as Map;
-    if(!RegExp(r'^build-[a-zA-Z0-9_-]+$').hasMatch(active['directory'] as String))throw const FormatException('Instalación no válida.');
-    return data;
+  Future<String> _rootPath() async=>directory?.path??'${(await getApplicationSupportDirectory()).path}/engines';
+  Future<dynamic> _storage(String operation,EngineKind? kind,[Map<String,dynamic> fields=const {}]) async {
+    try{return await RustCore.call({'op':'engineStorage.$operation','path':await _rootPath(),
+      if(kind!=null)'kind':kind.name,...fields});}
+    on CoreException catch(error){
+      if(['engine_pointer','engine_revision','engine_build'].contains(error.code))throw const FormatException('Instalación no válida.');
+      if(error.code=='engine_missing')throw StateError('Primero instala el motor.');
+      if(error.code=='engine_no_previous')throw StateError('No hay una versión anterior.');
+      if(error.code=='engine_build_missing')throw StateError('La versión anterior ya no existe.');
+      if(error.code=='engine_changed')throw StateError('La instalación cambió durante la operación. Reintenta.');
+      throw FileSystemException('No se pudo actualizar la instalación.',await _rootPath());
+    }
   }
-  Future<void> _publish(EngineKind kind,Map<String,dynamic> data)async{
-    final root=await _folder(kind);final f=File('${root.path}/installation.json.tmp');
-    await f.writeAsString(jsonEncode(data),flush:true);await f.rename('${root.path}/installation.json');
+  Future<Directory> root() async=>Directory(await _storage('root',null) as String);
+  Future<Map<String,dynamic>?> installation(EngineKind kind) async {
+    final data=await _storage('read',kind);
+    return data==null?null:Map<String,dynamic>.from(data as Map);
   }
-  Future<Map<String,dynamic>> _github(String path)async{
+  Future<void> _publish(EngineKind kind,Map<String,dynamic> data) async {
+    await _storage('publish',kind,{'data':data});
+  }
+  Future<Map<String,dynamic>> _github(String path) async {
     if(!AppSettings.instance.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
-    final client=HttpClient()..connectionTimeout=const Duration(seconds:15);_clients.add(client);
-    try{
-      final request=await client.getUrl(Uri.https('api.github.com',path));request.headers.set('User-Agent','ZASKIA');
-      final response=await request.close().timeout(const Duration(seconds:30));
-      if(response.statusCode!=200)throw HttpException('GitHub: HTTP ${response.statusCode}');
-      final body=StringBuffer();var length=0;
-      await for(final chunk in response.transform(utf8.decoder).timeout(const Duration(seconds:30))){length+=chunk.length;if(length>8*1024*1024)throw const FormatException('Respuesta demasiado grande.');body.write(chunk);}
-      return Map<String,dynamic>.from(jsonDecode(body.toString()) as Map);
-    }finally{client.close(force:true);_clients.remove(client);}
+    final client=EngineHttp('https://api.github.com');_clients.add(client);
+    try{return Map<String,dynamic>.from(await client.json('GET',path) as Map);}
+    finally{client.close();_clients.remove(client);}
   }
   Future<EngineRelease> latest(EngineKind kind)async{
     final repo=kind==EngineKind.ollama?'ollama/ollama':'Comfy-Org/ComfyUI';
-    final release=await _github('/repos/$repo/releases/latest');final tag=release['tag_name'] as String;
-    if(!RegExp(r'^v?\d+\.\d+\.\d+(?:[.-][a-zA-Z0-9.-]+)?$').hasMatch(tag))throw const FormatException('Versión del motor no válida.');
-    if(kind==EngineKind.comfy){final commit=await _github('/repos/$repo/commits/$tag');final sha=commit['sha'] as String;
-      if(!RegExp(r'^[a-f0-9]{40}$').hasMatch(sha))throw const FormatException('Revisión no válida.');return EngineRelease(kind,tag,sha);}
-    final asset=(release['assets'] as List).cast<Map>().firstWhere((a)=>a['name']=='ollama-linux-amd64.tar.zst');
-    final digest=asset['digest'] as String? ?? '';
-    if(!RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest))throw const FormatException('No hay SHA-256 publicado para este motor.');
-    final url=asset['browser_download_url'] as String;
-    if(url!='https://github.com/ollama/ollama/releases/download/$tag/ollama-linux-amd64.tar.zst')throw const FormatException('Origen del motor no válido.');
-    return EngineRelease(kind,tag,tag,url:url,sha256:digest.substring(7),bytes:(asset['size'] as num).toInt());
+    final release=await _github('/repos/$repo/releases/latest');
+    try {
+      var data=RustCore.callSync({'op':'engineRelease.inspect','kind':kind.name,'release':release}) as Map;
+      if(data['commitPath'] is String) {
+        final commit=await _github(data['commitPath'] as String);
+        data=RustCore.callSync({'op':'engineRelease.inspect','kind':kind.name,'release':release,'commit':commit}) as Map;
+      }
+      return EngineRelease(kind,data['version'] as String,data['revision'] as String,
+        url:data['url'] as String?,sha256:data['sha256'] as String?,bytes:(data['bytes'] as num?)?.toInt());
+    } on CoreException catch(_){throw const FormatException('Versión, origen o verificación del motor no válidos.');}
   }
-  void _update(String value){status=value;notifyListeners();}
-  void _append(String value){log+=value;if(log.length>12000)log=log.substring(log.length-12000);notifyListeners();}
+  void _changed(){if(!_disposed)super.notifyListeners();}
+  void _update(String value){status=value;_changed();}
+  void _append(String value){log+=value;if(log.length>12000)log=log.substring(log.length-12000);_changed();}
   String get _launcher=>'${File(Platform.resolvedExecutable).parent.path}/zaskia-managed-engine';
-  Future<void> _run(String executable,List<String> args,String cwd)async{
-    if(cancelled)throw StateError('Operación cancelada.');
-    if(commandRunner!=null){await commandRunner!(executable,args,cwd);return;}
-    var resolved=executable;
-    if(!resolved.startsWith('/')){
-      for(final path in (Platform.environment['PATH']??'/usr/bin:/bin').split(':')){if(await File('$path/$executable').exists()){resolved='$path/$executable';break;}}
-    }
-    final packaged=await File(_launcher).exists();
-    if(packaged&&!resolved.startsWith('/'))throw ProcessException(executable,args,'Falta un requisito: git, python3-venv o zstd.');
-    final p=await Process.start(packaged?_launcher:'setsid',packaged?[resolved,...args]:[executable,...args],workingDirectory:cwd,
-      environment:{'GIT_CONFIG_NOSYSTEM':'1','GIT_CONFIG_GLOBAL':'/dev/null','PIP_CONFIG_FILE':'/dev/null','PYTHONNOUSERSITE':'1','PIP_NO_INPUT':'1',
-        'PIP_CACHE_DIR':'${(await root()).path}/cache/pip',
-        'XDG_CACHE_HOME':'${(await root()).path}/cache',
-        'HF_HOME':'${(await root()).path}/cache/huggingface',
-        'TORCH_HOME':'${(await root()).path}/cache/torch'});
-    _command=p;
-    final out=p.stdout.transform(utf8.decoder).listen(_append),err=p.stderr.transform(utf8.decoder).listen(_append);
-    try{final code=await p.exitCode.timeout(const Duration(minutes:30));if(code!=0)throw StateError('No se completó la instalación. Revisa el registro y los requisitos.');}
-    catch(_){await _terminate(p);rethrow;}
-    finally{if(identical(_command,p))_command=null;if(cancelled){await _terminate(p);}await out.cancel();await err.cancel();}
+  Future<void> _drain(String id) async {
+    try {
+      RustCore.callSync({'op':'engineProcess.cancel','id':id});
+      while((RustCore.callSync({'op':'engineProcess.poll','id':id}) as Map)['done']!=true) {
+        await Future<void>.delayed(const Duration(milliseconds:20));
+      }
+    } on CoreException catch(error) {if(error.code!='engine_process_state')rethrow;}
   }
+  Future<Map> _commandRequest(String executable,List<String> args,String cwd,{bool validateTar=false,int timeoutSeconds=1800}) async {
+    if(cancelled)throw StateError('Operación cancelada.');
+    if(commandRunner!=null){await commandRunner!(executable,args,cwd);return {'exitCode':0};}
+    String? id;var done=false;final priorLog=log;var lastLog='';
+    try {
+      final started=await RustCore.call({'op':'engineProcess.start','executable':executable,
+        'arguments':args,'cwd':cwd,'launcher':_launcher,'cacheRoot':(await root()).path,
+        'allowNetwork':AppSettings.instance.get<bool>('allowNetwork'),
+        'timeoutSeconds':timeoutSeconds,'validateTar':validateTar}) as Map;
+      id=started['id'] as String;_command=id;
+      if(cancelled)RustCore.callSync({'op':'engineProcess.cancel','id':id});
+      while(!done) {
+        final state=RustCore.callSync({'op':'engineProcess.poll','id':id}) as Map;
+        done=state['done']==true;
+        final output=state['log'] as String;
+        if(output!=lastLog){lastLog=output;log=priorLog;_append(output);}
+        if(state['error'] is String)throw CoreException(state['error'] as String);
+        if(done){if(cancelled)throw StateError('Operación cancelada.');
+          if(state['exitCode']!=0)throw StateError('No se completó la instalación. Revisa el registro y los requisitos.');
+          return state;
+        }
+        await Future<void>.delayed(const Duration(milliseconds:50));
+      }
+      throw const CoreException('engine_process_state');
+    } on CoreException catch(error) {
+      if(error.code=='engine_launcher_missing')throw StateError('Reinstala el paquete Debian para administrar procesos.');
+      if(error.code=='engine_requirement')throw StateError('Falta un requisito: git, python3-venv o zstd.');
+      if(error.code.startsWith('engine_archive'))throw const FormatException('Entrada de archivo no admitida.');
+      throw StateError(cancelled?'Operación cancelada.':'No se completó la instalación. Revisa el registro y los requisitos.');
+    } finally {
+      if(id!=null){if(!done)await _drain(id);RustCore.callSync({'op':'engineProcess.release','id':id});if(_command==id)_command=null;}
+    }
+  }
+  Future<void> _run(String executable,List<String> args,String cwd) async {await _commandRequest(executable,args,cwd);}
   Future<void> install(EngineRelease release)async{
     if(!canManage)throw UnsupportedError('La instalación administrada está disponible en Linux.');
     if(!AppSettings.instance.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
     if(busy||running(release.kind))throw StateError('Detén el motor y espera la operación actual.');
     busy=true;cancelled=false;log='';Directory? build;
     try{
-      final folder=await _folder(release.kind);final previous=await installation(release.kind);
-      build=await folder.createTemp('build-');
+      final previous=await installation(release.kind);
+      build=Directory(await _storage('createBuild',release.kind) as String);
       if(release.kind==EngineKind.comfy){
-        if(!RegExp(r'^[a-f0-9]{40}$').hasMatch(release.revision))throw const FormatException('Revisión no válida.');
-        _update('Preparando ComfyUI');
-        await _run('git',['init','source'],build.path);
-        await _run('git',['remote','add','origin','https://github.com/Comfy-Org/ComfyUI.git'],'${build.path}/source');
-        await _run('git',['fetch','--depth','1','origin',release.revision],'${build.path}/source');
-        await _run('git',['checkout','--detach','FETCH_HEAD'],'${build.path}/source');
-        await _run('python3',['-m','venv','${build.path}/venv'],build.path);
-        final python='${build.path}/venv/bin/python';
-        _update('Instalando dependencias de CPU');
-        await _run(python,['-m','pip','install','torch','torchvision','torchaudio','--index-url','https://download.pytorch.org/whl/cpu'],build.path);
-        await _run(python,['-m','pip','install','-r','${build.path}/source/requirements.txt'],build.path);
-        await _run(python,['${build.path}/source/main.py','--help'],build.path);
+        final steps=await _storage('comfyPlan',release.kind,{'build':build.path,'revision':release.revision}) as List;
+        for(final raw in steps) {
+          final step=raw as Map;
+          if(step['status'] is String)_update(step['status'] as String);
+          await _run(step['executable'] as String,(step['arguments'] as List).cast<String>(),step['cwd'] as String);
+        }
       }else{
         if(release.url==null||release.sha256==null)throw const FormatException('Falta el archivo verificado del motor.');
         _update('Descargando motor verificado');final archive=File('${build.path}/engine.tar.zst');
         _transfer=ResumableTransfer();await _transfer!.fetch(Uri.parse(release.url!),archive,expectedSize:release.bytes,sha:release.sha256,progress:(n,total){_update('${(n/1048576).toStringAsFixed(0)} MiB / ${total==null?'—':(total/1048576).toStringAsFixed(0)} MiB');});
         if(commandRunner==null){
-          final listing=await Process.run('tar',['--zstd','-tvf',archive.path]).timeout(const Duration(minutes:2));
-          if(listing.exitCode!=0)throw StateError('Instala zstd para extraer el motor.');
-          for(final line in (listing.stdout as String).split('\n').where((s)=>s.isNotEmpty)){
-            if(!['-','d','l','h'].contains(line[0]))throw const FormatException('Entrada de archivo no admitida.');
-            // GNU tar protects leading / and .. in member names. Reject unsafe link targets too.
-            final link=line.contains(' -> ')?line.split(' -> ').last:line.contains(' link to ')?line.split(' link to ').last:null;
-            if(link!=null&&(link.startsWith('/')||link.split('/').contains('..')))throw const FormatException('Enlace de archivo no válido.');
-          }
+          await _commandRequest('tar',['--zstd','-tvf',archive.path],build.path,validateTar:true,timeoutSeconds:120);
         }
         await _run('tar',['--zstd','--extract','--file',archive.path,'--directory',build.path,'--no-same-owner','--no-same-permissions'],build.path);
-        await _run('${build.path}/bin/ollama',['--version'],build.path);await archive.delete();
+        await _run('${build.path}/bin/ollama',['--version'],build.path);await _storage('removeArchive',release.kind,{'build':build.path});
       }
       if(cancelled)throw StateError('Operación cancelada.');
       final active={'directory':build.uri.pathSegments.where((s)=>s.isNotEmpty).last,'version':release.version,'revision':release.revision};
       await _publish(release.kind,{'active':active,if(previous!=null)'previous':previous['active']});build=null;
       _update('Instalación lista');
     }catch(_){_update(cancelled?'Operación cancelada.':'No se completó la instalación. Revisa el registro y los requisitos.');rethrow;}
-    finally{_transfer=null;busy=false;if(build!=null&&await build.exists())await build.delete(recursive:true);notifyListeners();}
+    finally{_transfer=null;busy=false;if(build!=null)await _storage('discardBuild',release.kind,{'build':build.path});_changed();}
   }
+  Future<String> importComponent(EngineKind kind,String component,String source) async=>
+    await _storage('importComponent',kind,{'component':component,'source':source}) as String;
   Future<void> rollback(EngineKind kind)async{
     if(busy||running(kind))throw StateError('Detén el motor y espera la operación actual.');
-    final data=await installation(kind);if(data?['previous'] is! Map)throw StateError('No hay una versión anterior.');
-    final prior=Map<String,dynamic>.from(data!['previous'] as Map);
-    if(!RegExp(r'^build-[a-zA-Z0-9_-]+$').hasMatch(prior['directory'] as String))throw const FormatException('Instalación no válida.');
-    if(!await Directory('${(await _folder(kind)).path}/${prior['directory']}').exists())throw StateError('La versión anterior ya no existe.');
-    await _publish(kind,{'active':prior,'previous':data['active']});_update('Versión anterior recuperada');
+    await _storage('rollback',kind);_update('Versión anterior recuperada');
   }
-  Future<void> start(EngineKind kind)async{
+  Future<void> _watch(EngineKind kind,String id) async {
+    try {
+      while(_running[kind]==id) {
+        final state=RustCore.callSync({'op':'engineProcess.poll','id':id}) as Map;
+        if(state['done']==true){_running.remove(kind);RustCore.callSync({'op':'engineProcess.release','id':id});_update('Motor detenido');return;}
+        await Future<void>.delayed(const Duration(milliseconds:200));
+      }
+    } on CoreException catch(_) {if(_running[kind]==id){_running.remove(kind);_update('Motor detenido');}}
+  }
+  Future<void> start(EngineKind kind) async {
     if(!AppSettings.instance.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
     if(!canManage||busy||running(kind))throw StateError('El motor no está disponible para iniciar.');
-    final data=await installation(kind);if(data==null)throw StateError('Primero instala el motor.');
-    if(!await File(_launcher).exists())throw StateError('Reinstala el paquete Debian para administrar procesos.');
-    final active='${(await _folder(kind)).path}/${(data['active'] as Map)['directory']}';
-    final socket=await ServerSocket.bind(InternetAddress.loopbackIPv4,0);final port=socket.port;await socket.close();
-    final address='http://127.0.0.1:$port';
-    final models=await Directory('${(await _folder(kind)).path}/models').create(recursive:true);
-    final executable=kind==EngineKind.ollama?'$active/bin/ollama':'$active/venv/bin/python';
-    final args=kind==EngineKind.ollama?['serve']:['$active/source/main.py','--cpu','--listen','127.0.0.1','--port','$port','--disable-auto-launch','--base-directory',models.path];
-    final p=await Process.start(_launcher,[executable,...args],workingDirectory:active,environment:{'OLLAMA_HOST':'127.0.0.1:$port','OLLAMA_MODELS':models.path,'PYTHONNOUSERSITE':'1',
-      'XDG_CACHE_HOME':'${(await root()).path}/cache',
-      'HF_HOME':'${(await root()).path}/cache/huggingface',
-      'TORCH_HOME':'${(await root()).path}/cache/torch'});
-    _running[kind]=p;_addresses[kind]=address;
-    unawaited(p.stdout.drain<void>());unawaited(p.stderr.drain<void>());
-    unawaited(p.exitCode.then((code){if(identical(_running[kind],p)){_running.remove(kind);_update('Motor detenido');}}));
-    try{
+    final plan=await _storage('startPlan',kind) as Map;
+    final started=await RustCore.call({'op':'engineProcess.start','executable':plan['executable'],
+      'arguments':plan['arguments'],'cwd':plan['cwd'],'launcher':_launcher,
+      'cacheRoot':(await root()).path,'environment':plan['environment'],'server':true,'engineKind':kind.name,
+      'timeoutSeconds':0,'allowNetwork':AppSettings.instance.get<bool>('allowNetwork')}) as Map;
+    final id=started['id'] as String;final address=plan['address'] as String;
+    _running[kind]=id;_addresses[kind]=address;unawaited(_watch(kind,id));
+    try {
       final deadline=DateTime.now().add(const Duration(minutes:3));
-      while(DateTime.now().isBefore(deadline)){
-        if(!identical(_running[kind],p))throw StateError('El motor no pudo iniciar. Revisa su instalación.');
-        final http=EngineHttp(address);
-        try{await http.json('GET',kind==EngineKind.ollama?'/api/tags':'/system_stats').timeout(const Duration(seconds:3));_update('Motor listo');return;}catch(_){await Future<void>.delayed(const Duration(milliseconds:500));}finally{http.close();}
+      while(DateTime.now().isBefore(deadline)) {
+        if(_running[kind]!=id)throw StateError('El motor no pudo iniciar. Revisa su instalación.');
+        final http=EngineHttp(address,allowed:AppSettings.instance.get<bool>('allowNetwork'));
+        try {await http.json('GET',plan['readyPath'] as String).timeout(const Duration(seconds:3));_update('Motor listo');return;}
+        catch(_){await Future<void>.delayed(const Duration(milliseconds:500));}finally{http.close();}
       }
       throw TimeoutException('El motor no inició a tiempo.');
-    }catch(_){await stop(kind);rethrow;}
+    } catch(_) {await stop(kind);rethrow;}
   }
-  static Future<void> _terminate(Process p)async{
-    if(!Process.killPid(-p.pid,ProcessSignal.sigterm))p.kill();
-    try{await p.exitCode.timeout(const Duration(seconds:3));}catch(_){Process.killPid(-p.pid,ProcessSignal.sigkill);p.kill(ProcessSignal.sigkill);await p.exitCode;}
+  Future<void> stop(EngineKind kind) async {
+    final id=_running.remove(kind);
+    if(id!=null){await _drain(id);try{RustCore.callSync({'op':'engineProcess.release','id':id});}on CoreException catch(_){}}
+    _update('Motor detenido');
   }
-  Future<void> stop(EngineKind kind)async{final p=_running.remove(kind);if(p!=null)await _terminate(p);_update('Motor detenido');}
-  Future<void> cancelInstall()async{cancelled=true;_transfer?.stop();for(final c in _clients){c.close(force:true);}final p=_command;if(p!=null)await _terminate(p);}
-  Future<void> stopAll()async{await cancelInstall();for(final k in _running.keys.toList()){await stop(k);}}
+  Future<void> cancelInstall() async {
+    cancelled=true;_transfer?.stop();for(final client in _clients){client.close();}
+    final id=_command;if(id!=null)await _drain(id);
+  }
+  Future<void> stopAll() async {await cancelInstall();for(final kind in _running.keys.toList()){await stop(kind);}}
+  @override void dispose(){_disposed=true;unawaited(stopAll().catchError((Object _){}));super.dispose();}
 }

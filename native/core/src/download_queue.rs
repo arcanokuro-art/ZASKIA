@@ -205,7 +205,7 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 .as_str()
                 .ok_or("download_filename")?;
             let destination = if let Some(root) = v["root"].as_str() {
-                let mut destination=std::path::absolute(root)
+                let mut destination = std::path::absolute(root)
                     .map_err(|_| "download_destination")?
                     .join(repo.replace('/', "--"))
                     .join(revision);

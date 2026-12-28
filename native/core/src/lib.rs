@@ -15,13 +15,16 @@ pub mod document_files;
 pub mod documents;
 pub mod download_queue;
 pub mod download_transport;
+pub mod engine_process;
+pub mod engine_release;
+pub mod engine_storage;
 pub mod hardware;
 pub mod library;
 pub mod mcp_protocol;
 pub mod mcp_transport;
 pub mod measurements;
-pub mod media_store;
 pub mod media_http;
+pub mod media_store;
 mod media_upload;
 pub mod media_workflow;
 pub mod model_storage;
@@ -50,6 +53,9 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        "engineRelease.inspect" => engine_release::dispatch(&request),
+        op if op.starts_with("engineProcess.") => engine_process::dispatch(&request),
+        op if op.starts_with("engineStorage.") => engine_storage::dispatch(&request),
         op if op.starts_with("mediaHttp.") => media_http::dispatch(&request),
         op if op.starts_with("starter.") => starter_catalog::dispatch(&request),
         op if op.starts_with("updates.") => updates::dispatch(&request),
