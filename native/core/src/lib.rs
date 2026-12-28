@@ -21,6 +21,7 @@ pub mod mcp_protocol;
 pub mod mcp_transport;
 pub mod measurements;
 pub mod media_store;
+pub mod media_http;
 pub mod media_workflow;
 pub mod model_storage;
 pub mod models;
@@ -48,6 +49,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("mediaHttp.") => media_http::dispatch(&request),
         op if op.starts_with("starter.") => starter_catalog::dispatch(&request),
         op if op.starts_with("updates.") => updates::dispatch(&request),
         op if op.starts_with("workflow.") => media_workflow::dispatch(&request),

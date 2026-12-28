@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../core/rust_core.dart';
 
 /// A request scope shared by one job; cancelling closes only this client's I/O.
 class EngineHttp {
@@ -10,10 +11,10 @@ class EngineHttp {
   final _client=HttpClient()..connectionTimeout=const Duration(seconds:15);
   bool cancelled=false;
   static Uri validateAddress(String text) {
-    final u=Uri.tryParse(text.trim());
-    if(u==null||!['http','https'].contains(u.scheme)||u.host.isEmpty||u.userInfo.isNotEmpty||u.hasQuery||u.hasFragment)throw const FormatException('Dirección del motor no válida.');
-    return u.replace(path:u.path.replaceFirst(RegExp(r'/$'),''));
+    try{return Uri.parse(RustCore.callSync({'op':'mediaHttp.validate','address':text}) as String);}
+    on CoreException catch(_){throw const FormatException('Dirección del motor no válida.');}
   }
+  final _nativeJobs=<String>{};
   Uri uri(String path,{Map<String,String>? query})=>base.replace(path:'${base.path}$path',queryParameters:query);
   Future<HttpClientResponse> open(String method,String path,{Object? json,Map<String,String>? query, String? contentType,Stream<List<int>>? body})async{
     if(!allowed)throw StateError('Acceso a red desactivado.');
@@ -29,10 +30,36 @@ class EngineHttp {
     return response;
   }
   Future<dynamic> json(String method,String path,{Object? body})async{
-    final response=await open(method,path,json:body);
-    final bytes=<int>[];
-    await for(final c in response.timeout(const Duration(seconds:45))){bytes.addAll(c);if(bytes.length>16*1024*1024)throw const FormatException('Respuesta demasiado grande.');}
-    return bytes.isEmpty?<String,dynamic>{}:jsonDecode(utf8.decode(bytes));
+    if(!allowed)throw StateError('Acceso a red desactivado.');
+    if(cancelled)throw StateError('Operación cancelada.');
+    String? id;var done=false;
+    try {
+      final started=await RustCore.call({'op':'mediaHttp.start','url':uri(path).toString(),
+        'method':method,'body':body,'allowed':allowed}) as Map;
+      id=started['id'] as String;_nativeJobs.add(id);
+      if(cancelled)RustCore.callSync({'op':'mediaHttp.cancel','id':id});
+      while(!done) {
+        final state=RustCore.callSync({'op':'mediaHttp.poll','id':id}) as Map;
+        done=state['done']==true;
+        if(state['error'] is String)throw CoreException(state['error'] as String);
+        if(done)return state['result'];
+        await Future<void>.delayed(const Duration(milliseconds:20));
+      }
+      throw const CoreException('media_state');
+    } on CoreException catch(error) {
+      if(error.code=='network_disabled'||error.code=='media_cancelled')throw StateError('Operación cancelada o acceso a red desactivado.');
+      throw const HttpException('No se pudo completar la solicitud al motor.');
+    } finally {
+      if(id!=null) {
+        if(!done){
+          RustCore.callSync({'op':'mediaHttp.cancel','id':id});
+          do {done=(RustCore.callSync({'op':'mediaHttp.poll','id':id}) as Map)['done']==true;
+            if(!done)await Future<void>.delayed(const Duration(milliseconds:20));
+          }while(!done);
+        }
+        RustCore.callSync({'op':'mediaHttp.release','id':id});_nativeJobs.remove(id);
+      }
+    }
   }
   Future<File> save(HttpClientResponse response,File target)async{
     final partial=File('${target.path}.part');await target.parent.create(recursive:true);
@@ -52,6 +79,6 @@ class EngineHttp {
     yield utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="$key"; filename="input.$suffix"\r\nContent-Type: application/octet-stream\r\n\r\n');
     yield* file.openRead();yield utf8.encode('\r\n--$boundary--\r\n');
   }
-  void cancel(){cancelled=true;_client.close(force:true);}
-  void close(){_client.close(force:true);}
+  void cancel(){cancelled=true;for(final id in _nativeJobs){RustCore.callSync({'op':'mediaHttp.cancel','id':id});}_client.close(force:true);}
+  void close(){cancel();}
 }
