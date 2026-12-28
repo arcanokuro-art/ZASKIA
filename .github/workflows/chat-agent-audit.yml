@@ -42,6 +42,7 @@ jobs:
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_ollama_transport.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_backup_codec.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_mcp_transport.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_workspace.py
       - name: Baseline and integration checks
         run: |
           set -o pipefail

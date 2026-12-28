@@ -154,3 +154,10 @@ El ABI privado de almacenamiento admite únicamente `backups.export/project` ade
 MCP HTTP/SSE, validación de destinos, JSON-RPC, catálogos/esquemas, sesiones y cancelación pertenecen ahora a Rust. Flutter mantiene DTO del cliente, callbacks de autorización y registro de adaptadores. El perfil conserva MCP 2025-11-25 sobre loopback sin credenciales, stdio, sampling o elicitation. No se amplía la autoridad del servidor ni se sigue una redirección. La política de identificadores, aprobación y tamaño de salida de herramientas también es Rust.
 
 El registro HTTP admite 16 trabajos; respuestas de 64 KiB y sesiones ASCII de 512 bytes. Timeout absoluto de 45 segundos y cancelación durante cabeceras/cuerpo. El adaptador cancela, drena y libera en finally, incluso al recibir un resultado SSE antes de EOF. Los datos del servidor no conceden permisos. Evidencia en VALIDATION_0340.md. Las menciones anteriores de MCP en Dart describen revisiones históricas.
+
+
+## Etapa 0.35 — carpeta autorizada y herramientas de archivos
+
+`workspace.rs` valida la identidad del directorio elegido por el usuario, resuelve rutas relativas y rechaza escapes, enlaces/reparse points y nombres protegidos. Posee listado, lectura, hash, respaldo previo, escritura con temporal/sincronización/reemplazo/verificación, mkdir y búsqueda acotada. Flutter mantiene selección de carpeta, DTO y callbacks de cancelación. Documentos conserva la adaptación a sus decodificadores nativos existentes.
+
+Los trabajos se limitan a 16 y se liberan después de detener y drenar; cada escritura conserva exclusión de directorio dentro del proceso. El contenido se limita a 64 KiB, con páginas UTF-16 sin dividir caracteres. Se rechazan archivos especiales antes de leer, con apertura no bloqueante/no-follow en Unix. No se afirma protección formal frente a procesos hostiles del mismo usuario ni reversión automática de cambios ya confirmados. Evidencia en VALIDATION_0350.md.

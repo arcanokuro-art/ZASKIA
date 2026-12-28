@@ -26,6 +26,7 @@ pub mod providers;
 pub mod records;
 pub mod tool_policy;
 pub mod transfer;
+pub mod workspace;
 use serde_json::{json, Value};
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
@@ -65,6 +66,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         }
         "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
+        op if op.starts_with("workspace.") => workspace::dispatch(&request),
         op if op.starts_with("mcpHttp.") => mcp_transport::dispatch(&request),
         op if op.starts_with("mcp.") => mcp_protocol::dispatch(&request),
         "tools.identifier" | "tools.approvalRequired" | "tools.output" => {

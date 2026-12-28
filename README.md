@@ -1,4 +1,4 @@
-# ZASKIA 0.34.0
+# ZASKIA 0.35.0
 
 Ejecutor local modular con interfaz Flutter y núcleo Rust. La versión 0.33.0 añade compresión/restauración de respaldos y reconstrucción de conversaciones/adjuntos en Rust, conservando ZASKIA-1/2/3. El transporte Ollama, controlador del agente y descargas también son nativos. Flutter conserva presentación, permisos y adaptadores de plataforma. [Validación y límites](docs/VALIDATION_0330.md).
 
@@ -72,3 +72,5 @@ La rama `codex/chat-agent-integration` añade un selector de modo en el encabeza
 La terminal requiere aislamiento Linux efectivo y no tiene red. MCP empieza con un perfil local limitado; la programación de tareas funciona únicamente con la pantalla del agente abierta y activa. No se promete equivalencia de terminal en Android ni compatibilidad de cualquier modelo.
 
 Estado, límites y evidencia: [seguimiento](docs/IMPLEMENTATION_STATUS.md), [diseño](docs/AGENT_DESIGN.md), [auditoría](docs/ARCHITECTURE_AUDIT.md) y [licencias](docs/LICENSE_AUDIT.md). El piloto se revisa en el PR #1; los instaladores son artefactos de CI de esa rama, no una publicación comercial.
+
+Herramientas de archivos y capacidad de carpeta en Rust: [validación 0.35](docs/VALIDATION_0350.md).

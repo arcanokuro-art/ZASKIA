@@ -62,6 +62,7 @@ jobs:
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_ollama_transport.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_backup_codec.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_mcp_transport.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.so" python3 tool/test_workspace.py
       - name: Install host PDF test dependency
         run: |
           command -v pdftotext || (sudo apt-get update -o Acquire::Retries=0 -o Acquire::http::Timeout=20 && sudo apt-get install -y poppler-utils)
