@@ -23,6 +23,7 @@ mod process_job;
 pub mod providers;
 pub mod records;
 pub mod transfer;
+pub mod tool_policy;
 use serde_json::{json, Value};
 
 pub fn dispatch(request: Value) -> Result<Value, String> {
@@ -62,6 +63,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         }
         "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
+        "tools.identifier" | "tools.approvalRequired" | "tools.output" => tool_policy::dispatch(&request),
         "tools.validate" => agent_protocol::dispatch(&request),
         "native.load" => native_engine::load(&request),
         "native.isLoaded" => Ok(json!(native_engine::is_loaded())),

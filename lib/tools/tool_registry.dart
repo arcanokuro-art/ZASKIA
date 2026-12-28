@@ -36,7 +36,9 @@ class ToolRegistry {
   final _tools=<String,(ToolSpec,ToolHandler)>{};
   List<ToolSpec> get specs=>_tools.values.map((t)=>t.$1).toList(growable:false);
   void register(ToolSpec spec, ToolHandler handler) {
-    if(!RegExp(r'^[a-z][a-z0-9_.-]{0,79}$').hasMatch(spec.id)||_tools.containsKey(spec.id))throw const FormatException('tool-id');
+    try{RustCore.callSync({'op':'tools.identifier','id':spec.id});}
+    on CoreException catch(e){throw FormatException(e.code);}
+    if(_tools.containsKey(spec.id))throw const FormatException('tool-id');
     _tools[spec.id]=(spec,handler);
   }
   ToolRegistry subset(bool Function(ToolSpec) include) {
@@ -50,7 +52,8 @@ class ToolRegistry {
     token.check();
     final tool=_tools[id];if(tool==null)throw const FormatException('tool-unknown');
     ArgumentSchema.validate(arguments,tool.$1.input);
-    if(!(allowReads&&tool.$1.risk==ToolRisk.read)) {
+    final required=RustCore.callSync({'op':'tools.approvalRequired','allowReads':allowReads,'risk':tool.$1.risk.name}) as bool;
+    if(required) {
       final accepted=await Future.any([approve(tool.$1,arguments),token.whenCancelled.then((_)=>false)]);
       token.check();if(!accepted)throw StateError('permission-denied');
     }
@@ -58,7 +61,8 @@ class ToolRegistry {
     // Cooperative cancellation is passed to every adapter; timeout revokes the run.
     final result=await Future.any<Map<String,dynamic>>([tool.$2(arguments,token),token.whenCancelled.then<Map<String,dynamic>>((_)=>throw TaskCancelled())]).timeout(tool.$1.timeout,onTimeout:(){token.cancel();throw TimeoutException('tool-timeout');});
     token.check();
-    if(utf8.encode(jsonEncode(result)).length>65536)throw const FormatException('tool-output-limit');
+    try{RustCore.callSync({'op':'tools.output','result':result});}
+    on CoreException catch(e){throw FormatException(e.code);}
     return result;
   }
 }
