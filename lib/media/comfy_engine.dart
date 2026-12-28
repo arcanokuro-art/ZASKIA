@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/rust_core.dart';
 import 'dart:io';
 import 'engine_http.dart';
 
@@ -7,18 +8,11 @@ class ComfyEngine {
   final EngineHttp http;
   String? jobId;
   static Map<String,dynamic> parseWorkflow(String text) {
-    final raw=jsonDecode(text);
-    if(raw is! Map)throw const FormatException('Importa un flujo en formato API de ComfyUI.');
-    final map=Map<String,dynamic>.from(raw['prompt'] is Map?raw['prompt'] as Map:raw);
-    if(map.isEmpty||map.values.any((n)=>n is! Map||n['class_type'] is! String||n['inputs'] is! Map))throw const FormatException('Usa Exportar (API), no el formato visual de ComfyUI.');
-    return map;
+    try{return Map<String,dynamic>.from(RustCore.callSync({'op':'workflow.parse','text':text}) as Map);}
+    on CoreException catch(_){throw const FormatException('Usa Exportar (API), no el formato visual de ComfyUI.');}
   }
-  static dynamic substitute(dynamic value,Map<String,Object> variables) {
-    if(value is Map)return value.map((k,v)=>MapEntry(k,substitute(v,variables)));
-    if(value is List)return value.map((v)=>substitute(v,variables)).toList();
-    if(value is String){for(final e in variables.entries){if(value=='{{${e.key}}}')return e.value;value=value.replaceAll('{{${e.key}}}',e.value.toString());}}
-    return value;
-  }
+  static dynamic substitute(dynamic value,Map<String,Object> variables)=>RustCore.callSync({
+    'op':'workflow.substitute','value':value,'variables':variables});
   Future<List<String>> checkpoints()async{
     final result=await http.json('GET','/models/checkpoints');return (result as List).cast<String>();
   }

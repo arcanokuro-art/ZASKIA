@@ -20,6 +20,8 @@ pub mod library;
 pub mod mcp_protocol;
 pub mod mcp_transport;
 pub mod measurements;
+pub mod media_store;
+pub mod media_workflow;
 pub mod model_storage;
 pub mod models;
 pub mod native_engine;
@@ -44,6 +46,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("workflow.") => media_workflow::dispatch(&request),
+        op if op.starts_with("mediaStore.") => media_store::dispatch(&request),
         op if op.starts_with("metrics.") || op.starts_with("benchmark.") => {
             measurements::dispatch(&request)
         }

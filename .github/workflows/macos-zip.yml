@@ -62,6 +62,8 @@ jobs:
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_model_io.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_document_files.py
           ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_hardware_metrics.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_media_store.py
+          ZASKIA_CORE_LIBRARY="$GITHUB_WORKSPACE/native/search/target/release/libzaskia_search.dylib" python3 tool/test_media_workflow.py
       - name: Analyze test and build Flutter
         run: |
           set -euo pipefail
