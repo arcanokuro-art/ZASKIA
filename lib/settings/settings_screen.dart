@@ -1,3 +1,4 @@
+import '../core/app_files.dart';
 import 'settings_help.dart';
 import '../branding/brand.dart';
 import '../uninstall/uninstall_screen.dart';
@@ -78,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final path=await FilePicker.platform.getDirectoryPath();
     if(path==null)return;
     await _run(()async{
-      final probe=await Directory(path).createTemp('.zaskia-check-');await probe.delete();
+      await AppFiles.checkDirectory(path);
       if(key=='modelFolder'){
         final previous=s.get<String>('modelFolder');
         final folders=<String>{...s.get<List>('modelFolders').cast<String>(),if(previous.isNotEmpty)previous,path};

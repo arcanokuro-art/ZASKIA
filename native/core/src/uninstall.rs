@@ -85,7 +85,7 @@ fn stamp(path: &Path) -> Result<Value, String> {
         Ok(json!({"directory":crate::workspace::identity(path)?}))
     } else if m.is_file() {
         let file = crate::download_transport::open_file(path, false, false)?;
-        Ok(json!({"file":crate::download_transport::file_stamp(&file)?}))
+        Ok(json!({"file":crate::app_files::version(&file)?}))
     } else {
         Err("uninstall_changed".into())
     }

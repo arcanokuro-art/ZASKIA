@@ -1,3 +1,5 @@
+import '../core/rust_core.dart';
+import '../core/app_files.dart';
 import 'dart:typed_data';
 import '../mcp/mcp_client.dart';
 import '../core/cancellation.dart';
@@ -8,7 +10,6 @@ import 'agent_library.dart';
 import 'library_screen.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -52,17 +53,17 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
   BuildContext? _approvalContext;
   final _lifecycle=Cancellation();
   String? _error;
-  String get _scope=>sha256.convert(utf8.encode(widget.project)).toString();
+  String get _scope=>RustCore.callSync({'op':'agentState.scope','project':widget.project}) as String;
   bool get _busy=>_starting||_runner?.running==true;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_initialize();}
   Future<void> _initialize()async{
     try{
       final support=widget.directory??await getApplicationSupportDirectory();
-      _root=await Directory('${support.path}/agent').create(recursive:true);
+      _root=Directory(await AppFiles.directory('${support.path}/agent'));
       _store=TaskStore(Directory('${_root!.path}/tasks'));
       _library=AgentLibrary(File('${_root!.path}/library.json'));await _library!.load();if(!mounted)return;
       _scheduleTimer=Timer.periodic(const Duration(seconds:2),(_)=>_tick());
-      _workspace=await Directory('${_root!.path}/workspaces/$_scope').create(recursive:true);
+      _workspace=Directory(await AppFiles.directory('${_root!.path}/workspaces/$_scope'));
       final workspace=await WorkspaceAccess.open(_workspace!);if(!mounted)return;
       _terminalAvailable=await (widget.sandboxProbe?.call(workspace)??SandboxedTerminal(workspace).probe(cancellation:_lifecycle));
       final tasks=await _store!.list(widget.project);
@@ -154,14 +155,14 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
       await _guardLibrary(()async{
         final bytes=Uint8List.fromList(utf8.encode(jsonEncode(task.toJson())));
         final path=await FilePicker.platform.saveFile(fileName:'ZASKIA-task.json',bytes:bytes);
-        if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await File(path).writeAsBytes(bytes);
+        if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await AppFiles.writeBytes(path,bytes);
       });return;
     }
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(S.t('¿Eliminar registro de tarea?')),
       content:Text(S.t('Se eliminarán el registro y sus respaldos. Los archivos de trabajo se conservarán.')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(S.t('Cancelar'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(S.t('Eliminar')))]));
     if(yes==true)await _guardLibrary(()async{
-      await _store!.remove(task);final backups=Directory('${_root!.path}/backups/${task.id}');if(await backups.exists())await backups.delete(recursive:true);
+      await _store!.remove(task);
       final tasks=await _store!.list(widget.project);if(mounted)setState((){_tasks=tasks;if(_selected?.id==task.id)_selected=null;});
     });
   }
@@ -239,12 +240,12 @@ class _AgentPanelState extends State<AgentPanel> with WidgetsBindingObserver {
       for(final e in _selected!.events.where((e)=>_selected!.workspace.isNotEmpty&&e['type']=='tool_result'&&e['tool']=='files.write'&&(e['result'] as Map?)?['verified']==true&&(e['result'] as Map?)?['path'] is String))
         ListTile(leading:const Icon(Icons.task_alt),title:Text((e['result'] as Map)['path'] as String),subtitle:Text(S.t('Resultado comprobado en disco')),
           trailing:IconButton(tooltip:S.t('Exportar archivo'),icon:const Icon(Icons.save_alt),onPressed:()async{
-            try{final access=await WorkspaceAccess.open(Directory(_selected!.workspace));final path=await access.resolve((e['result'] as Map)['path'] as String);final bytes=Uint8List.fromList(await File(path).readAsBytes());
-              final destination=await FilePicker.platform.saveFile(fileName:File(path).uri.pathSegments.last,bytes:bytes);
-              if(destination!=null&&!Platform.isAndroid&&!Platform.isIOS)await File(destination).writeAsBytes(bytes);
+            try{final access=await WorkspaceAccess.open(Directory(_selected!.workspace));final view=await access.view((e['result'] as Map)['path'] as String,text:false);final bytes=WorkspaceAccess.viewBytes(view);
+              final destination=await FilePicker.platform.saveFile(fileName:view['name'] as String,bytes:bytes);
+              if(destination!=null&&!Platform.isAndroid&&!Platform.isIOS)await AppFiles.writeBytes(destination,bytes);
             }catch(_){if(mounted)setState(()=>_error='No se pudo guardar. Revisa el formato y el espacio disponible.');}
           }),
-          onTap:()async{try{final access=await WorkspaceAccess.open(Directory(_selected!.workspace));final path=await access.resolve((e['result'] as Map)['path'] as String);final file=File(path);if(await file.length()>65536)throw const FormatException();final text=await file.readAsString();if(!mounted)return;await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:Text(file.uri.pathSegments.last),content:SizedBox(width:600,child:SingleChildScrollView(child:SelectableText(text))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(S.t('Cerrar')))]));}catch(_){if(mounted)setState(()=>_error='No se pudo abrir el espacio de trabajo.');}}),
+          onTap:()async{try{final access=await WorkspaceAccess.open(Directory(_selected!.workspace));final view=await access.view((e['result'] as Map)['path'] as String);final text=view['text'] as String;if(!mounted)return;await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:Text(view['name'] as String),content:SizedBox(width:600,child:SingleChildScrollView(child:SelectableText(text))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(S.t('Cerrar')))]));}catch(_){if(mounted)setState(()=>_error='No se pudo abrir el espacio de trabajo.');}}),
       ExpansionTile(title:Text(S.t('Fuentes consultadas')),children:[
         for(final event in _selected!.events.where((e)=>e['type']=='tool_result'&&['documents.read','documents.attached'].contains(e['tool'])))
           for(final source in (event['result'] as Map)['sources'] as List? ?? [])

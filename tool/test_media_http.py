@@ -35,6 +35,23 @@ class MediaHttpTests(unittest.TestCase):
             if value['done']:return value
             time.sleep(.01)
         self.fail('owned request did not finish')
+    def test_download_cleanup_removes_only_the_saved_file_version(self):
+        def action(r):r.send_response(200);r.end_headers();r.wfile.write(b'fixture')
+        url=self.server(action)
+        target=self.root/'result.png'
+        state=self.wait(self.start(url,target=str(target)));self.assertIsNone(state['error'])
+        descriptor=state['result'];self.assertEqual(self.core.call('mediaHttp.cleanup',outputs=[descriptor])['removed'],1)
+        self.assertFalse(target.exists())
+        state=self.wait(self.start(url,target=str(target)));self.assertIsNone(state['error']);descriptor=state['result']
+        target.rename(self.root/'saved-original');target.write_bytes(b'keep this new file')
+        self.assertEqual(self.core.call('mediaHttp.cleanup',outputs=[descriptor])['preserved'],1)
+        self.assertEqual(target.read_bytes(),b'keep this new file')
+    def test_download_cleanup_preserves_same_size_modified_content(self):
+        def action(r):r.send_response(200);r.end_headers();r.wfile.write(b'fixture')
+        target=self.root/'same-size.bin';state=self.wait(self.start(self.server(action),target=str(target)));self.assertIsNone(state['error'])
+        target.write_bytes(b'changed')
+        self.assertEqual(self.core.call('mediaHttp.cleanup',outputs=[state['result']])['preserved'],1)
+        self.assertEqual(target.read_bytes(),b'changed')
     def test_json_array_and_unicode(self):
         def action(r):r.send_response(200);r.end_headers();r.wfile.write('["hola","日本語"]'.encode())
         value=self.wait(self.start(self.server(action)))

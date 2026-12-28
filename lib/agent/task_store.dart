@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import '../core/rust_core.dart';
 
@@ -26,9 +25,8 @@ class TaskStore {
   String newId() => RustCore.callSync({'op': 'tasks.newId'}) as String;
 
   void validateId(String id) {
-    if (!RegExp(r'^[0-9]+-[0-9]+$').hasMatch(id) || id.length > 160) {
-      throw const FormatException('task-id');
-    }
+    try { RustCore.callSync({'op':'tasks.validateId','id':id}); }
+    on CoreException catch (_) { throw const FormatException('task-id'); }
   }
 
   Future<dynamic> _call(String op, [Map<String, dynamic> fields = const {}]) =>
@@ -36,11 +34,9 @@ class TaskStore {
 
   Future<void> save(AgentTask task) {
     validateId(task.id);
-    final content = jsonEncode(task.toJson());
-    if (utf8.encode(content).length > 2 * 1024 * 1024) {
-      throw const FormatException('task-size');
-    }
-    final data = jsonDecode(content);
+    dynamic data;
+    try { data=RustCore.callSync({'op':'tasks.snapshot','task':task.toJson()}); }
+    on CoreException catch(error) { throw FormatException(error.code=='task_size'?'task-size':'task-invalid'); }
     final write = _writes.then((_) async {
       await _call('tasks.save', {'task': data});
     });
@@ -58,6 +54,6 @@ class TaskStore {
   Future<void> remove(AgentTask task) async {
     await _writes;
     validateId(task.id);
-    await _call('tasks.remove', {'id': task.id});
+    await _call('tasks.remove', {'id': task.id,'removeBackups':true});
   }
 }

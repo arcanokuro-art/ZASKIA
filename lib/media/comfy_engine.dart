@@ -22,7 +22,7 @@ class ComfyEngine {
     final nodes=await capabilities();
     final missing=(MediaProtocol.call('validateNodes',{'workflow':workflow,'nodes':nodes}) as List).cast<String>();
     if(missing.isNotEmpty)throw StateError('Faltan nodos en el motor: ${missing.join(', ')}');
-    final submitted=await http.json('POST','/prompt',body:{'prompt':workflow,'client_id':'zaskia-${DateTime.now().microsecondsSinceEpoch}'});
+    final submitted=await http.json('POST','/prompt',body:MediaProtocol.call('submission',{'workflow':workflow}));
     jobId=MediaProtocol.call('submitted',{'response':submitted}) as String;status?.call('En cola');
     final deadline=DateTime.now().add(timeout);
     while(DateTime.now().isBefore(deadline)){
@@ -38,7 +38,7 @@ class ComfyEngine {
             results.add(target);
           }
           return results;
-        }catch(_){for(final f in results){if(await f.exists())await f.delete();}rethrow;}
+        }catch(_){try{await http.cleanupDownloads(results);}catch(_){}rethrow;}
       }
       status?.call('Procesando en el motor');
       await Future<void>.delayed(const Duration(seconds:1));

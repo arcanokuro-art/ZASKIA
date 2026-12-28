@@ -43,6 +43,50 @@ fn substitute(
 }
 pub fn dispatch(v: &Value) -> Result<Value, String> {
     match v["op"].as_str() {
+        Some("workflow.prepare") => {
+            let seed = match v["seed"]
+                .as_str()
+                .and_then(|s| {
+                    let s = s.trim().strip_prefix('+').unwrap_or(s.trim());
+                    match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                        Some(hex) => i64::from_str_radix(hex, 16).ok(),
+                        None => s.parse::<i64>().ok(),
+                    }
+                })
+                .filter(|s| *s >= 0)
+            {
+                Some(seed) => seed as u64,
+                None => {
+                    let mut random = [0u8; 4];
+                    getrandom::getrandom(&mut random).map_err(|_| "workflow_random")?;
+                    u32::from_be_bytes(random) as u64
+                }
+            };
+            let workflow = if v["workflow"].is_null() {
+                if v["kind"] != "image" {
+                    return Err("workflow_required".into());
+                }
+                if v["checkpoint"].as_str().is_none_or(|s| s.is_empty()) {
+                    return Err("workflow_checkpoint".into());
+                }
+                let mut request = v.clone();
+                request["op"] = json!("mediaProtocol.imageWorkflow");
+                request["seed"] = json!(seed);
+                request["image"] = v["input"].clone();
+                crate::media_protocol::dispatch(&request)?
+            } else {
+                if v["input"].is_null()
+                    && serde_json::to_string(&v["workflow"])
+                        .map_err(|_| "workflow_json")?
+                        .contains("{{input_image}}")
+                {
+                    return Err("workflow_input".into());
+                }
+                let variables = json!({"prompt":v["prompt"],"negative_prompt":v["negative"],"seed":seed,"width":v["width"],"height":v["height"],"steps":v["steps"],"cfg":v["cfg"],"input_image":v["input"].as_str().unwrap_or("")});
+                substitute(&v["workflow"], variables.as_object().unwrap(), 0)?
+            };
+            Ok(json!({"workflow":workflow,"seed":seed}))
+        }
         Some("workflow.parse") => {
             let text = v["text"]
                 .as_str()

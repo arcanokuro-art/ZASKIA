@@ -1,3 +1,4 @@
+import '../core/app_files.dart';
 import 'local_provider.dart';
 import 'ollama_transport.dart';
 import '../core/rust_core.dart';
@@ -104,7 +105,7 @@ class ModelRuntime {
     final data=Map<String,dynamic>.from(value as Map);
     useLocal = data['useLocal'] as bool? ?? false;
     localPath = data['localPath'] as String? ?? '';
-    if (useLocal && !await File(localPath).exists()) {
+    if (useLocal && !await AppFiles.exists(localPath)) {
       useLocal = false;
       localPath = '';
     }
@@ -117,12 +118,8 @@ class ModelRuntime {
 
   void configure(String value) {
     if(isBusy)throw StateError('Espera a que termine la generación.');
-    final uri = Uri.tryParse(value.trim());
-    if (uri == null || !['http', 'https'].contains(uri.scheme) ||
-        uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
-      throw const FormatException('Escribe una dirección HTTP o HTTPS válida.');
-    }
-    address = uri.toString().replaceFirst(RegExp(r'/$'), '');
+    try {address=RustCore.callSync({'op':'mediaHttp.validate','address':value}) as String;}
+    on CoreException catch (_) {throw const FormatException('Escribe una dirección HTTP o HTTPS válida.');}
     providerKind='ollama';_provider=null;
   }
 

@@ -90,6 +90,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tool/test_uninstall.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/test_app_files.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tool/audit/rust_inventory.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "ZASKIA_CORE_LIBRARY=$env:GITHUB_WORKSPACE/native/search/target/release/zaskia_search.dll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append

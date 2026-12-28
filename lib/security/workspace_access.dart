@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import '../core/cancellation.dart';
 import '../core/rust_core.dart';
 
@@ -26,6 +28,11 @@ class WorkspaceAccess {
     try{return await RustCore.call({'op':'workspace.resolve',...capability,'path':relative,'creating':creating}) as String;}
     on CoreException catch(error){raise(error);}
   }
+  Future<Map<String,dynamic>> view(String relative,{bool text=true}) async {
+    try{return Map<String,dynamic>.from(await RustCore.call({'op':'workspace.view',...capability,'path':relative,'text':text}) as Map);}
+    on CoreException catch(error){raise(error);}
+  }
+  static Uint8List viewBytes(Map<String,dynamic> result)=>base64Decode(result['bytes'] as String);
   Future<Map<String,dynamic>> execute(String operation,Map<String,dynamic> arguments,Cancellation token,{required String backups})async{
     token.check();String? id;var done=false;
     final unlisten=token.listen((){if(id!=null)RustCore.callSync({'op':'workspace.cancel','id':id});});

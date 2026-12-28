@@ -127,7 +127,10 @@ async fn save(job: &Job, mut response: reqwest::Response, v: &Value) -> Result<V
     drop(file);
     crate::download_transport::regular_metadata(&target)?;
     fs::rename(&partial.0, &target).map_err(|_| "media_file")?;
-    Ok(json!({"path":crate::workspace::display(&target)?,"bytes":bytes}))
+    let saved = crate::download_transport::open_file(&target, false, false)?;
+    Ok(
+        json!({"path":crate::workspace::display(&target)?,"bytes":bytes,"parentIdentity":crate::workspace::identity(&parent)?,"stamp":crate::app_files::version(&saved)?}),
+    )
 }
 async fn run(job: &Job, v: &Value) -> Result<Value, String> {
     if job.cancelled.load(Ordering::Acquire) {
@@ -205,6 +208,37 @@ async fn run(job: &Job, v: &Value) -> Result<Value, String> {
 }
 pub fn dispatch(v: &Value) -> Result<Value, String> {
     match v["op"].as_str() {
+        Some("mediaHttp.cleanup") => {
+            use std::{fs, path::Path};
+            let outputs = v["outputs"]
+                .as_array()
+                .filter(|a| a.len() <= 20000)
+                .ok_or("media_file_limit")?;
+            let mut removed = 0;
+            for output in outputs {
+                let attempt = (|| -> Result<(), String> {
+                    let path = Path::new(output["path"].as_str().ok_or("media_path")?);
+                    if !path.is_absolute() {
+                        return Err("media_path".into());
+                    }
+                    let parent = path.parent().ok_or("media_path")?;
+                    let _guard = crate::workspace::WriteGuard::acquire(parent)?;
+                    if json!(crate::workspace::identity(parent)?) != output["parentIdentity"] {
+                        return Err("media_file_changed".into());
+                    }
+                    let file = crate::download_transport::open_exclusive_read(path)?;
+                    if crate::app_files::version(&file)? != output["stamp"] {
+                        return Err("media_file_changed".into());
+                    }
+                    fs::remove_file(path).map_err(|_| "media_file")?;
+                    Ok(())
+                })();
+                if attempt.is_ok() {
+                    removed += 1;
+                }
+            }
+            Ok(json!({"removed":removed,"preserved":outputs.len()-removed}))
+        }
         Some("mediaHttp.validate") => {
             let url = url(v["address"].as_str().ok_or("media_address")?, true)?;
             Ok(json!(url

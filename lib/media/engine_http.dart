@@ -12,10 +12,12 @@ class EngineHttp {
     on CoreException catch(_){throw const FormatException('Dirección del motor no válida.');}
   }
   final _nativeJobs=<String>{};
+  final _downloaded=<String,Map>{};
   Uri uri(String path,{Map<String,String>? query})=>base.replace(path:'${base.path}$path',queryParameters:query);
   Future<dynamic> json(String method,String path,{Object? body,Map<String,String>? query})=>_request(method,path,body:body,query:query);
   Future<File> download(String method,String path,File target,{Object? body,Map<String,String>? query,bool rejectJson=false}) async {
     final value=await _request(method,path,body:body,query:query,target:target.absolute.path,rejectJson:rejectJson) as Map;
+    _downloaded[value['path'] as String]=value;
     return File(value['path'] as String);
   }
   Future<dynamic> _request(String method,String path,{Object? body,Map<String,String>? query,String? target,bool rejectJson=false,Map<String,dynamic>? upload})async{
@@ -54,6 +56,11 @@ class EngineHttp {
         RustCore.callSync({'op':'mediaHttp.release','id':id});_nativeJobs.remove(id);
       }
     }
+  }
+  Future<void> cleanupDownloads(List<File> files) async {
+    final outputs=[for(final file in files)if(_downloaded.containsKey(file.path))_downloaded[file.path]];
+    if(outputs.isNotEmpty)await RustCore.call({'op':'mediaHttp.cleanup','outputs':outputs});
+    for(final file in files){_downloaded.remove(file.path);}
   }
   Future<dynamic> upload(String path,Map<String,String> fields,String key,File file)=>
     _request('POST',path,upload:{'fields':fields,'key':key,'path':file.absolute.path});

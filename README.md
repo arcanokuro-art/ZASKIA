@@ -1,4 +1,6 @@
-# ZASKIA 0.47.0
+# ZASKIA 0.48.0
+
+La importación/exportación de conversaciones, lectura/escritura de archivos del selector, vista/exportación del espacio de trabajo y exportación de galería usan Rust. Las importaciones descartan rutas de adjuntos y la limpieza de resultados preserva versiones reemplazadas. [Validación 0.48](docs/VALIDATION_0480.md).
 
 Rust prepara y ejecuta la limpieza confirmada de datos de la aplicación, verificando la identidad de rutas antes de borrar y preservando originales compartidos. [Validación 0.47](docs/VALIDATION_0470.md).
 

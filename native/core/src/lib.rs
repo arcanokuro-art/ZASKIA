@@ -4,6 +4,7 @@ pub mod agent_library;
 pub mod agent_protocol;
 pub mod agent_run;
 pub mod agent_state;
+pub mod app_files;
 pub mod app_records;
 pub mod assistants;
 pub mod backup;
@@ -11,6 +12,7 @@ pub mod backup_coordinator;
 pub mod broker;
 pub mod compatibility;
 pub mod context;
+pub mod conversation_export;
 pub mod document_files;
 pub mod documents;
 pub mod download_queue;
@@ -55,6 +57,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("appFiles.") => app_files::dispatch(&request),
+        op if op.starts_with("conversation.") => conversation_export::dispatch(&request),
         op if op.starts_with("uninstall.") => uninstall::dispatch(&request),
         "engineRelease.inspect" => engine_release::dispatch(&request),
         op if op.starts_with("engineProcess.") => engine_process::dispatch(&request),

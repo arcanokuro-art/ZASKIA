@@ -166,6 +166,9 @@ fn relative(base: &Path, path: &Path) -> Result<String, String> {
     }
 }
 fn read(path: &Path) -> Result<Vec<u8>, String> {
+    read_limited(path, LIMIT)
+}
+fn read_limited(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     let before = io(fs::symlink_metadata(path))?;
     if !before.is_file() || linked(&before) {
         return Err("workspace-link".into());
@@ -187,13 +190,17 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if !meta.is_file() || linked(&meta) {
         return Err("workspace-link".into());
     }
-    if meta.len() > LIMIT as u64 {
+    if meta.len() > limit as u64 {
         return Err("file-too-large".into());
     }
+    let stamp = crate::app_files::version(&file)?;
     let mut bytes = Vec::new();
-    io(file.take((LIMIT + 1) as u64).read_to_end(&mut bytes))?;
-    if bytes.len() > LIMIT {
+    io((&file).take((limit + 1) as u64).read_to_end(&mut bytes))?;
+    if bytes.len() > limit {
         return Err("file-too-large".into());
+    }
+    if crate::app_files::version(&file)? != stamp {
+        return Err("workspace-changed".into());
     }
     Ok(bytes)
 }
@@ -495,6 +502,25 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
                 return Err("workspace-root".into());
             }
             Ok(json!({"root":display(&path)?,"identity":identity(&path)?}))
+        }
+        Some("workspace.view") => {
+            use base64::{engine::general_purpose::STANDARD, Engine};
+            let relative = v["path"].as_str().ok_or("workspace-path")?;
+            let path = resolve(v, relative, false)?;
+            let text = v["text"] == true;
+            let bytes = read_limited(&path, if text { LIMIT } else { 16 * 1024 * 1024 })?;
+            if resolve(v, relative, false)? != path {
+                return Err("workspace-changed".into());
+            }
+            let name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or("workspace-path")?;
+            if text {
+                Ok(json!({"name":name,"text":String::from_utf8(bytes).map_err(|_|"file-utf8")?}))
+            } else {
+                Ok(json!({"name":name,"bytes":STANDARD.encode(bytes)}))
+            }
         }
         Some("workspace.resolve") => Ok(json!(display(&resolve(
             v,

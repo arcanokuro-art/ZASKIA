@@ -23,6 +23,18 @@ fn snapshot(pending: Map<String, Value>, observed: Map<String, Value>) -> Value 
 
 pub fn dispatch(request: &Value) -> Result<Value, String> {
     match request["op"].as_str() {
+        Some("agentState.scope") => {
+            use sha2::{Digest, Sha256};
+            Ok(json!(format!(
+                "{:x}",
+                Sha256::digest(
+                    request["project"]
+                        .as_str()
+                        .ok_or("agent_state_invalid")?
+                        .as_bytes()
+                )
+            )))
+        }
         Some("agentState.initial") => Ok(snapshot(Map::new(), Map::new())),
         Some("agentState.observe") => {
             let mut pending = strings(&request["state"]["pending"])?;

@@ -1,3 +1,4 @@
+import '../core/app_files.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -42,7 +43,7 @@ Future<void> showSettingsHelp(BuildContext context,SettingsHelpTopic topic,{requ
         try{
           final bytes=Uint8List.fromList(utf8.encode(body));
           final path=await FilePicker.platform.saveFile(fileName:'ZASKIA-diagnostico.txt',bytes:bytes);
-          if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await File(path).writeAsBytes(bytes);
+          if(path!=null&&!Platform.isAndroid&&!Platform.isIOS)await AppFiles.writeBytes(path,bytes);
         }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(S.t('No se pudo completar la operación.'))));}
       },child:Text(S.t('Exportar diagnóstico'))),
       if(topic==SettingsHelpTopic.report)TextButton(onPressed:()=>openUrl('https://github.com/arcanokuro-art/ZASKIA/issues/new'),child:Text(S.t('Abrir reporte en GitHub'))),

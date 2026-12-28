@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.47.0
+# Migración incremental del núcleo a Rust — estado 0.48.0
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -36,11 +36,13 @@ Las claves del nuevo adaptador solo permanecen en memoria de sesión, en un alma
 
 La cancelación no fuerza la detención del proceso de un servidor externo. Cierra la conexión de ZASKIA; el backend decide cuándo liberar su trabajo/GPU. La UI y el núcleo dejan de aceptar salida de la sesión cancelada. Una conexión TCP inicial puede tardar hasta tres segundos en terminar.
 
-## Lo que aún está en Dart (actualizado en 0.33.0)
+## Frontera Flutter/Rust (actualizada en 0.48.0)
 
-`ModelRuntime` mantiene la fachada y parte de la coordinación/ciclo de vida, el transporte JNI de llama.cpp Android. Ollama conserva fachada de stream y presentación, pero HTTP/TLS, NDJSON y configuración persistente pasan a Rust (0.32). `ResumableTransfer` es una fachada de progreso sobre el transporte Rust (0.30): HTTP/TLS, reanudación, disco, SHA-256 y cancelación son nativos. `DownloadManager` mantiene coordinación, notificaciones y publicación del archivo; cola y catálogo persistentes/validación ya son Rust. `ModelCatalog` conserva DTO, notificaciones y selección/importación de plataforma. La fachada de inferencia conecta el transporte con tickets FIFO y cancelación en Rust. El controlador del agente es Rust (0.31); Flutter conduce sus comandos y mantiene persistencia/notificaciones de eventos, cancelación del transporte y diálogos. Registro/ejecución de herramientas, permisos de carpeta, MCP, terminal aislada y adaptadores de delegación conservan implementación Dart. El codec, compresión, lectura/escritura de adjuntos y reconstrucción por conversación de respaldos pasan a Rust (0.33). Flutter mantiene selección/rutas de plataforma, exclusión de operaciones, coordinación del rollback, confirmaciones y notificación de ajustes; validación/fusión/remapeo de datos del agente siguen en Rust.
+Rust ejecuta reglas de modelos/catálogos, transporte HTTP/TLS y SSE/NDJSON, transferencia y cola de descargas, persistencia, recuperación documental, contextos, protocolo y controlador del agente, operaciones de espacio de trabajo, política de herramientas, MCP, terminal aislada, coordinación de respaldos, gestor de motores y procesos propios, métricas, diagnósticos, protocolos multimedia e intercambio de archivos.
 
-Ya pertenecen a Rust: proceso/motor de escritorio, transporte local compatible, inspección/compatibilidad de modelos, descubrimiento de archivos, presupuestos de contexto y protocolo/validación de decisiones, fragmentación/recuperación documental, ajustes, asistentes, persistencia de proyectos/adjuntos/tareas/biblioteca del agente y selección de programación de primer plano. Flutter mantiene presentación, DTO, adaptadores de plataforma, notificaciones y colas de serialización de escrituras de las fachadas. C/C++ del motor y adaptadores nativos Android/Swift/escritorio siguen siendo integración de plataforma. No se declara terminada la migración completa ni se sustituyen servicios pendientes por fachadas vacías.
+Flutter conserva presentación y navegación, DTO, selección de archivos y rutas privadas de plataforma, diálogos de confirmación, notificaciones, temporizadores de consulta y ciclo de vida de vistas. Las fachadas serializan escrituras, conducen comandos del controlador nativo, conectan aprobaciones/cancelación y adaptadores de delegación. Estos adaptadores no se sustituyen por implementaciones Dart alternativas de los servicios nativos. El guardado móvil mediante el selector, renderizado de imágenes, portapapeles, apertura de archivos y solicitud de desinstalación al sistema permanecen en sus integraciones de plataforma. La solicitud Linux a pkexec/dpkg conserva el orden de autorización anterior al borrado de datos.
+
+La integración C/C++ de llama.cpp, JNI Android y los adaptadores de ventanas/Swift no se reescriben como modelos nuevos: son dependencias o integración de plataforma. La ausencia de llamadas Dart a HTTP/archivos no certifica por sí sola todas las reglas funcionales; la aprobación de la revisión requiere las pruebas Flutter, instaladores e inferencia real de CI del mismo commit. Las pruebas de hardware/formatos externos siguen teniendo los límites documentados.
 
 El objetivo de uso desde 4 GB se conserva evitando runtimes GPU obligatorios, pesos empaquetados o varios modelos cargados por esta capa. Esto no permite ejecutar cualquier tamaño/formato en 4 GB. No se promete una mejora de velocidad sin un benchmark equivalente.
 
@@ -223,3 +225,8 @@ Rust interpreta nodos, envío e historial de ComfyUI, selecciona descriptores de
 ## Etapa 47 — limpieza confirmada
 
 El descubrimiento y borrado de datos propios se ejecutan en Rust. El plan registra identidad de los destinos y sus antecesores, rechaza raíces compartidas y enlaces, deduplica carpetas contenidas y permite reintentar destinos ya borrados. Flutter conserva las rutas privadas proporcionadas por cada plataforma, la confirmación y solicitud de desinstalación al sistema operativo. Véase `VALIDATION_0470.md`.
+
+
+## Etapa 48 — intercambio de archivos y últimos accesos de datos
+
+Importación y Markdown de conversaciones, lectura/escritura del selector, vistas del espacio de trabajo validadas con su capacidad, exportación de galería con copia de flujo, preparación/semilla de flujos, comprobación de carpetas, instantáneas de tareas y limpieza de respaldos pasan a Rust. La limpieza de descargas compara identidad de carpeta y versión del archivo antes de eliminar; conserva archivos reemplazados o modificados. Véase `VALIDATION_0480.md`.

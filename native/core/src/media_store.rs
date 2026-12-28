@@ -45,6 +45,80 @@ fn read(path: &Path) -> Result<Value, String> {
     let path = directory(path, false)?.join("job.json");
     validate(&crate::persistence::read(&path)?.ok_or("media_missing")?)
 }
+fn export(source: &Path, destination: &Path) -> Result<Value, String> {
+    use std::io::Read;
+    let source = directory(source, false)?;
+    read(&source)?;
+    let source_identity = crate::workspace::identity(&source)?;
+    let parent = directory(destination, false)?;
+    let mut random = [0u8; 16];
+    getrandom::getrandom(&mut random).map_err(|_| "media_random")?;
+    let target = parent.join(format!("ZASKIA-media-{:032x}", u128::from_be_bytes(random)));
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&target).map_err(|_| "media_directory")?;
+    let target_identity = crate::workspace::identity(&target)?;
+    let result = (|| {
+        for (index, entry) in fs::read_dir(&source)
+            .map_err(|_| "media_directory")?
+            .enumerate()
+        {
+            if index >= 20000 {
+                return Err("media_count_limit".into());
+            }
+            let entry = entry.map_err(|_| "media_directory")?;
+            let meta = fs::symlink_metadata(entry.path()).map_err(|_| "media_file")?;
+            if !meta.is_file()
+                || linked(&meta)
+                || entry.file_name().to_string_lossy().ends_with(".part")
+            {
+                continue;
+            }
+            let input = crate::download_transport::open_file(&entry.path(), false, false)?;
+            let stamp = crate::app_files::version(&input)?;
+            let size = stamp["bytes"].as_u64().ok_or("media_file")?;
+            if fs4::available_space(&target)
+                .map_err(|_| "media_file")?
+                .saturating_sub(64 * 1024 * 1024)
+                < size
+            {
+                return Err("transfer_no_space".into());
+            }
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            let mut output = options
+                .open(target.join(entry.file_name()))
+                .map_err(|_| "media_file")?;
+            let copied = std::io::copy(&mut (&input).take(size.saturating_add(1)), &mut output)
+                .map_err(|_| "media_file")?;
+            output.sync_all().map_err(|_| "media_file")?;
+            if copied != size || crate::app_files::version(&input)? != stamp {
+                return Err("media_file_changed".into());
+            }
+        }
+        if crate::workspace::identity(&source)? != source_identity
+            || crate::workspace::identity(&target)? != target_identity
+        {
+            return Err("media_file_changed".into());
+        }
+        Ok(json!(crate::workspace::display(&target)?))
+    })();
+    if result.is_err()
+        && crate::workspace::identity(&target).ok().as_ref() == Some(&target_identity)
+    {
+        let _ = fs::remove_dir_all(&target);
+    }
+    result
+}
 pub fn dispatch(v: &Value) -> Result<Value, String> {
     let _guard = ACCESS
         .get_or_init(|| Mutex::new(()))
@@ -94,6 +168,10 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             crate::persistence::write(&job.join("job.json"), &validate(&v["data"])?)
         }
         Some("mediaStore.read") => read(path),
+        Some("mediaStore.export") => export(
+            path,
+            Path::new(v["destination"].as_str().ok_or("media_path")?),
+        ),
         Some("mediaStore.list") => {
             let root = directory(path, true)?;
             let mut results = Vec::new();

@@ -80,6 +80,16 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             }
             Ok(json!(missing))
         }
+        "mediaProtocol.submission" => {
+            if !v["workflow"].is_object() {
+                return Err("comfy_workflow".into());
+            }
+            let mut random = [0u8; 16];
+            getrandom::getrandom(&mut random).map_err(|_| "workflow_random")?;
+            Ok(
+                json!({"prompt":v["workflow"],"client_id":format!("zaskia-{:032x}",u128::from_be_bytes(random))}),
+            )
+        }
         "mediaProtocol.submitted" => {
             let r = &v["response"];
             if !r["error"].is_null() {

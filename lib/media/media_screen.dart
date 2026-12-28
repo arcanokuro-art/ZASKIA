@@ -1,8 +1,9 @@
+import '../core/rust_core.dart';
+import '../core/app_files.dart';
 import '../widgets/form_label.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,7 +68,7 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
   }
   Future<void> _importWorkflow()async{
     final file=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json']);final path=file?.files.single.path;if(path==null)return;
-    try{if(await File(path).length()>4*1024*1024)throw const FormatException('Flujo demasiado grande.');final w=ComfyEngine.parseWorkflow(await File(path).readAsString());if(mounted)setState((){_workflow=w;_status='Flujo API importado';});}
+    try{final w=ComfyEngine.parseWorkflow(await AppFiles.readText(path,limit:4*1024*1024));if(mounted)setState((){_workflow=w;_status='Flujo API importado';});}
     catch(e){if(mounted)setState(()=>_status=e.toString());}
   }
   Future<void> _pickInput()async{
@@ -92,26 +93,28 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
       if(_kind=='voice'){
         final voice=VoiceEngine(_connect(_voice.text));
         if(transcribe){if(_input==null)throw const FormatException('Selecciona un archivo de audio.');
-          final text=await voice.transcribe(File(_input!),_transcriptModel.text);files.add(await File('${job.path}/transcription.txt').writeAsString(text));
+          final text=await voice.transcribe(File(_input!),_transcriptModel.text);await AppFiles.writeText('${job.path}/transcription.txt',text);files.add(File('${job.path}/transcription.txt'));
           if(mounted)setState(()=>_transcription=text);
         }else{files.add(await voice.speak(_prompt.text,_speechModel.text,_voiceName.text,File('${job.path}/speech.wav')));}
         metadata['model']=transcribe?_transcriptModel.text:_speechModel.text;
       }else{
         final engine=ComfyEngine(_connect(_comfy.text));_engine=engine;
-        var seed=int.tryParse(_seed.text)??-1;if(seed<0)seed=Random.secure().nextInt(1<<32);
         String? input;
         if(_input!=null)input=await engine.upload(File(_input!));
-        Map<String,dynamic> workflow;
-        if(_workflow!=null){
-          await File('${job.path}/workflow-template.json').writeAsString(jsonEncode(_workflow));
-          if(jsonEncode(_workflow).contains('{{input_image}}') && input==null)throw const FormatException('El flujo requiere una imagen de entrada.');
-          workflow=Map<String,dynamic>.from(ComfyEngine.substitute(_workflow,{'prompt':_prompt.text,'negative_prompt':_negative.text,'seed':seed,'width':_width,'height':_height,'steps':_steps,'cfg':_cfg,'input_image':input??''}) as Map);
-        }else{
-          if(_kind!='image')throw const FormatException('Importa un flujo API para esta modalidad.');
-          if(_checkpoint.isEmpty)throw const FormatException('Comprueba la conexión y elige un checkpoint.');
-          workflow=ComfyEngine.imageWorkflow(checkpoint:_checkpoint,prompt:_prompt.text,negative:_negative.text,seed:seed,width:_width,height:_height,steps:_steps,cfg:_cfg,image:input,denoise:_denoise);
+        if(_workflow!=null)await AppFiles.writeText('${job.path}/workflow-template.json',jsonEncode(_workflow));
+        Map prepared;
+        try {prepared=await RustCore.call({'op':'workflow.prepare','workflow':_workflow,'kind':_kind,
+          'checkpoint':_checkpoint,'prompt':_prompt.text,'negative':_negative.text,'seed':_seed.text,
+          'width':_width,'height':_height,'steps':_steps,'cfg':_cfg,'input':input,'denoise':_denoise}) as Map;}
+        on CoreException catch(error) {
+          if(error.code=='workflow_input')throw const FormatException('El flujo requiere una imagen de entrada.');
+          if(error.code=='workflow_required')throw const FormatException('Importa un flujo API para esta modalidad.');
+          if(error.code=='workflow_checkpoint')throw const FormatException('Comprueba la conexión y elige un checkpoint.');
+          throw const FormatException('No se pudo preparar el flujo.');
         }
-        await File('${job.path}/workflow.json').writeAsString(jsonEncode(workflow));
+        final workflow=Map<String,dynamic>.from(prepared['workflow'] as Map);
+        final seed=prepared['seed'] as int;
+        await AppFiles.writeText('${job.path}/workflow.json',jsonEncode(workflow));
         metadata['seed']=seed;metadata['checkpoint']=_checkpoint;
         files.addAll(await engine.generate(workflow,job,status:(v){if(mounted)setState(()=>_status=v);}));
       }
@@ -122,9 +125,8 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
   }
   Future<void> _export(Map<String,dynamic> job)async{
     final folder=await FilePicker.platform.getDirectoryPath();if(folder==null)return;
-    try{final source=Directory(job['directory'] as String);final target=await Directory(folder).createTemp('ZASKIA-media-');
-      await for(final e in source.list()){if(e is File&&!e.path.endsWith('.part'))await e.copy('${target.path}/${e.uri.pathSegments.last}');}
-      if(mounted)setState(()=>_status='${S.t('Guardado')}: ${target.path}');
+    try{final target=await RustCore.call({'op':'mediaStore.export','path':job['directory'],'destination':folder}) as String;
+      if(mounted)setState(()=>_status='${S.t('Guardado')}: $target');
     }catch(e){if(mounted)setState(()=>_status=e.toString());}
   }
   Widget _field(TextEditingController c,String label,{int lines=1})=>FormLabel(label:S.t(label),child:TextField(controller:c,enabled:!_busy,maxLines:lines,decoration:const InputDecoration(border:OutlineInputBorder())));
@@ -162,7 +164,7 @@ class _MediaScreenState extends State<MediaScreen> with WidgetsBindingObserver {
         if(RegExp(r'\.(png|jpg|jpeg|webp)$').hasMatch(name))Image.file(f,height:240,fit:BoxFit.contain,errorBuilder:(_,e,st)=>Text(S.t('No se pudo abrir el archivo.'))),
         ListTile(title:Text(name),trailing:IconButton(tooltip:S.t('Abrir archivo'),icon:const Icon(Icons.open_in_new),onPressed:()async{if(Platform.isLinux){final opened=await launchUrl(f.uri,mode:LaunchMode.externalApplication);if(!opened&&mounted)setState(()=>_status='No se pudo abrir el archivo.');}else{final result=await OpenFilex.open(f.path);if(mounted&&result.type!=ResultType.done)setState(()=>_status=result.message);}})),
       ]);}),
-      Wrap(spacing:8,runSpacing:8,children:[TextButton(onPressed:()=>_export(job),child:Text(S.t('Exportar archivos'))),TextButton(onPressed:_busy?null:()async{final d=Directory(job['directory'] as String);final data=await _store.read(d);if(mounted)setState((){_kind=data['kind'] as String;_workflow=null;_input=null;_prompt.text=data['prompt'] as String;_negative.text=data['negative'] as String? ?? '';_width=data['width'] as int? ?? 512;_height=data['height'] as int? ?? 512;_steps=data['steps'] as int? ?? 20;_cfg=(data['cfg'] as num? ?? 7).toDouble();_denoise=(data['denoise'] as num? ?? 0.7).toDouble();if(data['seed']!=null)_seed.text='${data['seed']}';});final f=File('${d.path}/workflow-template.json');if(await f.exists()){final workflow=ComfyEngine.parseWorkflow(await f.readAsString());if(mounted)setState(()=>_workflow=workflow);}},child:Text(S.t('Reutilizar')))]),
+      Wrap(spacing:8,runSpacing:8,children:[TextButton(onPressed:()=>_export(job),child:Text(S.t('Exportar archivos'))),TextButton(onPressed:_busy?null:()async{final d=Directory(job['directory'] as String);final data=await _store.read(d);if(mounted)setState((){_kind=data['kind'] as String;_workflow=null;_input=null;_prompt.text=data['prompt'] as String;_negative.text=data['negative'] as String? ?? '';_width=data['width'] as int? ?? 512;_height=data['height'] as int? ?? 512;_steps=data['steps'] as int? ?? 20;_cfg=(data['cfg'] as num? ?? 7).toDouble();_denoise=(data['denoise'] as num? ?? 0.7).toDouble();if(data['seed']!=null)_seed.text='${data['seed']}';});final f=File('${d.path}/workflow-template.json');if(await AppFiles.exists(f.path)){final workflow=ComfyEngine.parseWorkflow(await AppFiles.readText(f.path,limit:4*1024*1024));if(mounted)setState(()=>_workflow=workflow);}},child:Text(S.t('Reutilizar')))]),
     ]))),
   ])))));
 }

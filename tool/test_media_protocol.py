@@ -27,6 +27,14 @@ class MediaProtocolTests(unittest.TestCase):
         state=self.call('history',id='ours',response={'ours':{'status':{'completed':True},'outputs':{'1':{'images':[{'filename':'photo.PNG','subfolder':'nested'}],'videos':[{'filename':'clip.webm'}],'audio':[{'filename':'notes.txt'}]}}}})
         self.assertTrue(state['done']);self.assertEqual([f['extension'] for f in state['files']],['png','webm'])
         self.assertEqual(state['files'][0]['query'],{'filename':'photo.PNG','subfolder':'nested','type':'output'})
+    def test_workflow_prepare_seed_and_input_policy_are_native(self):
+        args=dict(kind='image',checkpoint='local',prompt='fixture',negative='',seed='42',width=512,height=512,steps=20,cfg=7,denoise=.7,input=None,workflow=None)
+        result=self.core.call('workflow.prepare',**args);self.assertEqual(result['seed'],42);self.assertEqual(result['workflow']['5']['inputs']['seed'],42)
+        random=self.core.call('workflow.prepare',**{**args,'seed':'-1'});self.assertTrue(0<=random['seed']<2**32)
+        template={'1':{'class_type':'Fixture','inputs':{'seed':'{{seed}}','image':'{{input_image}}'}}}
+        with self.assertRaisesRegex(RuntimeError,'workflow_input'):self.core.call('workflow.prepare',**{**args,'workflow':template})
+        result=self.core.call('workflow.prepare',**{**args,'workflow':template,'input':'input.png'});self.assertEqual(result['workflow']['1']['inputs'],{'seed':42,'image':'input.png'})
+        submission=self.call('submission',workflow=result['workflow']);self.assertTrue(submission['client_id'].startswith('zaskia-'));self.assertEqual(submission['prompt'],result['workflow'])
     def test_cancel_never_uses_global_interrupt(self):
         self.assertEqual(self.call('cancelPlan',id='ours'),{'path':'/queue','body':{'delete':['ours']}})
     def test_voice_fields_and_response_validation(self):

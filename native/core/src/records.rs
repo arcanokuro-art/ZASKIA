@@ -195,6 +195,13 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
     if op == "tasks.newId" {
         return Ok(json!(task_id()?));
     }
+    if op == "tasks.validateId" {
+        task_component(v["id"].as_str().ok_or("task_id")?)?;
+        return Ok(json!(true));
+    }
+    if op == "tasks.snapshot" {
+        return task(&v["task"]);
+    }
     let _guard = lock()?;
     let root_path = Path::new(v["root"].as_str().ok_or("missing_root")?);
     let create = matches!(op, "projects.create" | "tasks.save");
@@ -427,6 +434,25 @@ pub fn dispatch(v: &Value) -> Result<Value, String> {
             let file = root.join(format!("{id}.json"));
             if fs::symlink_metadata(&file).is_ok_and(|m| m.file_type().is_symlink()) {
                 return Err("record_not_regular".into());
+            }
+            if v["removeBackups"] == true {
+                let backups = root.parent().ok_or("task_remove_failed")?.join("backups");
+                match fs::symlink_metadata(&backups) {
+                    Ok(_) => {
+                        crate::workspace::identity(&backups)?;
+                        let owned = backups.join(id);
+                        match fs::symlink_metadata(&owned) {
+                            Ok(_) => {
+                                crate::workspace::identity(&owned)?;
+                                fs::remove_dir_all(owned).map_err(|_| "task_remove_failed")?;
+                            }
+                            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                            Err(_) => return Err("task_remove_failed".into()),
+                        }
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(_) => return Err("task_remove_failed".into()),
+                }
             }
             fs::remove_file(file).map_err(|_| "task_remove_failed")?;
             Ok(json!(true))
