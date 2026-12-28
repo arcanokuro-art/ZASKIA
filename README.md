@@ -1,4 +1,6 @@
-# ZASKIA 0.36.0
+# ZASKIA 0.37.0
+
+La terminal Linux aislada también se ejecuta desde Rust, con autorización explícita, límite de salida/tiempo, cancelación y sin alternativa fuera de bubblewrap. [Validación 0.37](docs/VALIDATION_0370.md).
 
 La cola de descargas y el almacenamiento de modelos pasan a Rust: planificación, pausas/cancelación, progreso, recuperación, publicación del parcial verificado y limpieza conservadora. [Validación 0.36](docs/VALIDATION_0360.md).
 

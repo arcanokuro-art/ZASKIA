@@ -172,3 +172,12 @@ La publicación compara un recibo de identidad/tamaño del archivo abierto y ver
 `model_storage.rs` crea/canonicaliza raíces, suma tamaños sin seguir enlaces y elimina únicamente parciales de los patrones administrados anteriores. Deduplica raíces, respeta raíces superpuestas, omite preferencias vacías y parciales bloqueados por otro escritor. Recorrido limitado a 100000 entradas por raíz. La cancelación prevalece sobre una pausa posterior y no se convierte en Pausada al finalizar. Evidencia en VALIDATION_0360.md.
 
 Siguen pendientes coordinación global de respaldos, terminal aislada y partes de ejecución/multimedia, diagnósticos, métricas y mantenimiento. La migración completa y las pruebas físicas no se declaran terminadas.
+
+
+## Etapa 0.37 — proceso de terminal aislada
+
+`sandbox.rs` valida programa/argumentos y capacidad de carpeta, construye el aislamiento bubblewrap y posee sondeo, proceso, stdout/stderr, cancelación y finalización. El adaptador Flutter solo registra la herramienta aprobable y transforma DTO/cancelaciones. No hay shell implícito ni alternativa sin aislamiento. En Linux se conservan --unshare-all, entorno vacío con PATH/HOME/LANG explícitos, /usr/bin y bibliotecas de solo lectura, /tmp efímero y únicamente la carpeta aprobada en /work como almacenamiento persistente escribible. Otros sistemas devuelven no disponible.
+
+Hasta cuatro trabajos: 32 KiB de salida combinada cruda, 60 segundos (sondeo: 5), prlimit de 1 GiB de direcciones, 64 procesos, archivos de 32 MiB y 30 segundos CPU. El trabajador espera/recolecta el proceso y sus lectores antes de permitir release. La fachada cancela, drena y libera incluso ante errores. La aprobación procede del registro de herramientas, no de los argumentos del modelo; Rust la exige de nuevo en la solicitud interna.
+
+Las pruebas de política no sustituyen ejecución aislada: si el host prohíbe namespaces, sondeo=false y los fixtures reales se omiten explícitamente. No se declara certificación de sandbox ni de sistemas no Linux. Evidencia en VALIDATION_0370.md.

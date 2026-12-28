@@ -26,6 +26,7 @@ pub mod private_storage;
 mod process_job;
 pub mod providers;
 pub mod records;
+pub mod sandbox;
 pub mod tool_policy;
 pub mod transfer;
 pub mod workspace;
@@ -68,6 +69,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
         }
         "assistants.merge" => assistants::merge(&request["existing"], &request["incoming"]),
         "agent.decision" => agent_protocol::decision(text("text")?),
+        op if op.starts_with("sandbox.") => sandbox::dispatch(&request),
         op if op.starts_with("modelStorage.") => model_storage::dispatch(&request),
         op if op.starts_with("downloadQueue.") => download_queue::dispatch(&request),
         op if op.starts_with("workspace.") => workspace::dispatch(&request),
