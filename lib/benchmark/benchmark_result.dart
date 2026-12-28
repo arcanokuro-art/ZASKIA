@@ -1,3 +1,5 @@
+import '../core/rust_core.dart';
+
 class BenchmarkResult {
   BenchmarkResult(this.data);
   final Map<String,dynamic> data;
@@ -7,10 +9,8 @@ class BenchmarkResult {
   int? get tokens=>data['completionTokens'] as int?;
   Map<String,dynamic> toJson()=>data;
   static BenchmarkResult fromJson(Map<String,dynamic> data) {
-    if(data['schema']!=1 || data['id'] is! String || data['generatedCharacters'] is! int ||
-       data['totalSeconds'] is! num || (data['totalSeconds'] as num)<=0) {
-      throw const FormatException('Invalid benchmark');
-    }
-    return BenchmarkResult(Map<String,dynamic>.from(data));
+    try{return BenchmarkResult(Map<String,dynamic>.from(RustCore.callSync({
+      'op':'benchmark.validate','result':data}) as Map));}
+    on CoreException catch(_){throw const FormatException('Prueba de rendimiento no válida.');}
   }
 }

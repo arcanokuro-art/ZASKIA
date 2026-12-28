@@ -1,6 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:math';
+import '../core/rust_core.dart';
 
 typedef HardwareRead = Future<String?> Function(String path);
 
@@ -17,16 +17,8 @@ class HardwareSnapshot {
   final List<String> cpuFeatures;
   final bool memoryLimited;
   String get architecture => architectureOf(abi);
-  bool get nativeSupported => ((os=='linux'||os=='windows') && architecture=='x86-64') ||
-      ((os=='android'||os=='macos') && architecture=='ARM64') || (os=='macos' && architecture=='x86-64');
-  static String architectureOf(String abi) {
-    final name=abi.toLowerCase();
-    if(name.endsWith('_x64'))return 'x86-64';
-    if(name.endsWith('_arm64')||name.endsWith('_arm64e'))return 'ARM64';
-    if(name.endsWith('_ia32'))return 'x86 (32-bit)';
-    if(name.endsWith('_arm'))return 'ARM (32-bit)';
-    return 'unknown';
-  }
+  bool get nativeSupported=>RustCore.callSync({'op':'hardware.supported','system':os,'abi':abi}) as bool;
+  static String architectureOf(String abi)=>RustCore.callSync({'op':'hardware.architecture','abi':abi}) as String;
   Map<String,dynamic> toJson()=>{'os':os,'abi':abi,'architecture':architecture,
     'logicalCores':logicalCores,'usableCores':usableCores,'processor':processor,
     'totalMemoryBytes':totalMemory,'availableMemoryBytes':availableMemory,
@@ -35,67 +27,26 @@ class HardwareSnapshot {
 }
 
 class HardwareProbe {
-  static Future<String?> _file(String path)async {
-    try{return await File(path).readAsString();}catch(_){return null;}
-  }
-  static bool supportsNativeRuntime() {
-    final arch=HardwareSnapshot.architectureOf(Abi.current().toString());
-    return ((Platform.isLinux||Platform.isWindows)&&arch=='x86-64')||((Platform.isAndroid||Platform.isMacOS)&&arch=='ARM64')||(Platform.isMacOS&&arch=='x86-64');
-  }
-  static Future<HardwareSnapshot> read({HardwareRead? reader,String? os,String? abi,int? cores})async {
-    final read=reader??_file;
-    final system=os??Platform.operatingSystem;
-    final currentAbi=abi??Abi.current().toString();
-    final logical=max(1,cores??Platform.numberOfProcessors);
-    int usable=logical;
-    int? total,available;
-    bool limited=false;
-    String? processor;
-    final features=<String>{};
-    if(system=='linux'||system=='android') {
-      final memory=await read('/proc/meminfo');
-      int? kb(String name) {
-        final match=RegExp('^$name:\\s+(\\d+)\\s+kB',multiLine:true).firstMatch(memory??'');
-        final amount=int.tryParse(match?[1]??'');
-        return amount==null?null:amount*1024;
+  static bool supportsNativeRuntime()=>RustCore.callSync({'op':'hardware.supported',
+    'system':Platform.operatingSystem,'abi':Abi.current().toString()}) as bool;
+  static Future<HardwareSnapshot> read({HardwareRead? reader,String? os,String? abi,int? cores}) async {
+    final request=<String,dynamic>{'op':reader==null?'hardware.read':'hardware.parse',
+      'system':os??Platform.operatingSystem,'abi':abi??Abi.current().toString(),
+      'cores':cores??Platform.numberOfProcessors};
+    if(reader!=null) {
+      // Adapter for deterministic sensor fixtures. Parsing/policy remains native.
+      final files=<String,String?>{};
+      for(final path in ['/proc/meminfo','/proc/cpuinfo','/sys/fs/cgroup/memory.max',
+        '/sys/fs/cgroup/memory.current','/sys/fs/cgroup/cpu.max']) {
+        files[path]=await reader(path);
       }
-      total=kb('MemTotal');available=kb('MemAvailable');
-      final cpu=await read('/proc/cpuinfo')??'';
-      for(final line in cpu.split('\n')) {
-        final colon=line.indexOf(':');if(colon<0)continue;
-        final key=line.substring(0,colon).trim().toLowerCase();
-        final value=line.substring(colon+1).trim();
-        if((key=='model name'||key=='hardware')&&value.isNotEmpty)processor??=value;
-        if(key=='flags'||key=='features')features.addAll(value.toLowerCase().split(RegExp(r'\s+')));
-      }
-      if(system=='linux') {
-        final maxText=(await read('/sys/fs/cgroup/memory.max'))?.trim();
-        final maxMemory=int.tryParse(maxText??'');
-        final used=int.tryParse((await read('/sys/fs/cgroup/memory.current'))?.trim()??'');
-        if(maxMemory!=null&&maxMemory>0 && (total==null||maxMemory<total)) {
-          total=maxMemory;limited=true;
-          if(used!=null)available=min(available??maxMemory,max(0,maxMemory-used));
-          else available=null;
-        }
-        final quota=(await read('/sys/fs/cgroup/cpu.max'))?.trim().split(RegExp(r'\s+'));
-        if(quota!=null&&quota.length==2){
-          final count=int.tryParse(quota[0]),period=int.tryParse(quota[1]);
-          if(count!=null&&count>0&&period!=null&&period>0)usable=min(logical,max(1,(count/period).ceil()));
-        }
-      }
-      if(system=='android'&&reader==null) {
-        try {
-          final result=await Process.run('/system/bin/getprop',['ro.soc.model']).timeout(const Duration(seconds:1));
-          final model=result.stdout.toString().trim();
-          if(result.exitCode==0&&model.isNotEmpty)processor=model;
-        }catch(_){}
-      }
+      request['files']=files;
     }
-    if(total!=null&&total<=0)total=null;
-    if(available!=null)available=available.clamp(0,total??available).toInt();
-    return HardwareSnapshot(os:system,abi:currentAbi,logicalCores:logical,usableCores:usable,
-      capturedAt:DateTime.now(),processor:processor,totalMemory:total,availableMemory:available,
-      cpuFeatures:features.where((f)=>['sse4_2','avx','avx2','avx512f','fma','neon','asimd','asimddp','dotprod','i8mm'].contains(f)).toList()..sort(),
-      memoryLimited:limited);
+    final data=await RustCore.call(request) as Map;
+    return HardwareSnapshot(os:data['os'] as String,abi:data['abi'] as String,
+      logicalCores:(data['logicalCores'] as num).toInt(),usableCores:(data['usableCores'] as num).toInt(),
+      capturedAt:DateTime.now(),processor:data['processor'] as String?,
+      totalMemory:(data['totalMemoryBytes'] as num?)?.toInt(),availableMemory:(data['availableMemoryBytes'] as num?)?.toInt(),
+      cpuFeatures:(data['cpuFeatures'] as List).cast<String>(),memoryLimited:data['memoryLimited']==true);
   }
 }

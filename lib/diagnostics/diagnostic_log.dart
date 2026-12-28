@@ -1,18 +1,14 @@
-import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../core/rust_core.dart';
 
 class DiagnosticLog {
-  static Future<void> record(String event, Object error) async {
+  static Future<String> _path() async=>'${(await getApplicationSupportDirectory()).path}/diagnostics.log';
+  static Future<void> record(String event,Object error) async {
     try {
-      final f = File('${(await getApplicationSupportDirectory()).path}/diagnostics.log');
-      var old = await f.exists() ? await f.readAsString() : '';
-      if (old.length > 24000) old = old.substring(old.length-24000);
-      // Do not store prompts, file paths, model output, or credentials.
-      await f.writeAsString('$old${DateTime.now().toIso8601String()} $event ${error.runtimeType}\n');
-    } catch (_) {}
+      // The error message and model/user content never enter this request.
+      await RustCore.call({'op':'diagnostics.record','path':await _path(),
+        'event':event,'kind':'${error.runtimeType}','time':DateTime.now().toIso8601String()});
+    } catch(_) {}
   }
-  static Future<String> read() async {
-    final f = File('${(await getApplicationSupportDirectory()).path}/diagnostics.log');
-    return await f.exists() ? f.readAsString() : '';
-  }
+  static Future<String> read() async=>await RustCore.call({'op':'diagnostics.read','path':await _path()}) as String;
 }

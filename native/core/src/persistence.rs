@@ -39,11 +39,16 @@ pub fn write(path: &Path, value: &Value) -> Result<Value, String> {
     write_limited(path, value, 4_000_000)
 }
 pub fn write_limited(path: &Path, value: &Value, limit: usize) -> Result<Value, String> {
+    let data = serde_json::to_vec(value).map_err(|_| "record_invalid_json")?;
+    write_bytes(path, &data, limit)?;
+    Ok(value.clone())
+}
+/// Internal atomic text/binary output; never dispatched as a general agent tool.
+pub fn write_bytes(path: &Path, data: &[u8], limit: usize) -> Result<(), String> {
     let _guard = WRITES
         .get_or_init(|| Mutex::new(()))
         .lock()
         .map_err(|_| "record_lock_failed")?;
-    let data = serde_json::to_vec(value).map_err(|_| "record_invalid_json")?;
     if data.len() > limit {
         return Err("record_size_limit".into());
     }
@@ -82,7 +87,7 @@ pub fn write_limited(path: &Path, value: &Value, limit: usize) -> Result<Value, 
             options.mode(0o600);
         }
         let mut file = options.open(&temp).map_err(|_| "record_create_failed")?;
-        file.write_all(&data)
+        file.write_all(data)
             .and_then(|_| file.sync_all())
             .map_err(|_| "record_write_failed")?;
         drop(file);
@@ -93,7 +98,7 @@ pub fn write_limited(path: &Path, value: &Value, limit: usize) -> Result<Value, 
                 let _ = dir.sync_all();
             }
         }
-        Ok(value.clone())
+        Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&temp);

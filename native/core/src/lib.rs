@@ -4,6 +4,7 @@ pub mod agent_library;
 pub mod agent_protocol;
 pub mod agent_run;
 pub mod agent_state;
+pub mod app_records;
 pub mod assistants;
 pub mod backup;
 pub mod backup_coordinator;
@@ -14,9 +15,11 @@ pub mod document_files;
 pub mod documents;
 pub mod download_queue;
 pub mod download_transport;
+pub mod hardware;
 pub mod library;
 pub mod mcp_protocol;
 pub mod mcp_transport;
+pub mod measurements;
 pub mod model_storage;
 pub mod models;
 pub mod native_engine;
@@ -41,6 +44,13 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("metrics.") || op.starts_with("benchmark.") => {
+            measurements::dispatch(&request)
+        }
+        op if op.starts_with("benchmarks.") || op.starts_with("diagnostics.") => {
+            app_records::dispatch(&request)
+        }
+        op if op.starts_with("hardware.") => hardware::dispatch(&request),
         op if op.starts_with("documentFiles.") => document_files::dispatch(&request),
         op if op.starts_with("backupService.") => backup_coordinator::dispatch(&request),
         op if op.starts_with("backups.") => backup::dispatch(&request),

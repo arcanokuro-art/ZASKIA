@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/rust_core.dart';
 import '../hardware/hardware_snapshot.dart';
 
 class DeviceInfo {
@@ -14,9 +15,9 @@ class DeviceInfo {
     if(hardware.availableMemory!=null)data['RAM disponible']='${(hardware.availableMemory!/1073741824).toStringAsFixed(1)} GiB';
     if (Platform.isLinux) {
       try {
-        final r = await Process.run('df',['-Pk',Platform.environment['HOME'] ?? '/']);
-        final line = r.stdout.toString().trim().split('\n').last.trim().split(RegExp(r'\s+'));
-        if (r.exitCode == 0 && line.length>=4) data['Espacio libre'] = '${(int.parse(line[3])/1048576).toStringAsFixed(1)} GiB';
+        final free=await RustCore.call({'op':'transfer.freeSpace',
+          'path':Directory(Platform.environment['HOME']??'/').absolute.path}) as num?;
+        if(free!=null)data['Espacio libre']='${(free/1073741824).toStringAsFixed(1)} GiB';
       } catch (_) {}
     }
     return data;

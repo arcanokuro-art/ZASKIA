@@ -1,4 +1,4 @@
-import 'dart:math';
+import '../core/rust_core.dart';
 import 'hardware_snapshot.dart';
 
 class HardwareAdvice {
@@ -15,17 +15,10 @@ class HardwareAdvice {
 class HardwareAdvisor {
   static const gib=1024*1024*1024;
   static HardwareAdvice recommend(HardwareSnapshot h,{int? modelBytes}) {
-    final available=h.availableMemory;
-    // Total RAM alone is not free RAM: use only a conservative fraction when needed.
-    final budget=available!=null?(available*0.55).floor():h.totalMemory!=null?(h.totalMemory!*0.25).floor():null;
-    final reference=available??(h.totalMemory==null?null:h.totalMemory!~/2);
-    var context=reference==null?1024:reference<2*gib?512:reference<4*gib?1024:reference<8*gib?2048:4096;
-    final tooLarge=budget!=null&&modelBytes!=null&&modelBytes>budget;
-    if(tooLarge)context=512;
-    var threads=h.os=='android'?max(1,h.usableCores~/2):max(1,h.usableCores-1);
-    threads=min(4,threads);
-    if(reference!=null&&reference<gib)threads=1;
-    return HardwareAdvice(threads:threads,context:context,maxTokens:min(512,context~/2),
-      weightBudgetBytes:budget,memoryKnown:available!=null,modelMayExceedBudget:tooLarge);
+    final value=RustCore.callSync({'op':'hardware.advice','hardware':h.toJson(),'modelBytes':modelBytes}) as Map;
+    return HardwareAdvice(threads:(value['threads'] as num).toInt(),
+      context:(value['context'] as num).toInt(),maxTokens:(value['maxTokens'] as num).toInt(),
+      weightBudgetBytes:(value['weightBudgetBytes'] as num?)?.toInt(),
+      memoryKnown:value['memoryKnown']==true,modelMayExceedBudget:value['modelMayExceedBudget']==true);
   }
 }
