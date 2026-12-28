@@ -1,3 +1,4 @@
+import '../core/rust_core.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,10 +15,10 @@ class McpClient {
   int _next=0;
   static const protocol='2025-11-25';
   static Uri validate(String address){
-    final u=Uri.tryParse(address.trim());
-    if(u==null||u.scheme!='http'||!['127.0.0.1','::1'].contains(u.host)||u.userInfo.isNotEmpty||u.hasQuery||u.hasFragment)throw const FormatException('mcp-loopback-only');
-    return u;
+    try{return Uri.parse(RustCore.callSync({'op':'mcp.endpoint','address':address}) as String);}
+    on CoreException catch(e){throw FormatException(e.code);}
   }
+
   Future<Map<String,dynamic>> _post(String method,Map<String,dynamic> params,Cancellation token,{bool notification=false})async{
     token.check();if(!networkAllowed())throw StateError('network-denied');
     final client=HttpClient()..connectionTimeout=const Duration(seconds:5);
@@ -57,9 +58,10 @@ class McpClient {
     }finally{cancel();client.close(force:true);}
   }
   Map<String,dynamic> _result(Map<String,dynamic> data,int id){
-    if(data['jsonrpc']!='2.0'||data['id']!=id||data.containsKey('error')||data['result'] is! Map)throw const FormatException('mcp-rpc');
-    return Map<String,dynamic>.from(data['result'] as Map);
+    try{return Map<String,dynamic>.from(RustCore.callSync({'op':'mcp.result','data':data,'id':id}) as Map);}
+    on CoreException catch(e){throw FormatException(e.code);}
   }
+
   Future<int> register(ToolRegistry registry,Cancellation token)async{
     final init=await _post('initialize',{'protocolVersion':protocol,'capabilities':<String,dynamic>{},'clientInfo':{'name':'ZASKIA','version':'0.20.0'}},token);
     if(init['protocolVersion']!=protocol||(init['capabilities'] as Map?)?['tools']==null)throw const FormatException('mcp-capabilities');
@@ -69,7 +71,7 @@ class McpClient {
     for(final raw in (result['tools'] as List? ?? []).take(12)){
       if(raw is! Map||raw['name'] is! String||raw['inputSchema'] is! Map)continue;
       final name=raw['name'] as String;
-      if(!RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(name))continue;
+      if(RustCore.callSync({'op':'mcp.toolName','name':name})!=true)continue;
       final schema=Map<String,dynamic>.from(raw['inputSchema'] as Map);
       // Registration is restricted to the validator's explicit schema vocabulary.
       if(schema['type']!='object'||!_supported(schema))continue;
@@ -85,13 +87,5 @@ class McpClient {
     }
     return count;
   }
-  static bool _supported(Map<String,dynamic> schema,[int depth=0]){
-    const keys={'type','properties','required','additionalProperties','items','enum','maxLength','minimum','maximum','maxItems','description'};
-    if(depth>8||schema.keys.any((k)=>!keys.contains(k)))return false;
-    if(!['object','string','integer','number','boolean','array'].contains(schema['type']))return false;
-    if(schema['type']=='array'&&(schema['items'] is! Map||!_supported(Map<String,dynamic>.from(schema['items'] as Map),depth+1)))return false;
-    if(schema['required']!=null&&(schema['required'] is! List||(schema['required'] as List).any((k)=>k is! String||!(schema['properties'] as Map? ?? {}).containsKey(k))))return false;
-    if(schema['properties'] is Map){if((schema['properties'] as Map).keys.any((k)=>k is! String||!RegExp(r'^[A-Za-z_][A-Za-z0-9_-]{0,63}$').hasMatch(k)))return false;for(final s in (schema['properties'] as Map).values){if(s is! Map||!_supported(Map<String,dynamic>.from(s),depth+1))return false;}}
-    return true;
-  }
+  static bool _supported(Map<String,dynamic> schema)=>RustCore.callSync({'op':'mcp.supported','schema':schema}) as bool;
 }
