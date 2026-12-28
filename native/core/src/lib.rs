@@ -22,6 +22,7 @@ pub mod mcp_transport;
 pub mod measurements;
 pub mod media_store;
 pub mod media_http;
+mod media_upload;
 pub mod media_workflow;
 pub mod model_storage;
 pub mod models;

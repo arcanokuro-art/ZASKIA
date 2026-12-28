@@ -1434,6 +1434,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "fs4",
+ "futures-core",
  "getrandom 0.2.16",
  "libc",
  "reqwest",

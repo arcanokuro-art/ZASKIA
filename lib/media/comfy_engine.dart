@@ -1,4 +1,3 @@
-import 'dart:convert';
 import '../core/rust_core.dart';
 import 'dart:io';
 import 'engine_http.dart';
@@ -31,9 +30,7 @@ class ComfyEngine {
     '7':{'class_type':'SaveImage','inputs':{'images':['6',0],'filename_prefix':'ZASKIA'}},
   };
   Future<String> upload(File file)async{
-    final boundary='Zaskia${DateTime.now().microsecondsSinceEpoch}';
-    final r=await http.open('POST','/upload/image',contentType:'multipart/form-data; boundary=$boundary',body:http.multipart(boundary,{'type':'input'},'image',file));
-    final map=jsonDecode(await utf8.decoder.bind(r).join()) as Map;
+    final map=await http.upload('/upload/image',{'type':'input'},'image',file) as Map;
     final folder=map['subfolder'] as String? ?? '';
     return '${folder.isEmpty?'':'$folder/'}${map['name']}';
   }
@@ -64,8 +61,8 @@ class ComfyEngine {
                   final name=entry['filename'] as String;
                   final ext=name.split('.').last.toLowerCase();
                   if(!['png','jpg','jpeg','webp','gif','wav','mp3','flac','ogg','mp4','webm','mov'].contains(ext))continue;
-                  final response=await http.open('GET','/view',query:{'filename':name,'subfolder':entry['subfolder'] as String? ?? '', 'type':entry['type'] as String? ?? 'output'});
-                  results.add(await http.save(response,File('${output.path}/result-${results.length}.$ext')));
+                  final target=await http.download('GET','/view',File('${output.path}/result-${results.length}.$ext'),query:{'filename':name,'subfolder':entry['subfolder'] as String? ?? '', 'type':entry['type'] as String? ?? 'output'});
+                  results.add(target);
                 }
               }
             }

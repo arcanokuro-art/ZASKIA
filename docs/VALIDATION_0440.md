@@ -1,0 +1,7 @@
+# Validación 0.44.0
+
+Transporte binario y subida multipart de motores multimedia migrados a Rust. Flutter adapta DTO y callbacks; no crea HttpClient ni lee archivos para subirlos. Los bytes no cruzan la ABI JSON. Las descargas escriben en un temporal exclusivo, sincronizan y publican; fallos conservan el destino anterior y archivos vecinos. Se comprueban longitud, contenido JSON inesperado, red, cancelación y espacio disponible con reserva de 64 MiB. La subida usa bloques de 64 KiB y campos/cabeceras validados.
+
+Suite ABI completa: 164 pruebas ejecutadas, 162 aprobadas y dos omitidas por namespaces bubblewrap no disponibles. Ocho pruebas ABI de HTTP real aprobadas, incluida subida multipart y descarga binaria, conservación del destino ante truncamiento y rechazo de inyección de cabeceras. Cargo check, release y 24 pruebas unitarias Rust aprobados. Se fija futures-core 0.3.34 como dependencia directa para el stream; ya estaba en ambos locks, sin añadir otro paquete.
+
+El catálogo de búsqueda de Hugging Face reutiliza el transporte nativo y cancela sus propias solicitudes al cerrar la pantalla. Se corrigió la construcción de rutas de descargas por componentes para usar separadores nativos en Windows. CI verifica estas fachadas y las compilaciones. El controlador de trabajos ComfyUI y partes del gestor de instalación/mantenimiento siguen pendientes. No se invocaron modelos generativos en estas pruebas.

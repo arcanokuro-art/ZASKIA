@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.39.0
+# Migración incremental del núcleo a Rust — estado 0.44.0
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -201,3 +201,10 @@ Flutter conserva temporizador de plataforma, selección de opciones/rutas y DTO.
 Se conserva la posibilidad de eliminar un archivo de solo lectura cuando su directorio permite eliminarlo: la exclusión requiere bloqueo, no permiso de escritura del contenido. Los parciales tampoco se eliminan si otro escritor tiene el archivo abierto. La publicación de descargas mantiene el descriptor bloqueado durante el rename para no abrir una ventana entre comprobación y publicación.
 
 `document_files.rs` posee lectura, metadatos, límites de 10 MiB/1 M de unidades UTF-16, extensiones y caché de tres documentos. Un cambio de identidad/tamaño/fecha invalida caché y cualquier handoff de PDF. Rust ejecuta Poppler en Linux con salida acotada y timeout de 30 segundos; Windows mantiene su worker Rust anterior. Android/macOS conservan sus decodificadores de plataforma y devuelven páginas a Rust para comprobar versión y segmentar. Formato de contexto y filtrado de citas también son Rust. No se añade OCR. Evidencia en VALIDATION_0390.md.
+
+
+## Etapas 0.40–0.44 — recursos, registros y transporte multimedia
+
+Rust posee detección/interpretación de recursos y recomendaciones conservadoras, métricas y contadores de rendimiento, informes y registro privado, persistencia de galería, transformaciones de flujos API, catálogo inicial y selección de actualizaciones. Flutter mantiene relojes, notificaciones, DTO, selección de rutas y aprobación del usuario.
+
+El transporte de motores multimedia es nativo: HTTP(S) verificado, red, cancelación, JSON de 16 MiB, subida multipart de 64 KiB por bloque y descarga a temporal privado con publicación. Las solicitudes están limitadas a 16; la fachada cancela/drena/libera sin detener trabajos ajenos. Hugging Face reutiliza el adaptador de JSON nativo. La dependencia directa futures-core ya existía en los locks. La coordinación ComfyUI, instalación/vida de motores y partes de mantenimiento continúan pendientes. Validación por revisión en VALIDATION_0400.md a VALIDATION_0440.md.

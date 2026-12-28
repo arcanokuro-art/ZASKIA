@@ -1,4 +1,6 @@
-# ZASKIA 0.39.0
+# ZASKIA 0.44.0
+
+El transporte multimedia JSON/binario/multipart se ejecuta en Rust, junto con métricas, galería, catálogo inicial y selección de actualizaciones. [Validación 0.44](docs/VALIDATION_0440.md).
 
 La importación/eliminación confirmada de modelos y la lectura/caché de documentos son nativas. Rust también ejecuta el lector PDF de Linux, conserva citas y comprueba cambios de archivo. [Validación 0.39](docs/VALIDATION_0390.md).
 
