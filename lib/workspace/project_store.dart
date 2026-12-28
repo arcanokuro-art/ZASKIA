@@ -29,6 +29,13 @@ class ProjectStore {
   Future<Directory> _root() async =>
       _directory ?? Directory('${(await getApplicationSupportDirectory()).path}/projects');
 
+  /// Serialize a native multi-record service with this facade's writes.
+  Future<T> withNativeStorage<T>(Future<T> Function(String root) action) {
+    final operation=_writes.then((_)async=>action((await _root()).path));
+    _writes=operation.then<void>((_){},onError:(Object error,StackTrace stack){});
+    return operation;
+  }
+
   Project _decode(dynamic value) {
     final data = Map<String, dynamic>.from(value as Map);
     return Project(data['id'] as String, data['name'] as String,

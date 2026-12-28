@@ -1,4 +1,6 @@
-# Migración incremental del núcleo a Rust — piloto 0.21.0
+# Migración incremental del núcleo a Rust — estado 0.38.0
+
+Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
 Base: `48d8e956e706b7eda9861d5472c6a81ecdcb41af`, rama existente `codex/zaskia-workspace-rust-windows`, PR #2. Se conserva Flutter para presentación, marca, navegación y plataformas. El objetivo autorizado es trasladar la lógica interna a Rust; **este piloto es el primer tramo, no la migración completa**.
 
@@ -181,3 +183,12 @@ Siguen pendientes coordinación global de respaldos, terminal aislada y partes d
 Hasta cuatro trabajos: 32 KiB de salida combinada cruda, 60 segundos (sondeo: 5), prlimit de 1 GiB de direcciones, 64 procesos, archivos de 32 MiB y 30 segundos CPU. El trabajador espera/recolecta el proceso y sus lectores antes de permitir release. La fachada cancela, drena y libera incluso ante errores. La aprobación procede del registro de herramientas, no de los argumentos del modelo; Rust la exige de nuevo en la solicitud interna.
 
 Las pruebas de política no sustituyen ejecución aislada: si el host prohíbe namespaces, sondeo=false y los fixtures reales se omiten explícitamente. No se declara certificación de sandbox ni de sistemas no Linux. Evidencia en VALIDATION_0370.md.
+
+
+## Etapa 0.38 — coordinación integral de respaldos
+
+`backup_coordinator.rs` decide planificación programada y posee exportación/restauración completa sobre los servicios nativos existentes. Lee conversaciones estrictamente, asistentes y archivo portable del agente; valida registros opcionales aunque no se elijan para importar. Nunca restaura conexiones MCP, espacios externos autorizados ni permisos. Valida identidades duplicadas antes de crear conversaciones. Crea staging privado propio y elimina únicamente ese staging al terminar.
+
+Ante fallo posterior, revierte biblioteca del agente con compare-and-save, tareas/conversaciones creadas por esta restauración y ajustes previamente guardados. Si la reversión falla, devuelve un error explícito. No se afirma una transacción resistente a caída del proceso ni aislamiento global frente a toda edición concurrente de otras instancias. Un mutex nativo impide dos coordinaciones de respaldo simultáneas.
+
+Flutter conserva temporizador de plataforma, selección de opciones/rutas y DTO. Sus fachadas de conversaciones/asistentes serializan las operaciones nativas con sus guardados. La fachada de ajustes publica la configuración restaurada en memoria solo tras éxito completo; una edición UI posterior prevalece y su guardado espera la operación en curso. Se conservan rutas y programación del equipo destino. Evidencia en VALIDATION_0380.md.

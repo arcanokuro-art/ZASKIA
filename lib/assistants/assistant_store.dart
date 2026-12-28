@@ -16,6 +16,11 @@ class AssistantStore {
   static List<AssistantProfile> _decode(dynamic data)=>(data as List).map((p)=>AssistantProfile.fromJson(p as Map)).toList();
   static final presets=_decode(RustCore.callSync({'op':'assistants.defaults'}));
   Future<File> _file()async=>file??File('${(await getApplicationSupportDirectory()).path}/assistants.json');
+  Future<T> withNativeStorage<T>(Future<T> Function(String path) action) {
+    final operation=_writes.then((_)async=>action((await _file()).path));
+    _writes=operation.then<void>((_){},onError:(Object error,StackTrace stack){});
+    return operation;
+  }
   Future<List<AssistantProfile>> list()async{
     await _writes;
     return _decode(await RustCore.call({'op':'assistants.read','path':(await _file()).path}));

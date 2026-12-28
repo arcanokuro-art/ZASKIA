@@ -13,6 +13,7 @@ class AppSettings extends ChangeNotifier {
   static final defaults = Map<String,dynamic>.from(RustCore.callSync({'op':'settings.defaults'}) as Map);
   Map<String, dynamic> _data = Map.of(defaults);
   Future<void> _writes = Future.value();
+  int _generation=0;
   String? error;
   bool freshInstall=false;
   T get<T>(String key) => _data[key] as T;
@@ -23,6 +24,7 @@ class AppSettings extends ChangeNotifier {
       final data=await RustCore.call({'op':'settings.read','path':(await _file()).path}) as Map;
       freshInstall=data['exists']!=true;
       _data=Map<String,dynamic>.from(data['settings'] as Map);
+      _generation++;
     } catch (_) { error = 'No se pudo leer la configuración.'; }
     notifyListeners();
   }
@@ -43,8 +45,19 @@ class AppSettings extends ChangeNotifier {
     });
     _writes = operation.then<void>((_) {}, onError:(Object e, StackTrace s) {});
     _data = next;
+    _generation++;
     notifyListeners();
     return operation;
+  }
+  Future<T> withNativeStorage<T>(Future<T> Function(String path,Map<String,dynamic> snapshot,int generation) action) {
+    final operation=_writes.then((_)async=>action((await _file()).path,snapshot,_generation));
+    _writes=operation.then<void>((_){},onError:(Object error,StackTrace stack){});
+    return operation;
+  }
+  /// Native restore already persisted this snapshot. Later UI edits win.
+  void adoptRestored(Map<String,dynamic> restored,int generation) {
+    if(_generation!=generation)return;
+    _data=validate(restored);_generation++;notifyListeners();
   }
   Future<void> reset(Iterable<String> keys) => update({for (final k in keys) k:defaults[k]});
   Future<void> profile(String id) => update(Map<String,dynamic>.from(RustCore.callSync({'op':'settings.profile','id':id}) as Map));

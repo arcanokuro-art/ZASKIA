@@ -23,98 +23,74 @@ class BackupService {
   }
   static Future<void> scheduled() async {
     final s = AppSettings.instance;
-    final hours = s.get<int>('backupHours');
-    final folder = s.get<String>('backupFolder');
-    if (_working || hours == 0 || folder.isEmpty || DateTime.now().millisecondsSinceEpoch-s.get<int>('lastBackup')<hours*3600000) return;
+    final plan=RustCore.callSync({'op':'backupService.schedule','settings':s.snapshot,
+      'now':DateTime.now().millisecondsSinceEpoch,'working':_working}) as Map;
+    if(plan['due']!=true)return;
     try {
-      final path = '$folder/ZASKIA-${DateTime.now().millisecondsSinceEpoch}.zaskia';
+      final path=plan['path'] as String;
       await export(path);
       await s.set('lastBackup',DateTime.now().millisecondsSinceEpoch);
     } catch (e) { await DiagnosticLog.record('scheduled-backup',e); }
   }
-  static Future<void> export(String path, {ProjectStore? projectStore, AssistantStore? assistantStore, Directory? agentDirectory}) async {
-    if (_working) throw StateError('Hay un respaldo en curso.');
-    _working = true;
-    try {
-      final projects = await (projectStore ?? ProjectStore()).list(strict:true);
-      final profiles=await (assistantStore??AssistantStore()).list();
-      final agent=await AgentArchive.export(await AgentArchive.directory(agentDirectory));
-      try{
-        await RustCore.call({'op':'backups.export','path':path,'payload':{
-          'format':'ZASKIA-3','agent':agent,'settings':AppSettings.instance.snapshot,
-          'assistants':profiles.map((p)=>p.toJson()).toList(),
-          'projects':[for(final p in projects){'id':p.id,'name':p.name,'data':p.data,'options':p.options}]}});
-      }on CoreException catch(error){
-        throw StateError(switch(error.code){
-          'backup-attachment-limit'=>'El respaldo supera el límite de 32 MB de adjuntos.',
-          'backup-size-limit'=>'El respaldo supera 64 MB.',
-          'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
-          _=>'No se pudo crear el respaldo; se conservó el archivo anterior.',
-        });
-      }
-    } finally { _working = false; }
+  static Never _failure(CoreException error,{bool exporting=false}) {
+    final code=error.code;
+    if(code=='backup-working')throw StateError('Hay un respaldo en curso.');
+    if(code=='backup-rollback-failed')throw StateError('No se pudo revertir completamente el respaldo.');
+    if(code=='backup-unreadable-projects')throw const FormatException('Hay conversaciones que no se pudieron leer; el respaldo se conserva sin cambios.');
+    if(exporting)throw StateError(switch(code){
+      'backup-attachment-limit'=>'El respaldo supera el límite de 32 MB de adjuntos.',
+      'backup-size-limit'=>'El respaldo supera 64 MB.',
+      'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+      _=>'No se pudo crear el respaldo; se conservó el archivo anterior.',
+    });
+    throw FormatException(switch(code){
+      'backup-format'=>'Formato de respaldo desconocido.',
+      'backup-size-limit'=>'Respaldo demasiado grande.',
+      'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+      _=>'No se pudo restaurar el respaldo: $code',
+    });
   }
-  static Future<int> restore(String path, {bool settings = false, bool assistants = false, bool agent = false, Directory? agentDirectory, ProjectStore? projectStore, AssistantStore? assistantStore, Directory? temporaryDirectory}) async {
-    if (_working) throw StateError('Hay un respaldo en curso.');
-    _working = true;
-    final created = <String>[];
-    final store = projectStore ?? ProjectStore();
-    Directory? scratch;
-    AgentRestore? agentRestore;
-    final projectIds=<String,String>{'standalone':'standalone'};
-    var attemptedSettings=false;
-    final previousSettings=AppSettings.instance.snapshot;
+  static Future<void> export(String path,{ProjectStore? projectStore,AssistantStore? assistantStore,Directory? agentDirectory}) async {
+    if(_working)throw StateError('Hay un respaldo en curso.');
+    _working=true;
     try {
-      scratch=await (temporaryDirectory ?? await getTemporaryDirectory()).createTemp('zaskia-restore-');
-      late Map<String,dynamic> payload;
-      try{
-        payload=Map<String,dynamic>.from(await RustCore.call({
-          'op':'backups.unpack','path':path,'directory':scratch.path}) as Map);
-      }on CoreException catch(error){
-        throw FormatException(switch(error.code){
-          'backup-format'=>'Formato de respaldo desconocido.',
-          'backup-size-limit'=>'Respaldo demasiado grande.',
-          'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
-          _=>'No se pudo leer o validar el respaldo.',
+      await (projectStore??ProjectStore()).withNativeStorage((projectsRoot) async {
+        await (assistantStore??AssistantStore()).withNativeStorage((assistantsPath) async {
+          await RustCore.call({'op':'backupService.export','path':path,
+            'projectsRoot':projectsRoot,'assistantsPath':assistantsPath,
+            'agentRoot':(await AgentArchive.directory(agentDirectory)).path,
+            'currentSettings':AppSettings.instance.snapshot});
         });
-      }
-      final profiles=payload['format']!='ZASKIA-1'
-        ? AssistantStore.fromArchive(payload['assistants'])
-        : <AssistantProfile>[];
-      final agentData=payload['format']=='ZASKIA-3' ? await AgentArchive.validate(payload['agent']) : null;
-      final projects = (payload['projects'] as List).cast<Map<String,dynamic>>();
-      if (projects.length>1000) throw const FormatException('Demasiadas conversaciones.');
-      final files=Map<String,String>.from(payload['files'] as Map);
-      for (final entry in projects) {
-        final p=await store.restoreArchive(entry,files);
-        created.add(p.id);
-        if(payload['format']=='ZASKIA-3') {
-          final oldId=entry['id'];
-          if(oldId is! String || oldId=='standalone' || projectIds.containsKey(oldId))throw const FormatException('Identificador de conversación no válido.');
-          projectIds[oldId]=p.id;
+      });
+    } on CoreException catch(error){_failure(error,exporting:true);}
+    finally{_working=false;}
+  }
+  static Future<int> restore(String path,{bool settings=false,bool assistants=false,bool agent=false,
+    Directory? agentDirectory,ProjectStore? projectStore,AssistantStore? assistantStore,Directory? temporaryDirectory}) async {
+    if(_working)throw StateError('Hay un respaldo en curso.');
+    _working=true;
+    try {
+      final temporary=(temporaryDirectory??await getTemporaryDirectory()).path;
+      final agentRoot=agent?(await AgentArchive.directory(agentDirectory)).path:null;
+      return await (projectStore??ProjectStore()).withNativeStorage((projectsRoot) async {
+        Future<int> perform(String? assistantsPath) async {
+          Future<int> native(String? settingsPath,Map<String,dynamic> snapshot,int? generation) async {
+            final result=await RustCore.call({'op':'backupService.restore','path':path,
+              'projectsRoot':projectsRoot,'temporaryRoot':temporary,'agentRoot':agentRoot,
+              'assistantsPath':assistantsPath,'settingsPath':settingsPath,
+              'settings':settings,'assistants':assistants,'agent':agent,'currentSettings':snapshot}) as Map;
+            if(result['settings'] is Map && generation!=null) {
+              AppSettings.instance.adoptRestored(Map<String,dynamic>.from(result['settings'] as Map),generation);
+            }
+            return (result['created'] as num).toInt();
+          }
+          if(settings)return AppSettings.instance.withNativeStorage(native);
+          return native(null,AppSettings.instance.snapshot,null);
         }
-      }
-      if(settings) {
-        final saved = AppSettings.validate(Map<String,dynamic>.from(payload['settings'] as Map));
-        // Device paths and schedules must be explicitly chosen on the destination.
-        for(final key in ['modelFolder','modelFolders','backupFolder','backupHours','lastProject','lastBackup']) { saved.remove(key); }
-        attemptedSettings=true;
-        await AppSettings.instance.update(saved);
-      }
-      if(agent&&agentData!=null)agentRestore=await AgentArchive.restore(
-        await AgentArchive.directory(agentDirectory),agentData,projectIds);
-      if(assistants&&profiles.isNotEmpty)await (assistantStore??AssistantStore()).merge(profiles);
-      return created.length;
-    } catch (_) {
-      Object? rollbackError;
-      if(agentRestore!=null) {try{await agentRestore.rollback();}catch(e){rollbackError=e;}}
-      for(final id in created) {try{await store.remove(id);}catch(e){rollbackError=e;}}
-      if(attemptedSettings) {try{await AppSettings.instance.update(previousSettings);}catch(e){rollbackError=e;}}
-      if(rollbackError!=null)throw StateError('No se pudo revertir completamente el respaldo: $rollbackError');
-      rethrow;
-    } finally {
-      try {if(scratch!=null)await scratch.delete(recursive:true);}
-      finally {_working=false;}
-    }
+        if(assistants)return (assistantStore??AssistantStore()).withNativeStorage(perform);
+        return perform(null);
+      });
+    } on CoreException catch(error){_failure(error);}
+    finally{_working=false;}
   }
 }

@@ -6,6 +6,7 @@ pub mod agent_run;
 pub mod agent_state;
 pub mod assistants;
 pub mod backup;
+pub mod backup_coordinator;
 pub mod broker;
 pub mod compatibility;
 pub mod context;
@@ -39,6 +40,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("backupService.") => backup_coordinator::dispatch(&request),
         op if op.starts_with("backups.") => backup::dispatch(&request),
         op if op.starts_with("runtime.") => ollama::settings(&request),
         op if op.starts_with("ollama.") => ollama::dispatch(&request),

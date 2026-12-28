@@ -1,4 +1,6 @@
-# ZASKIA 0.37.0
+# ZASKIA 0.38.0
+
+Rust coordina ahora la exportación/restauración completa de respaldos y la reversión de sus cambios ante fallos. Flutter conserva selección de opciones/rutas y actualización de la interfaz después del resultado. [Validación 0.38](docs/VALIDATION_0380.md).
 
 La terminal Linux aislada también se ejecuta desde Rust, con autorización explícita, límite de salida/tiempo, cancelación y sin alternativa fuera de bubblewrap. [Validación 0.37](docs/VALIDATION_0370.md).
 
