@@ -40,7 +40,7 @@ fn linked(meta: &fs::Metadata) -> bool {
     }
     meta.file_type().is_symlink()
 }
-fn identity(root: &Path) -> Result<String, String> {
+pub(crate) fn identity(root: &Path) -> Result<String, String> {
     let meta = io(fs::symlink_metadata(root))?;
     if !meta.is_dir() || linked(&meta) {
         return Err("workspace-changed".into());

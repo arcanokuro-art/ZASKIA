@@ -171,6 +171,7 @@ class EngineManager extends ChangeNotifier {
     } on CoreException catch(_) {if(_running[kind]==id){_running.remove(kind);_update('Motor detenido');}}
   }
   Future<void> start(EngineKind kind) async {
+    if(_disposed)throw StateError('El gestor de motores se cerró.');
     if(!AppSettings.instance.get<bool>('allowNetwork'))throw StateError('Acceso a red desactivado.');
     if(!canManage||busy||running(kind))throw StateError('El motor no está disponible para iniciar.');
     final plan=await _storage('startPlan',kind) as Map;
@@ -179,6 +180,7 @@ class EngineManager extends ChangeNotifier {
       'cacheRoot':(await root()).path,'environment':plan['environment'],'server':true,'engineKind':kind.name,
       'timeoutSeconds':0,'allowNetwork':AppSettings.instance.get<bool>('allowNetwork')}) as Map;
     final id=started['id'] as String;final address=plan['address'] as String;
+    if(_disposed){await _drain(id);RustCore.callSync({'op':'engineProcess.release','id':id});throw StateError('El gestor de motores se cerró.');}
     _running[kind]=id;_addresses[kind]=address;unawaited(_watch(kind,id));
     try {
       final deadline=DateTime.now().add(const Duration(minutes:3));

@@ -78,6 +78,7 @@ pub fn write_bytes(path: &Path, data: &[u8], limit: usize) -> Result<(), String>
         })
         .collect();
     let temp = root.join(format!(".zaskia-record-{token}.tmp"));
+    let mut created = false;
     let result = (|| {
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
@@ -87,6 +88,7 @@ pub fn write_bytes(path: &Path, data: &[u8], limit: usize) -> Result<(), String>
             options.mode(0o600);
         }
         let mut file = options.open(&temp).map_err(|_| "record_create_failed")?;
+        created = true;
         file.write_all(data)
             .and_then(|_| file.sync_all())
             .map_err(|_| "record_write_failed")?;
@@ -100,7 +102,7 @@ pub fn write_bytes(path: &Path, data: &[u8], limit: usize) -> Result<(), String>
         }
         Ok(())
     })();
-    if result.is_err() {
+    if created && result.is_err() {
         let _ = fs::remove_file(&temp);
     }
     result

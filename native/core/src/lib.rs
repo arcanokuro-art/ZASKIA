@@ -43,6 +43,7 @@ pub mod sandbox;
 pub mod starter_catalog;
 pub mod tool_policy;
 pub mod transfer;
+pub mod uninstall;
 pub mod updates;
 pub mod workspace;
 use serde_json::{json, Value};
@@ -54,6 +55,7 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("uninstall.") => uninstall::dispatch(&request),
         "engineRelease.inspect" => engine_release::dispatch(&request),
         op if op.starts_with("engineProcess.") => engine_process::dispatch(&request),
         op if op.starts_with("engineStorage.") => engine_storage::dispatch(&request),

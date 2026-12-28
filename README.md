@@ -1,4 +1,6 @@
-# ZASKIA 0.46.0
+# ZASKIA 0.47.0
+
+Rust prepara y ejecuta la limpieza confirmada de datos de la aplicación, verificando la identidad de rutas antes de borrar y preservando originales compartidos. [Validación 0.47](docs/VALIDATION_0470.md).
 
 Rust valida ahora protocolos de ComfyUI y voz: nodos, respuestas, resultados compatibles y planes de solicitud. La cancelación evita la interrupción global de trabajos de otros clientes. [Validación 0.46](docs/VALIDATION_0460.md).
 

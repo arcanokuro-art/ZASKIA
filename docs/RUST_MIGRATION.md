@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.46.0
+# Migración incremental del núcleo a Rust — estado 0.47.0
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -218,3 +218,8 @@ Registros, publicación y rollback con comparación de versión, planes fijados 
 ## Etapa 46 — protocolos multimedia
 
 Rust interpreta nodos, envío e historial de ComfyUI, selecciona descriptores de archivos compatibles y construye los planes de imagen y solicitudes de voz. Flutter conserva HTTP como fachada al transporte Rust, temporizadores y notificaciones. La cancelación elimina únicamente la entrada propia de la cola y cierra sus conexiones: un trabajo externo ya ejecutándose puede continuar, porque la interrupción global no garantiza propiedad ante carreras. Véase `VALIDATION_0460.md`.
+
+
+## Etapa 47 — limpieza confirmada
+
+El descubrimiento y borrado de datos propios se ejecutan en Rust. El plan registra identidad de los destinos y sus antecesores, rechaza raíces compartidas y enlaces, deduplica carpetas contenidas y permite reintentar destinos ya borrados. Flutter conserva las rutas privadas proporcionadas por cada plataforma, la confirmación y solicitud de desinstalación al sistema operativo. Véase `VALIDATION_0470.md`.
