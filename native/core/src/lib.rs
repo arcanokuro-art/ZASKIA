@@ -34,8 +34,10 @@ mod process_job;
 pub mod providers;
 pub mod records;
 pub mod sandbox;
+pub mod starter_catalog;
 pub mod tool_policy;
 pub mod transfer;
+pub mod updates;
 pub mod workspace;
 use serde_json::{json, Value};
 
@@ -46,6 +48,8 @@ pub fn dispatch(request: Value) -> Result<Value, String> {
             .ok_or_else(|| format!("missing_{key}"))
     };
     match text("op")? {
+        op if op.starts_with("starter.") => starter_catalog::dispatch(&request),
+        op if op.starts_with("updates.") => updates::dispatch(&request),
         op if op.starts_with("workflow.") => media_workflow::dispatch(&request),
         op if op.starts_with("mediaStore.") => media_store::dispatch(&request),
         op if op.starts_with("metrics.") || op.starts_with("benchmark.") => {
