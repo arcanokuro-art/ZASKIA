@@ -1,4 +1,6 @@
-# ZASKIA 0.45.0
+# ZASKIA 0.46.0
+
+Rust valida ahora protocolos de ComfyUI y voz: nodos, respuestas, resultados compatibles y planes de solicitud. La cancelación evita la interrupción global de trabajos de otros clientes. [Validación 0.46](docs/VALIDATION_0460.md).
 
 El gestor de motores traslada a Rust instalaciones, rollback, componentes y procesos Linux con cancelación y cierre al terminar la aplicación. Se corrige la comparación de rutas de eliminación en Windows. [Validación 0.45](docs/VALIDATION_0450.md).
 

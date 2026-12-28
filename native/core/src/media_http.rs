@@ -89,10 +89,11 @@ async fn save(job: &Job, mut response: reqwest::Response, v: &Value) -> Result<V
     }
     let mut random = [0u8; 16];
     getrandom::getrandom(&mut random).map_err(|_| "media_random")?;
-    let partial = PartialFile(parent.join(format!(
+    let partial_path = parent.join(format!(
         ".zaskia-media-{:032x}.part",
         u128::from_be_bytes(random)
-    )));
+    ));
+    let partial;
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -100,7 +101,8 @@ async fn save(job: &Job, mut response: reqwest::Response, v: &Value) -> Result<V
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options.open(&partial.0).map_err(|_| "media_file")?;
+    let mut file = options.open(&partial_path).map_err(|_| "media_file")?;
+    partial = PartialFile(partial_path);
     let mut bytes = 0u64;
     loop {
         let chunk = tokio::select! {biased;_=job.cancelled()=>return Err("media_cancelled".into()),result=tokio::time::timeout(Duration::from_secs(120),response.chunk())=>result.map_err(|_|"media_timeout")?.map_err(|_|"media_network")?};
