@@ -10,3 +10,18 @@ ZASKIA utiliza Flutter/Dart, plugins de Flutter, llama.cpp, llama_flutter_androi
 - Los modelos se descargan aparte y se rigen por las licencias de sus propietarios. Los recursos visuales oficiales fueron proporcionados por Zaskar Startup.
 
 Este archivo no es una declaración de auditoría completa ni concede derechos sobre marcas, modelos o software de terceros.
+
+## Núcleo Rust (piloto 0.21.0)
+
+El núcleo añade serde, serde_json, getrandom y, solamente en Windows, windows-sys; las revisiones exactas y dependencias transitivas se fijan en Cargo.lock. La compilación recopila los textos LICENSE/NOTICE originales y hashes en `rust-licenses/inventory.json`. En Debian se conservan en `/usr/share/doc/zaskia/rust-licenses`, en el ZIP Windows en `rust-licenses` y en Android en los assets `rust-licenses`. Se incluyen los avisos originales de todas las dependencias resueltas, también las de compilación. Los motores ExLlama/MLX/vLLM/TabbyAPI no forman parte del paquete y no quedan cubiertos por estos avisos.
+
+El directorio `rust-licenses/rust-toolchain` conserva también LICENSE-MIT, LICENSE-APACHE y COPYRIGHT de la distribución Rust usada para compilar la biblioteca estándar enlazada. El inventario registra la versión exacta de rustc y los hashes de esos avisos.
+
+## Lector PDF Windows 0.26.0
+
+El ejecutable separado `zaskia-pdf.exe` incorpora lopdf 0.48.0 (MIT) y dependencias fijadas en `native/pdf_worker/Cargo.lock`. El paquete conserva los avisos originales y hashes del grafo compilado para Windows, incluidos los de compilación, en `pdf-rust-licenses/inventory.json`. No se activan las características opcionales de incrustación de fuentes. `alloc-stdlib` 0.2.4 declara BSD-3-Clause pero su archivo publicado omite el aviso: se aporta el LICENSE original de Dropbox de su revisión exacta, con procedencia y hash en `licenses/rust-overrides/manifest.json`. Rust 1.88 usa COPYRIGHT.html/COPYRIGHT-library.html y la carpeta licenses: se conservan completos. La biblioteca principal continúa en Rust 1.85.1; Android no incorpora este lector adicional.
+
+
+## Bibliotecas Visual C++ de Windows
+
+El paquete portable incorpora las DLL x64 redistribuibles del runtime Visual C++ procedentes del directorio Redist de Visual Studio del constructor. Son componentes de Microsoft, sujetos a sus términos, y no a la licencia de ZASKIA. El paquete incluye MICROSOFT-VISUAL-CPP-NOTICE.txt con sus versiones y avisos de copyright originales. La auditoría de CI registra nombres, tamaños y hashes en windows-runtime.json. Referencias: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files y https://visualstudio.microsoft.com/license-terms/.

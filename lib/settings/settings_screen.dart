@@ -1,3 +1,4 @@
+import '../core/app_files.dart';
 import 'settings_help.dart';
 import '../branding/brand.dart';
 import '../uninstall/uninstall_screen.dart';
@@ -78,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final path=await FilePicker.platform.getDirectoryPath();
     if(path==null)return;
     await _run(()async{
-      final probe=await Directory(path).createTemp('.zaskia-check-');await probe.delete();
+      await AppFiles.checkDirectory(path);
       if(key=='modelFolder'){
         final previous=s.get<String>('modelFolder');
         final folders=<String>{...s.get<List>('modelFolders').cast<String>(),if(previous.isNotEmpty)previous,path};
@@ -170,15 +171,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
   Future<void> _restore()async{
     final picked=await FilePicker.platform.pickFiles();final path=picked?.files.single.path;if(path==null||!mounted)return;
-    var settings=false;
+    var settings=false,assistants=false,agent=false;
     final confirmed=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,set)=>AlertDialog(
-      title:Text(S.t('Restaurar respaldo')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      title:Text(S.t('Restaurar respaldo')),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(S.t('Las conversaciones se añadirán sin borrar las existentes.')),
-        CheckboxListTile(value:settings,onChanged:(v)=>set(()=>settings=v??false),title:Text(S.t('Importar ajustes también')))]),
+        CheckboxListTile(value:settings,onChanged:(v)=>set(()=>settings=v??false),title:Text(S.t('Importar ajustes también'))),
+        CheckboxListTile(value:assistants,onChanged:(v)=>set(()=>assistants=v??false),title:Text(S.t('Restaurar asistentes también'))),
+        CheckboxListTile(value:agent,onChanged:(v)=>set(()=>agent=v??false),title:Text(S.t('Restaurar habilidades e historial del agente')),subtitle:Text(S.t('Las habilidades y programaciones se restauran desactivadas.')))])),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:Text(S.t('Cancelar'))),
         FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(S.t('Restaurar'))) ])));
     if(confirmed!=true)return;
-    await _run(()async{await BackupService.restore(path,settings:settings);if(mounted)Navigator.pop(context,true);});
+    await _run(()async{await BackupService.restore(path,settings:settings,assistants:assistants,agent:agent);if(mounted)Navigator.pop(context,true);});
   }
   Future<void> _openUrl(String url)async{
     if(!s.get<bool>('allowNetwork')){setState(()=>_status='Acceso a red desactivado.');return;}
@@ -279,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _select('backupHours','Respaldos mientras ZASKIA está abierta',{0:'Desactivados',1:'Cada hora',24:'Cada día',168:'Cada semana'}),
         if(s.get<int>('lastBackup')>0)Text(DateTime.fromMillisecondsSinceEpoch(s.get<int>('lastBackup')).toLocal().toString()),
         _action('Borrar todo el historial',Icons.delete_forever,()async{if(await _confirm('¿Borrar todo el historial?'))await _run(()async{
-          for(final p in await ProjectStore().list()){await ProjectStore().remove(p.id);}if(mounted)Navigator.pop(context,true);
+          for(final p in await ProjectStore().list(includeData:false)){await ProjectStore().remove(p.id);}if(mounted)Navigator.pop(context,true);
         });}),
       ],['backupFolder','backupHours','lastBackup']),
       _section('Mi equipo',[

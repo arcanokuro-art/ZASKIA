@@ -1,6 +1,6 @@
+import '../core/app_files.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,7 +42,7 @@ class _HardwareScreenState extends State<HardwareScreen> with WidgetsBindingObse
     try {
       final h=await (widget.probe?.call()??HardwareProbe.read());
       int? bytes;
-      if(widget.runtime.useLocal&&widget.runtime.localPath.isNotEmpty){try{bytes=await File(widget.runtime.localPath).length();}catch(_) {}}
+      if(widget.runtime.useLocal&&widget.runtime.localPath.isNotEmpty){try{bytes=await AppFiles.length(widget.runtime.localPath);}catch(_) {}}
       final items=await _store.list();
       if(mounted)setState((){_hardware=h;_advice=HardwareAdvisor.recommend(h,modelBytes:bytes);_results=items;});
     }catch(e){await DiagnosticLog.record('hardware-probe',e);if(mounted)setState(()=>_status='No se pudo leer la información del equipo.');}

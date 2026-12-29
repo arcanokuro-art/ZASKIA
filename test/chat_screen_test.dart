@@ -30,7 +30,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home:ChatScreen(project:project,projects:[project])));
     await tester.pumpAndSettle();
     expect(find.text('Pregunta guardada'),findsOneWidget);
-    await tester.tap(find.text('Inicio'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Inicio'));await tester.pumpAndSettle();
     expect(find.text('Pregunta guardada'),findsNothing);
     await tester.tap(find.text('Mi conversación'));await tester.pumpAndSettle();
     expect(find.text('Pregunta guardada'),findsOneWidget);
@@ -65,16 +65,16 @@ void main() {
     tablet(tester, const Size(1200, 800));
     await tester.pumpWidget(const MaterialApp(home: AndroidTablet(child: ChatScreen())));
     await tester.pumpAndSettle();
-    expect(find.text('Ajustes'), findsOneWidget);
+    expect(find.byTooltip('Ajustes'), findsOneWidget);
     expect(find.byTooltip('Abrir menú'), findsNothing);
     await tester.enterText(find.byType(TextField), 'Borrador');
     tester.view.physicalSize = const Size(500, 800);
     await tester.pumpAndSettle();
-    expect(find.text('Ajustes'), findsNothing);
+    expect(find.byTooltip('Ajustes'), findsNothing);
     expect(find.text('Borrador'), findsOneWidget);
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
-    expect(find.text('Ajustes'), findsOneWidget);
+    expect(find.byTooltip('Ajustes'), findsOneWidget);
   });
 
   testWidgets('shows the tablet requirement on a phone display', (tester) async {

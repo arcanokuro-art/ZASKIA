@@ -1,0 +1,337 @@
+{
+  "version": "0.22.0+37",
+  "sourceCommit": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5",
+  "runs": [
+    {
+      "id": 47775869617,
+      "platform": "macOS ARM64 / Intel",
+      "conclusion": "success"
+    },
+    {
+      "id": 47775869640,
+      "platform": "Android ARM64",
+      "conclusion": "success"
+    },
+    {
+      "id": 47775869673,
+      "platform": "Linux Debian amd64",
+      "conclusion": "success"
+    },
+    {
+      "id": 47775878650,
+      "platform": "Windows x64",
+      "conclusion": "success"
+    }
+  ],
+  "checks": {
+    "flutterPassedPerJob": 106,
+    "flutterSkippedPerJob": 1,
+    "agentFixtureExecutedSeparatelyOnLinux": true,
+    "rustAbiFixturesOnLinuxAndroidAndBothMacArchitectures": 29,
+    "realGgufReports": {
+      "linux": {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 20,
+        "outputSha256": "db096ea85cdf3453fa838458f51a157346e8c3832041aad417eed7915b5213d5",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 20,
+        "nativeOutputSha256": "db096ea85cdf3453fa838458f51a157346e8c3832041aad417eed7915b5213d5",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true,
+        "parentDeathReaped": true
+      },
+      "windows": {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true
+      },
+      "macos-arm64": {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true,
+        "macosEngineChildrenCleaned": true
+      },
+      "macos-x86_64": {
+        "backend": "llama.cpp",
+        "transport": "Rust ABI 1",
+        "format": "GGUF",
+        "realInference": true,
+        "outputCharacters": 68,
+        "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "backendCompletionTokens": 16,
+        "processCleanedUp": true,
+        "rustOwnedProcessInference": true,
+        "nativeOutputCharacters": 68,
+        "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+        "rustOwnedProcessCleanedUp": true,
+        "parentDeathCleanup": true,
+        "macosEngineChildrenCleaned": true
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "id": 16041712621,
+      "name": "macos-x86_64-evidence",
+      "size_in_bytes": 147113,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16041712621",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16041712621/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:24:06Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:24:06Z",
+      "digest": "sha256:6ffd8f8a917883615fbec4037efa751f125740f2dd8fc90cc04b0b2042550880",
+      "workflow_run": {
+        "id": 47775869617,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16041252867,
+      "name": "ZASKIA-macos-x86_64",
+      "size_in_bytes": 23218956,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16041252867",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16041252867/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:24:28Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:24:28Z",
+      "digest": "sha256:82d9c32482118c5962b0379c49bdc2f0090ad93ae6888ed693dcacd471b0a207",
+      "workflow_run": {
+        "id": 47775869617,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040539741,
+      "name": "ZASKIA-macos-arm64",
+      "size_in_bytes": 21551089,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040539741",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040539741/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:07:13Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:07:13Z",
+      "digest": "sha256:c98203e61c0fae69ab0880402b2f835356c2219625afa6d41838059b93cfd027",
+      "workflow_run": {
+        "id": 47775869617,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040454899,
+      "name": "macos-arm64-evidence",
+      "size_in_bytes": 147108,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040454899",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040454899/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:07:10Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:07:10Z",
+      "digest": "sha256:5916ecec79bb7974d677ae6afc015f34de2914d98c7d1cf74f3f04b35e535383",
+      "workflow_run": {
+        "id": 47775869617,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040692434,
+      "name": "android-native-audit",
+      "size_in_bytes": 149269,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040692434",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040692434/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:05:27Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:05:27Z",
+      "digest": "sha256:769636f5f72b970fc435da88b095ddc4b557e654523b8a4f75656ee3ae43d0f3",
+      "workflow_run": {
+        "id": 47775869640,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040463080,
+      "name": "ZASKIA-APK",
+      "size_in_bytes": 24449755,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040463080",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040463080/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:05:29Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:05:29Z",
+      "digest": "sha256:4ad57adbf6de27262ff3131f4f3b97344af6b6829576bec5baed266ef2e684b6",
+      "workflow_run": {
+        "id": 47775869640,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040576543,
+      "name": "agent-native-evidence",
+      "size_in_bytes": 1473,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040576543",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040576543/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:02:26Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:02:26Z",
+      "digest": "sha256:bf22639b00a72c59b037658a9d90e217271d231c50b63aac6a3dc6e9b9d672b2",
+      "workflow_run": {
+        "id": 47775869673,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040346937,
+      "name": "ui-layout-evidence",
+      "size_in_bytes": 277347,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040346937",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040346937/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:02:04Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:02:04Z",
+      "digest": "sha256:8fda96974b1dd85b78277840c04286cf9a3b8c3f5546e573296669c1748cd062",
+      "workflow_run": {
+        "id": 47775869673,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16039519368,
+      "name": "linux-native-audit",
+      "size_in_bytes": 430674,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16039519368",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16039519368/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:02:10Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:02:10Z",
+      "digest": "sha256:045285e2eedfa5060caee0d69e407abb87fe49f7d011fc2a61a2ebd445ff9533",
+      "workflow_run": {
+        "id": 47775869673,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16039399444,
+      "name": "ZASKIA-Debian-amd64",
+      "size_in_bytes": 22595835,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16039399444",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16039399444/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:02:29Z",
+      "expires_at": "2027-03-07T07:55:58Z",
+      "updated_at": "2026-12-07T08:02:29Z",
+      "digest": "sha256:ddcbb416cb0e62120ad140e655d69da854bc00cd1199db9294f1c7d75aa49bba",
+      "workflow_run": {
+        "id": 47775869673,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040887470,
+      "name": "ZASKIA-Windows-x64",
+      "size_in_bytes": 19088599,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040887470",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040887470/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:09:15Z",
+      "expires_at": "2027-03-07T07:56:02Z",
+      "updated_at": "2026-12-07T08:09:15Z",
+      "digest": "sha256:51181038f247fefb89e778e5a2b41b53517299341537e252405dee4dbefc1055",
+      "workflow_run": {
+        "id": 47775878650,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    },
+    {
+      "id": 16040769557,
+      "name": "windows-rust-evidence",
+      "size_in_bytes": 1908,
+      "url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040769557",
+      "archive_download_url": "https://api.github.com/repos/arcanokuro-art/ZASKIA/actions/artifacts/16040769557/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:09:12Z",
+      "expires_at": "2027-03-07T07:56:02Z",
+      "updated_at": "2026-12-07T08:09:12Z",
+      "digest": "sha256:2742399023b344e011d5b940869583981417ddbf243afa76cb53e67cbec26122",
+      "workflow_run": {
+        "id": 47775878650,
+        "repository_id": 1457396785,
+        "head_repository_id": 1457396785,
+        "head_branch": "codex/zaskia-workspace-rust-windows",
+        "head_sha": "249444fe6ac411479fb08e42b1f0a7ae0bd938a5"
+      }
+    }
+  ],
+  "limits": {
+    "fullRustMigrationComplete": false,
+    "macosNotarized": false,
+    "macosSandboxedModelSelectionManuallyVerified": false,
+    "androidPhysicalInferenceRevalidated": false,
+    "otherWeightFormatsInferenceValidated": false,
+    "fourGbPerformanceCertified": false,
+    "commercialRelease": false,
+    "merged": false
+  }
+}

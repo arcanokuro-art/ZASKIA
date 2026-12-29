@@ -1,0 +1,23 @@
+{
+  "realPdf": true,
+  "transport": "Rust ABI / owned Rust worker",
+  "pages": 3,
+  "citationPage": 2,
+  "unicodeText": true,
+  "invalidRejected": true,
+  "oversizeRejected": true,
+  "compressedExpansionRejected": true,
+  "closedOwnerRejected": true,
+  "sourceUnchanged": true,
+  "configuredWorkerMemoryBytes": 268435456,
+  "workerSha256": "bbb88ecf2c37cd415fbe1654a78dbeec8dc808c060143d73a51b8411a6ca59db",
+  "platform": "win32",
+  "packagedBinaryRetested": true,
+  "sourceAndPackagedWorkerHashesMatch": true,
+  "evidenceOrigin": {
+    "run": 52041688163,
+    "job": 160911643546,
+    "artifact": 17948504254,
+    "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+  }
+}

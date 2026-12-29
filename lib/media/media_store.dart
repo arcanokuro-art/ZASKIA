@@ -1,25 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../core/rust_core.dart';
 
 class MediaStore {
   MediaStore({this.directory});
   final Directory? directory;
-  Future<Directory> root()async=> (directory ?? Directory('${(await getApplicationSupportDirectory()).path}/media')).create(recursive:true);
-  Future<Directory> create(String kind,String prompt)async{
-    final d=await (await root()).createTemp('job-');
-    await record(d,{'kind':kind,'prompt':prompt,'created':DateTime.now().millisecondsSinceEpoch,'status':'Procesando en el motor','files':<String>[]});return d;
+  Future<String> _path() async=>directory?.path??'${(await getApplicationSupportDirectory()).path}/media';
+  Future<Directory> root() async=>Directory(await RustCore.call({'op':'mediaStore.root','path':await _path()}) as String);
+  Future<Directory> create(String kind,String prompt) async=>Directory(await RustCore.call({
+    'op':'mediaStore.create','path':await _path(),'kind':kind,'prompt':prompt}) as String);
+  Future<void> record(Directory job,Map<String,dynamic> data) async {
+    await RustCore.call({'op':'mediaStore.record','path':job.path,'data':data});
   }
-  Future<void> record(Directory job,Map<String,dynamic> data)async{
-    final tmp=File('${job.path}/job.json.tmp');await tmp.writeAsString(jsonEncode(data),flush:true);await tmp.rename('${job.path}/job.json');
-  }
-  Future<Map<String,dynamic>> read(Directory job)async=>Map<String,dynamic>.from(jsonDecode(await File('${job.path}/job.json').readAsString()) as Map);
-  Future<List<Map<String,dynamic>>> list()async{
-    final result=<Map<String,dynamic>>[];
-    await for(final e in (await root()).list()){
-      if(e is! Directory)continue;
-      try{final data=await read(e);result.add({...data,'directory':e.path});}catch(_){}
-    }
-    result.sort((a,b)=>(b['created'] as int).compareTo(a['created'] as int));return result;
-  }
+  Future<Map<String,dynamic>> read(Directory job) async=>Map<String,dynamic>.from(
+    await RustCore.call({'op':'mediaStore.read','path':job.path}) as Map);
+  Future<List<Map<String,dynamic>>> list() async=>(await RustCore.call({
+    'op':'mediaStore.list','path':await _path()}) as List).map((v)=>Map<String,dynamic>.from(v as Map)).toList();
 }

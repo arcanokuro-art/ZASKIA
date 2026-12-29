@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
+import '../core/rust_core.dart';
 import 'model_info.dart';
 import 'downloaded_models.dart';
 
@@ -19,31 +20,27 @@ class ModelCatalog {
   Map<String,dynamic> _encode(ModelInfo m)=>{'path':m.path,'bytes':m.bytes,'format':m.format,'capabilities':m.capabilities,'engine':m.engine,'metadata':m.metadata};
   Future<List<ModelInfo>> cached()async{
     try{
-      final f=await _file();if(!await f.exists()||await f.length()>8*1024*1024)return [];
-      final data=jsonDecode(await f.readAsString()) as Map;
-      if(data['version']!=1||data['scope']!=_scope)return [];
+      final data=await RustCore.call({'op':'catalog.read','path':(await _file()).path,'scope':_scope}) as Map;
       _entries=Map<String,dynamic>.from(data['entries'] as Map);
       return _entries.values.map((e)=>_decode(e as Map)).toList();
     }catch(_){_entries={};return [];}
   }
   Stream<List<ModelInfo>> refresh()async*{
     final files=await (scan??()=>DownloadedModels().list(includeExternal:true))();
-    final result=<ModelInfo>[];final next=<String,dynamic>{};final seen=<String>{};
-    for(final f in files){
-      final String canonical;
-      try{canonical=await f.resolveSymbolicLinks();}on FileSystemException{continue;}
-      if(!seen.add(canonical))continue;
+    final candidates=await RustCore.call({'op':'catalog.probe','files':files.map((f)=>f.path).toList(),'entries':_entries}) as List;
+    final result=<ModelInfo>[];final next=<String,dynamic>{};
+    for(final raw in candidates){
+      final entry=raw as Map;
       try{
-        final stat=await f.stat();final prior=_entries[f.path] as Map?;
-        final stamp=stat.modified.microsecondsSinceEpoch;
-        final info=prior!=null&&prior['mtime']==stamp&&prior['bytes']==stat.size?_decode(prior):await (inspect??ModelInfo.inspect)(f);
-        result.add(info);next[f.path]={..._encode(info),'mtime':stamp};
+        final prior=entry['cached'] as Map?;
+        final info=prior!=null?_decode(prior):await (inspect??ModelInfo.inspect)(File(entry['source'] as String));
+        result.add(info);next[entry['key'] as String]={..._encode(info),'mtime':entry['mtime'],'sourceBytes':entry['sourceBytes']};
         yield List.unmodifiable(result);
-      }catch(_){/* A missing or unreadable model does not hide the others. */}
+      }catch(_){/* An unreadable model does not hide the others. */}
     }
     _entries=next;
-    try{final f=await _file();await f.parent.create(recursive:true);final tmp=File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode({'version':1,'scope':_scope,'entries':next}),flush:true);await tmp.rename(f.path);
+    try{await RustCore.call({'op':'catalog.save','path':(await _file()).path,
+      'catalog':{'version':1,'scope':_scope,'entries':next}});
     }catch(_){/* Cache failure never prevents using the library. */}
     yield List.unmodifiable(result);
   }

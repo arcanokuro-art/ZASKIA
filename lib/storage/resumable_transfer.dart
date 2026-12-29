@@ -1,83 +1,154 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
+import '../core/rust_core.dart';
 
-/// Range downloads only append a server-confirmed byte interval. No model is
-/// published until its length, optional digest and format have been checked.
+/// Presentation/callback facade. Rust owns HTTP/TLS, files, hashing and stop.
 class ResumableTransfer {
   ResumableTransfer({this.availableBytes = availableDiskBytes});
   final Future<int?> Function(String path) availableBytes;
-  static Future<int?> availableDiskBytes(String path) async {
-    if(!Platform.isLinux && !Platform.isAndroid)return null;
-    try {
-      final result=await Process.run('df',['-Pk',path]).timeout(const Duration(seconds:3));
-      if(result.exitCode!=0)return null;
-      final lines=(result.stdout as String).trim().split('\n');
-      final columns=lines.last.trim().split(RegExp(r'\s+'));
-      return columns.length>=4 ? int.tryParse(columns[3])==null?null:int.parse(columns[3])*1024 : null;
-    }catch(_){return null;}
-  }
-  HttpClient? _client;
+  static Future<int?> availableDiskBytes(String path) async =>
+      await RustCore.call({
+        'op': 'transfer.freeSpace',
+        'path': Directory(path).absolute.path
+      }) as int?;
+
+  Map<String,dynamic>? publicationReceipt;
   bool stopped = false;
-  void stop() { stopped = true; _client?.close(force: true); }
-  Future<void> fetch(Uri url, File partial, {int? expectedSize, String? sha,
-      bool gguf = false, void Function(int received, int? total)? progress}) async {
+  bool _running = false;
+  String? _id;
+
+  void stop() {
+    stopped = true;
+    final id = _id;
+    if (id != null) {
+      // This operation only signals an atomic flag/notification; it does no I/O.
+      try {
+        RustCore.callSync({'op': 'transfer.cancel', 'id': id});
+      } on CoreException catch (_) {}
+    }
+  }
+
+  Never _failure(String code, String path, [int? status]) {
+    if (code == 'transfer_cancelled')
+      throw const HttpException('Descarga detenida.');
+    if (code == 'transfer_http_status') throw HttpException('HTTP $status');
+    if (code == 'transfer_network' || code == 'transfer_timeout') {
+      throw const HttpException(
+          'No se pudo completar la conexión de descarga.');
+    }
+    if (code == 'transfer_io' ||
+        code == 'transfer_conflict' ||
+        code == 'transfer_no_space') {
+      throw FileSystemException(
+          code == 'transfer_no_space'
+              ? 'Espacio insuficiente para completar la descarga.'
+              : code == 'transfer_conflict'
+                  ? 'El archivo parcial cambió durante la descarga.'
+                  : 'No se pudo leer o escribir el archivo.',
+          path);
+    }
+    if (code == 'transfer_busy' || code == 'transfer_limit') {
+      throw StateError(
+          'La descarga ya está activa o se alcanzó el límite de transferencias.');
+    }
+    throw FormatException(switch (code) {
+      'transfer_invalid_sha' => 'El SHA-256 del catálogo no es válido.',
+      'transfer_invalid_size' => 'El tamaño de descarga no es válido.',
+      'transfer_invalid_url' => 'La dirección de descarga no es válida.',
+      'transfer_encoding' =>
+        'El servidor devolvió contenido comprimido incompatible.',
+      'transfer_size_mismatch' => 'El tamaño no coincide con el catálogo.',
+      'transfer_invalid_range' => 'El servidor devolvió un rango incompatible.',
+      'transfer_hash_mismatch' => 'SHA-256 incorrecto. Reintenta la descarga.',
+      'transfer_not_gguf' => 'El archivo no es GGUF.',
+      'transfer_exceeded' => 'Tamaño excedido.',
+      'transfer_incomplete' => 'Descarga incompleta.',
+      _ => 'No se pudo completar la descarga: $code',
+    });
+  }
+
+  void _checkStopped() {
+    if (stopped) throw const HttpException('Descarga detenida.');
+  }
+
+  Future<void> _cancelAndDrain(String id) async {
+    RustCore.callSync({'op': 'transfer.cancel', 'id': id});
+    while (
+        (RustCore.callSync({'op': 'transfer.poll', 'id': id}) as Map)['done'] !=
+            true) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+  }
+
+  Future<void> fetch(Uri url, File partial,
+      {int? expectedSize,
+      String? sha,
+      bool gguf = false,
+      void Function(int received, int? total)? progress}) async {
+    if (_running) throw StateError('Ya hay una descarga en curso.');
+    _running = true;
+    publicationReceipt=null;
     stopped = false;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-    _client = client;
-    IOSink? sink;
+    final path = partial.absolute.path;
+    String? id;
     try {
-      await partial.parent.create(recursive: true);
-      var offset = await partial.exists() ? await partial.length() : 0;
-      if (expectedSize != null && offset > expectedSize) { await partial.delete(); offset = 0; }
-      if (expectedSize == null || offset != expectedSize) {
-        final request = await client.getUrl(url);
-        request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-        if (offset > 0) request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
-        final response = await request.close().timeout(const Duration(seconds: 45));
-        if (response.statusCode == 206) {
-          final range = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$').firstMatch(response.headers.value('content-range') ?? '');
-          if (range == null || int.parse(range[1]!) != offset ||
-              (expectedSize != null && int.parse(range[3]!) != expectedSize)) {
-            throw const FormatException('El servidor devolvió un rango incompatible.');
-          }
-          expectedSize ??= int.parse(range[3]!);
-        } else if (response.statusCode == 200) {
-          offset = 0; // Range ignored: restart, never append the whole response.
-          if (expectedSize != null && response.contentLength >= 0 && response.contentLength != expectedSize) {
-            throw const FormatException('El tamaño no coincide con el catálogo.');
-          }
-        } else {
-          throw HttpException('HTTP ${response.statusCode}');
-        }
-        final total = expectedSize ?? (response.contentLength < 0 ? null : offset + response.contentLength);
-        if(total!=null){final free=await availableBytes(partial.parent.path);if(free!=null&&free<total-offset+67108864)throw const FileSystemException('Espacio insuficiente para completar la descarga.');}
-        sink = partial.openWrite(mode: offset > 0 ? FileMode.append : FileMode.write);
-        var received = offset;
-        await for (final chunk in response.timeout(const Duration(minutes: 2))) {
-          if (stopped) throw const HttpException('Descarga detenida.');
-          sink.add(chunk); received += chunk.length;
-          if (total != null && received > total) throw const FormatException('Tamaño excedido.');
+      RustCore.callSync({
+        'op': 'transfer.validate',
+        'expectedSize': expectedSize,
+        'sha': sha
+      });
+      final free = await availableBytes(partial.parent.path);
+      _checkStopped();
+      final started = await RustCore.call({
+        'op': 'transfer.start',
+        'url': url.toString(),
+        'path': path,
+        'expectedSize': expectedSize,
+        'sha': sha,
+        'gguf': gguf,
+        'freeBytes': free
+      }) as Map;
+      id = started['id'] as String;
+      _id = id;
+      if (stopped) await _cancelAndDrain(id);
+      int? previous, previousTotal;
+      while (true) {
+        // poll only copies bounded progress metadata; no file/network I/O.
+        final snapshot =
+            RustCore.callSync({'op': 'transfer.poll', 'id': id}) as Map;
+        final received = snapshot['received'] as int;
+        final total = snapshot['total'] as int?;
+        if (!stopped && (previous != received || previousTotal != total)) {
           progress?.call(received, total);
+          previous = received;
+          previousTotal = total;
         }
-        await sink.close(); sink = null;
-        if (total != null && received != total) throw const FormatException('Descarga incompleta.');
-      }
-      if (stopped) throw const HttpException('Descarga detenida.');
-      if (sha != null && RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha)) {
-        final digest = await sha256.bind(partial.openRead()).first;
-        if (digest.toString() != sha.toLowerCase()) {
-          await partial.delete();
-          throw const FormatException('SHA-256 incorrecto. Reintenta la descarga.');
+        if (snapshot['done'] == true) {
+          _checkStopped();
+          if (snapshot['phase'] != 'completed') {
+            _failure(snapshot['error'] as String? ?? 'transfer_failed', path,
+                snapshot['httpStatus'] as int?);
+          }
+          publicationReceipt=Map<String,dynamic>.from(snapshot['fileStamp'] as Map);
+          return;
         }
+        await Future<void>.delayed(const Duration(milliseconds: 75));
       }
-      if (gguf) {
-        final file = await partial.open();
-        try { if (String.fromCharCodes(await file.read(4)) != 'GGUF') {
-          await file.close(); await partial.delete();
-          throw const FormatException('El archivo no es GGUF.');
-        }} finally { try { await file.close(); } catch (_) {} }
+    } on CoreException catch (error) {
+      _failure(error.code, path);
+    } finally {
+      if (id != null) {
+        try {
+          // A throwing progress callback or platform error still relinquishes
+          // the native writer before the caller can retry the same file.
+          final snapshot =
+              RustCore.callSync({'op': 'transfer.poll', 'id': id}) as Map;
+          if (snapshot['done'] != true) await _cancelAndDrain(id);
+          RustCore.callSync({'op': 'transfer.release', 'id': id});
+        } on CoreException catch (_) {}
       }
-    } finally { try { await sink?.close(); } finally { client.close(force: true); _client = null; } }
+      _id = null;
+      _running = false;
+    }
   }
 }

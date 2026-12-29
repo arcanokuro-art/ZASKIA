@@ -45,7 +45,7 @@ void main(){
       await File('${b.path}/second.gguf').writeAsString('GGUF');
       await AppSettings.instance.update({'modelFolder':b.path,'modelFolders':[a.path,b.path]});
       final files=await DownloadedModels().list();
-      expect(files.map((f)=>f.path),containsAll(['${a.path}/first.gguf','${b.path}/second.gguf']));
+      expect(files.map((f)=>f.path),containsAll([await File('${a.path}/first.gguf').resolveSymbolicLinks(),await File('${b.path}/second.gguf').resolveSymbolicLinks()]));
       final partial=File('${b.path}/imports/model-test/model.gguf.part');
       await partial.parent.create(recursive:true);await partial.writeAsString('partial');
       final unrelated=await File('${b.path}/unrelated.part').writeAsString('keep');

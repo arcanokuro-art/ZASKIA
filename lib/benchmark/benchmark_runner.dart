@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/rust_core.dart';
 import 'benchmark_result.dart';
 
 class BenchmarkCancelled implements Exception {}
@@ -17,40 +18,30 @@ class BenchmarkRunner {
     if(running)throw StateError('Benchmark busy');
     running=true;cancelled=false;_stop=stop;
     final watch=Stopwatch()..start();
-    double? first;
-    int? tokens;
-    double? reportedRate;
-    var finished=false,timedOut=false;
+    var timedOut=false;
+    Map<String,dynamic> state={};
     final deadline=Timer(timeout,(){timedOut=true;stop();});
-    // Keep at most the small test response, and do not persist it.
-    final response=StringBuffer();
     try {
+      state=Map<String,dynamic>.from(RustCore.callSync({'op':'benchmark.initial'}) as Map);
       await for(final event in generate().timeout(timeout)) {
         if(timedOut)throw TimeoutException('Benchmark deadline');
         if(cancelled)throw BenchmarkCancelled();
-        final content=event['message']?['content'] as String? ?? '';
-        if(content.isNotEmpty) {
-          first??=watch.elapsedMicroseconds/1000000;
-          response.write(content);
-          if(response.length>262144)throw StateError('Benchmark output limit');
-        }
-        if(event['eval_count'] is int && (event['eval_count'] as int)>0)tokens=event['eval_count'] as int;
-        final duration=event['eval_duration'];
-        if(tokens!=null && duration is num && duration>0)reportedRate=tokens*1000000000/duration;
-        if(event['done']==true)finished=true;
+        state=Map<String,dynamic>.from(RustCore.callSync({'op':'benchmark.observe',
+          'state':state,'event':event,'elapsedMicros':watch.elapsedMicroseconds}) as Map);
       }
       if(timedOut)throw TimeoutException('Benchmark deadline');
       if(cancelled)throw BenchmarkCancelled();
       watch.stop();
-      if(!finished || (response.isEmpty && tokens==null))throw StateError('Incomplete benchmark');
-      final total=(watch.elapsedMicroseconds==0?1:watch.elapsedMicroseconds)/1000000;
-      final count=response.toString().runes.length;
-      return BenchmarkResult({...metadata,'schema':1,'id':'${DateTime.now().microsecondsSinceEpoch}',
-        'createdAt':DateTime.now().toUtc().toIso8601String(),'protocol':protocol,
-        'requestedMaxTokens':128,'temperature':0.0,'generatedCharacters':count,
-        'totalSeconds':total,'firstTextSeconds':first,'charactersPerSecond':count/total,
-        'completionTokens':tokens,'endToEndTokensPerSecond':tokens==null?null:tokens/total,
-        'backendTokensPerSecond':reportedRate});
+      return BenchmarkResult(Map<String,dynamic>.from(RustCore.callSync({
+        'op':'benchmark.finish','state':state,'metadata':metadata,
+        'elapsedMicros':watch.elapsedMicroseconds,'id':'${DateTime.now().microsecondsSinceEpoch}',
+        'createdAt':DateTime.now().toUtc().toIso8601String()}) as Map));
+    } on CoreException catch(error) {
+      stop();throw StateError(switch(error.code){
+        'benchmark_output_limit'=>'La salida de la prueba supera el límite.',
+        'benchmark_incomplete'=>'La prueba de rendimiento quedó incompleta.',
+        _=>'No se pudo completar la prueba de rendimiento.',
+      });
     }catch(_) {stop();rethrow;}
     finally{deadline.cancel();watch.stop();running=false;_stop=null;}
   }

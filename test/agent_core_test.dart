@@ -11,6 +11,16 @@ import 'package:zaskia/tools/tool_registry.dart';
 import 'package:zaskia/tools/workspace_tools.dart';
 
 void main(){
+  test('shared budget charges natively and rejects refunds and overflow',(){
+    final budget=AgentBudget(10);
+    budget.charge(4);expect(budget.used,4);expect(budget.remaining,6);
+    expect(()=>budget.charge(-1),throwsStateError);expect(budget.used,4);
+    expect(()=>budget.charge(7),throwsStateError);expect(budget.used,11);
+    expect(budget.remaining,-1);
+    final huge=AgentBudget(0x7fffffffffffffff)..used=0x7fffffffffffffff;
+    expect(()=>huge.charge(1),throwsStateError);
+    expect(huge.used,0x7fffffffffffffff);
+  });
   test('strict structured decisions never execute raw commands or extra fields',(){
     expect(()=>AgentDecision.parse('rm -rf /'),throwsFormatException);
     expect(()=>AgentDecision.parse('{"type":"tool","tool":"files.read","arguments":{},"reason":"x","root":"/"}'),throwsFormatException);
@@ -148,6 +158,39 @@ void main(){
     expect(input({}).containsKey('expectedSha256'),false);
     expect((input({'observed-digest'})['expectedSha256'] as Map)['enum'],['observed-digest']);
 
+  });
+  test('native controller output failure releases the runner for a fresh task',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-controller');
+    addTearDown(()=>root.delete(recursive:true));
+    final runtime=ScriptRuntime(['x'*32769,'{"type":"final","answer":"Hola"}']);
+    final store=TaskStore(root);
+    final runner=AgentRunner(inference:InferenceBroker(runtime),tools:ToolRegistry(),store:store,approve:(_,a)async=>false);
+    final first=AgentTask(id:store.newId(),project:'p',goal:'Saluda',workspace:root.path);
+    await runner.run(first);
+    expect(first.status,'error');expect(runner.running,false);
+    expect(first.events.singleWhere((e)=>e['type']=='error')['code'],'agent-output-limit');
+    final second=AgentTask(id:store.newId(),project:'p',goal:'Saluda',workspace:root.path);
+    await runner.run(second);expect(second.status,'answer_only');expect(second.answer,'Hola');
+    expect(runtime.active,0);
+  });
+  test('native controller never retries a denied action through another tool',()async{
+    final root=await Directory.systemTemp.createTemp('zaskia-denied');
+    addTearDown(()=>root.delete(recursive:true));
+    final tools=ToolRegistry();WorkspaceTools(await WorkspaceAccess.open(root),Directory('${root.path}/backups')).register(tools);
+    final runtime=ScriptRuntime([
+      '{"type":"tool","tool":"files.write","arguments":{"path":"forbidden.txt","content":"Hi"},"reason":"Save"}',
+      '{"type":"final","answer":"Invented success"}',
+    ]);
+    final store=TaskStore(Directory('${root.path}/tasks'));
+    final task=AgentTask(id:store.newId(),project:'p',goal:'Save a file',workspace:root.path);
+    var approved=0;
+    await AgentRunner(inference:InferenceBroker(runtime),tools:tools,store:store,contextSize:4096,
+      approve:(_,a)async{approved++;return false;}).run(task);
+    expect(task.status,'denied');expect(approved,1);expect(runtime.requests.length,1);
+    expect(await File('${root.path}/forbidden.txt').exists(),false);
+    expect(task.events.where((e)=>e['type']=='tool_start').length,1);
+    expect(task.events.where((e)=>e['type']=='final'),isEmpty);
+    expect((await store.list('p')).single.status,'denied');
   });
   test('interrupted tasks recover as interrupted, never replaying effects',()async{
     final root=await Directory.systemTemp.createTemp('zaskia-recover');addTearDown(()=>root.delete(recursive:true));

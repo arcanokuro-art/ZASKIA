@@ -1,3 +1,4 @@
+import '../runtime/local_engines_screen.dart';
 import '../widgets/form_label.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -59,10 +60,7 @@ class _EnginesScreenState extends State<EnginesScreen> {
         for(final entry in {'checkpoints':'Checkpoint','diffusion_models':'Modelo de difusión','text_encoders':'Codificador de texto','vae':'VAE','loras':'LoRA','audio_encoders':'Codificador de audio'}.entries)
           SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,entry.key),child:Text(S.t(entry.value)))]));
       if(selected==null)return;
-      final ext=path.split('.').last.toLowerCase();if(!['safetensors','gguf','pt','pth','bin','onnx'].contains(ext))throw const FormatException('Elige un archivo de pesos compatible.');
-      final root=await manager.root();final target=await Directory('${root.path}/${k.name}/models/models/$selected').create(recursive:true);
-      final file=File('${target.path}/${File(path).uri.pathSegments.last}');if(await file.exists())throw StateError('Ya existe un componente con ese nombre.');
-      final partial=File('${file.path}.part');try{await File(path).copy(partial.path);await partial.rename(file.path);}catch(_){if(await partial.exists())await partial.delete();rethrow;}
+      await manager.importComponent(k,selected,path);
     });
   }
   Widget _endpoint(String label,TextEditingController c,String kind)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -75,6 +73,7 @@ class _EnginesScreenState extends State<EnginesScreen> {
     if(manager.canManage)Text(S.t('Requisitos para instalar: git, python3-venv, zstd y conexión a Internet. ComfyUI administrado utiliza CPU.')),
     if(_working||manager.busy)const LinearProgressIndicator(),
     if(_status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:SelectableText(S.t(_status))),if(manager.status.isNotEmpty)Text(S.t(manager.status)),
+    ListTile(leading:const Icon(Icons.dns_outlined),title:Text(S.t('Motores locales de texto')),subtitle:const Text('EXL2 · EXL3 · MLX · AWQ · GPTQ'),trailing:const Icon(Icons.chevron_right),onTap:_working?null:()=>Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>LocalEnginesScreen(runtime:widget.runtime)))),
     const SizedBox(height:20),
     for(final k in EngineKind.values)Card(margin:const EdgeInsets.only(bottom:20),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Text(k==EngineKind.ollama?'Ollama':'ComfyUI',style:Theme.of(context).textTheme.titleLarge),

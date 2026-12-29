@@ -10,7 +10,7 @@
 int main(int argc, char **argv) {
     (void)argc;
     pid_t parent = getppid();
-    if (parent == 1 || prctl(PR_SET_PDEATHSIG, SIGTERM) == -1 || getppid() != parent) return 1;
+    if (parent == 1 || prctl(PR_SET_PDEATHSIG, SIGKILL) == -1 || getppid() != parent) return 1;
     char path[PATH_MAX];
     ssize_t n = readlink("/proc/self/exe", path, sizeof(path) - 1);
     if (n < 0) return 1;

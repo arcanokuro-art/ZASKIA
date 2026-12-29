@@ -18,16 +18,23 @@ void main(){
     var selected=false;
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:HomePanel(ready:false,modelName:'',onChooseAi:(){},onConverse:(){selected=true;},onMedia:(_){}))));
     expect(find.text('Prepara tu primera conversación'),findsOneWidget);
-    expect(find.text('Preparación adicional'),findsNWidgets(4));
+    expect(find.byTooltip('Preparación adicional'),findsNWidgets(4));
     await tester.tap(find.text('Elegir una IA'));expect(selected,true);
     expect(find.text('Gestor de motores'),findsNothing);
   });
-  testWidgets('sidebar has four primary destinations and keeps chat history separate',(tester)async{
-    final opened=<String>[];
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:ChatNavigation(onNewChat:(){},onOpenPage:opened.add,projects:const [],activeId:null,onSelect:(_){},onAction:(_,a){}))));
-    for(final title in ['Inicio','Mis IA','Descargas','Ajustes'])expect(find.text(title),findsOneWidget);
-    for(final title in ['Gestor de motores','Configuración de ejecución','Estudio multimedia','Guía de inicio'])expect(find.text(title),findsNothing);
-    await tester.tap(find.text('Mis IA'));expect(opened,['Mis IA']);
+  testWidgets('rail keeps destinations separate from the conversation browser', (tester) async {
+    final opened = <String>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SizedBox(width: 320,
+      child: ChatNavigation(onNewChat: () {}, onOpenPage: opened.add,
+        projects: const [], activeId: null, onSelect: (_) {}, onAction: (_, a) {})))));
+    for (final title in ['Inicio', 'Modo Agente', 'Mis IA', 'Estudio multimedia', 'Asistentes', 'Descargas', 'Ajustes']) {
+      expect(find.byTooltip(title), findsOneWidget);
+    }
+    expect(find.text('Conversaciones'), findsOneWidget);
+    expect(find.text('Más opciones'), findsNothing);
+    await tester.tap(find.byTooltip('Modo Agente'));
+    expect(opened, ['Modo Agente']);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('media entry explains prerequisites instead of claiming readiness',(tester)async{
     await tester.pumpWidget(const MaterialApp(home:MediaEntryScreen(kind:'music')));

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/rust_core.dart';
 import 'package:flutter/material.dart';
 import '../localization/strings.dart';
 import '../storage/download_manager.dart';
@@ -8,9 +9,9 @@ import 'model_runtime.dart';
 Future<bool> deleteLocalModel(BuildContext context, ModelRuntime runtime, File file, {DownloadManager? downloads}) async {
   if (runtime.isBusy) throw StateError('Espera a que termine la respuesta.');
   final manager = downloads ?? DownloadManager.instance;
-  final path = await file.resolveSymbolicLinks();
-  final target = File(path);
-  final bytes = await target.length();
+  final inspected=await RustCore.call({'op':'modelStorage.inspect','path':file.absolute.path}) as Map;
+  final path=inspected['path'] as String;
+  final bytes=(inspected['bytes'] as num).toInt();
   if (!context.mounted) return false;
   final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
     title: Text(S.t('¿Eliminar esta IA del equipo?')),
@@ -26,23 +27,18 @@ Future<bool> deleteLocalModel(BuildContext context, ModelRuntime runtime, File f
   if (accepted != true) return false;
   if (runtime.isBusy) throw StateError('Espera a que termine la respuesta.');
   await manager.initialize();
-  final matching = <ModelDownload>[];
-  for (final task in manager.tasks) {
-    if (task.destination.isEmpty) continue;
-    String destination;
-    try { destination = await File(task.destination).resolveSymbolicLinks(); }
-    on FileSystemException { destination = File(task.destination).absolute.path; }
-    if (destination != path) continue;
-    if (!task.finished || task.running) throw StateError('Descarga activa');
-    matching.add(task);
+  final snapshot=manager.tasks.toList();
+  late Map plan;
+  try {
+    plan=await RustCore.call({'op':'modelStorage.deletePlan','path':path,
+      'rows':snapshot.map((task)=>task.state).toList(),'selected':runtime.localPath}) as Map;
+  } on CoreException catch(error) {
+    if(error.code=='model_download_active')throw StateError('Descarga activa');
+    rethrow;
   }
-  if (runtime.localPath.isNotEmpty) {
-    String selected;
-    try { selected = await File(runtime.localPath).resolveSymbolicLinks(); }
-    on FileSystemException { selected = File(runtime.localPath).absolute.path; }
-    if (selected == path) await runtime.unloadLocal();
-  }
-  await target.delete();
+  final matching=(plan['matching'] as List).cast<int>().map((index)=>snapshot[index]).toList();
+  if(plan['unload']==true)await runtime.unloadLocal();
+  await RustCore.call({'op':'modelStorage.delete','path':path,'receipt':inspected['receipt']});
   for (final task in matching) {
     await manager.remove(task);
   }

@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../settings/app_settings.dart';
+import '../assistants/assistant_store.dart';
 import '../workspace/project_store.dart';
 import '../diagnostics/diagnostic_log.dart';
+import 'agent_archive.dart';
+import '../core/rust_core.dart';
 
 class BackupService {
   static const limit = 64 * 1024 * 1024;
@@ -21,119 +23,74 @@ class BackupService {
   }
   static Future<void> scheduled() async {
     final s = AppSettings.instance;
-    final hours = s.get<int>('backupHours');
-    final folder = s.get<String>('backupFolder');
-    if (_working || hours == 0 || folder.isEmpty || DateTime.now().millisecondsSinceEpoch-s.get<int>('lastBackup')<hours*3600000) return;
+    final plan=RustCore.callSync({'op':'backupService.schedule','settings':s.snapshot,
+      'now':DateTime.now().millisecondsSinceEpoch,'working':_working}) as Map;
+    if(plan['due']!=true)return;
     try {
-      final path = '$folder/ZASKIA-${DateTime.now().millisecondsSinceEpoch}.zaskia';
+      final path=plan['path'] as String;
       await export(path);
       await s.set('lastBackup',DateTime.now().millisecondsSinceEpoch);
     } catch (e) { await DiagnosticLog.record('scheduled-backup',e); }
   }
-  static Future<void> export(String path, {ProjectStore? projectStore}) async {
-    if (_working) throw StateError('Hay un respaldo en curso.');
-    _working = true;
-    try {
-      final projects = await (projectStore ?? ProjectStore()).list();
-      final attachments = <String,String>{};
-      var bytes = 0;
-      for (final p in projects) {
-        final data = p.data;
-        final lists = <List>[data['attachments'] as List? ?? [],data['references'] as List? ?? [],
-          for (final m in data['messages'] as List? ?? []) (m as Map)['attachments'] as List? ?? [],
-          for (final b in data['branches'] as List? ?? [])
-            for(final m in (b as Map)['messages'] as List? ?? []) (m as Map)['attachments'] as List? ?? []];
-        for (final list in lists) {
-          for (final item in list) {
-            final original = (item as Map)['path'] as String?;
-            if (original == null || attachments.containsKey(original)) continue;
-            final file = File(original);
-            if (!await file.exists()) continue;
-            bytes += await file.length();
-            if (bytes>limit~/2) throw StateError('El respaldo supera el límite de 32 MB de adjuntos.');
-            attachments[original] = base64Encode(await file.readAsBytes());
-          }
-        }
-      }
-      final encoded = utf8.encode(jsonEncode({'format':'ZASKIA-1','settings':AppSettings.instance.snapshot,
-        'projects':[for(final p in projects) {'name':p.name,'data':p.data,'options':p.options}], 'files':attachments}));
-      if (encoded.length>limit) throw StateError('El respaldo supera 64 MB.');
-      final target = File(path);
-      final tmp = File('$path.tmp');
-      await tmp.writeAsBytes(gzip.encode(encoded),flush:true);
-      await tmp.rename(target.path);
-    } finally { _working = false; }
+  static Never _failure(CoreException error,{bool exporting=false}) {
+    final code=error.code;
+    if(code=='backup-working')throw StateError('Hay un respaldo en curso.');
+    if(code=='backup-rollback-failed')throw StateError('No se pudo revertir completamente el respaldo.');
+    if(code=='backup-unreadable-projects')throw const FormatException('Hay conversaciones que no se pudieron leer; el respaldo se conserva sin cambios.');
+    if(exporting)throw StateError(switch(code){
+      'backup-attachment-limit'=>'El respaldo supera el límite de 32 MB de adjuntos.',
+      'backup-size-limit'=>'El respaldo supera 64 MB.',
+      'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+      _=>'No se pudo crear el respaldo; se conservó el archivo anterior.',
+    });
+    throw FormatException(switch(code){
+      'backup-format'=>'Formato de respaldo desconocido.',
+      'backup-size-limit'=>'Respaldo demasiado grande.',
+      'backup-file-count'=>'El respaldo supera el límite de 20 000 referencias o archivos.',
+      _=>'No se pudo restaurar el respaldo: $code',
+    });
   }
-  static Future<int> restore(String path, {bool settings = false, ProjectStore? projectStore, Directory? temporaryDirectory}) async {
-    if (_working) throw StateError('Hay un respaldo en curso.');
-    _working = true;
-    final created = <String>[];
-    final store = projectStore ?? ProjectStore();
-    Directory? scratch;
+  static Future<void> export(String path,{ProjectStore? projectStore,AssistantStore? assistantStore,Directory? agentDirectory}) async {
+    if(_working)throw StateError('Hay un respaldo en curso.');
+    _working=true;
     try {
-      final source = File(path);
-      if (await source.length()>limit) throw const FormatException('Respaldo demasiado grande.');
-      final bytes = <int>[];
-      await for (final chunk in gzip.decoder.bind(source.openRead())) {
-        if (bytes.length+chunk.length>limit) throw const FormatException('Respaldo demasiado grande.');
-        bytes.addAll(chunk);
-      }
-      final payload = jsonDecode(utf8.decode(bytes)) as Map<String,dynamic>;
-      if (payload['format']!='ZASKIA-1') throw const FormatException('Formato de respaldo desconocido.');
-      final projects = (payload['projects'] as List).cast<Map<String,dynamic>>();
-      if (projects.length>1000) throw const FormatException('Demasiadas conversaciones.');
-      final files = (payload['files'] as Map<String,dynamic>).map((k,v)=>MapEntry(k,base64Decode(v as String)));
-      scratch = await (temporaryDirectory ?? await getTemporaryDirectory()).createTemp('zaskia-restore-');
-      for (final entry in projects) {
-        if(entry['name'] is! String || entry['data'] is! Map)throw const FormatException('Invalid conversation');
-        final p = await store.create(entry['name'] as String);
-        created.add(p.id);
-        final paths = <String,String>{};
-        final data = Map<String,dynamic>.from(entry['data'] as Map);
-        Future<List<dynamic>> restoreItems(dynamic value) async {
-          final list = <dynamic>[];
-          for(final raw in value as List? ?? []) {
-            final item = Map<String,dynamic>.from(raw as Map);
-            if(item['name'] is! String || item['path'] is! String || item['image'] is! bool)throw const FormatException('Invalid attachment');
-            final old = item['path'] as String;
-            final content = files[old];
-            if(content==null) continue;
-            if(!paths.containsKey(old)) {
-              final f = File('${scratch!.path}/content');
-              await f.writeAsBytes(content);
-              paths[old] = await store.copyAttachment(p.id,f.path);
+      await (projectStore??ProjectStore()).withNativeStorage((projectsRoot) async {
+        await (assistantStore??AssistantStore()).withNativeStorage((assistantsPath) async {
+          await RustCore.call({'op':'backupService.export','path':path,
+            'projectsRoot':projectsRoot,'assistantsPath':assistantsPath,
+            'agentRoot':(await AgentArchive.directory(agentDirectory)).path,
+            'currentSettings':AppSettings.instance.snapshot});
+        });
+      });
+    } on CoreException catch(error){_failure(error,exporting:true);}
+    finally{_working=false;}
+  }
+  static Future<int> restore(String path,{bool settings=false,bool assistants=false,bool agent=false,
+    Directory? agentDirectory,ProjectStore? projectStore,AssistantStore? assistantStore,Directory? temporaryDirectory}) async {
+    if(_working)throw StateError('Hay un respaldo en curso.');
+    _working=true;
+    try {
+      final temporary=(temporaryDirectory??await getTemporaryDirectory()).path;
+      final agentRoot=agent?(await AgentArchive.directory(agentDirectory)).path:null;
+      return await (projectStore??ProjectStore()).withNativeStorage((projectsRoot) async {
+        Future<int> perform(String? assistantsPath) async {
+          Future<int> native(String? settingsPath,Map<String,dynamic> snapshot,int? generation) async {
+            final result=await RustCore.call({'op':'backupService.restore','path':path,
+              'projectsRoot':projectsRoot,'temporaryRoot':temporary,'agentRoot':agentRoot,
+              'assistantsPath':assistantsPath,'settingsPath':settingsPath,
+              'settings':settings,'assistants':assistants,'agent':agent,'currentSettings':snapshot}) as Map;
+            if(result['settings'] is Map && generation!=null) {
+              AppSettings.instance.adoptRestored(Map<String,dynamic>.from(result['settings'] as Map),generation);
             }
-            item['path']=paths[old]; list.add(item);
+            return (result['created'] as num).toInt();
           }
-          return list;
+          if(settings)return AppSettings.instance.withNativeStorage(native);
+          return native(null,AppSettings.instance.snapshot,null);
         }
-        data['attachments']=await restoreItems(data['attachments']);
-        data['references']=await restoreItems(data['references']);
-        for(final message in data['messages'] as List? ?? []) {
-          (message as Map)['attachments']=await restoreItems(message['attachments']);
-        }
-        for(final branch in data['branches'] as List? ?? []) {
-          for(final message in (branch as Map)['messages'] as List? ?? []) {
-            (message as Map)['attachments']=await restoreItems(message['attachments']);
-          }
-        }
-        await store.save(Project(p.id,p.name,DateTime.now().millisecondsSinceEpoch,data,
-          options:{for(final o in Map<String,dynamic>.from(entry['options'] as Map? ?? {}).entries)
-            if((['pinned','archived','locked'].contains(o.key)&&o.value is bool)||(o.key=='folder'&&o.value is String))o.key:o.value}));
-      }
-      if(settings) {
-        final saved = AppSettings.validate(Map<String,dynamic>.from(payload['settings'] as Map));
-        // Device paths and schedules must be explicitly chosen on the destination.
-        for(final key in ['modelFolder','modelFolders','backupFolder','backupHours','lastProject','lastBackup']) { saved.remove(key); }
-        await AppSettings.instance.update(saved);
-      }
-      return created.length;
-    } catch (_) {
-      for(final id in created) { await store.remove(id); }
-      rethrow;
-    } finally {
-      if(scratch!=null) await scratch.delete(recursive:true);
-      _working=false;
-    }
+        if(assistants)return (assistantStore??AssistantStore()).withNativeStorage(perform);
+        return perform(null);
+      });
+    } on CoreException catch(error){_failure(error);}
+    finally{_working=false;}
   }
 }

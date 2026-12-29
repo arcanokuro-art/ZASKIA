@@ -1,7 +1,6 @@
 import '../localization/strings.dart';
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+import '../media/engine_http.dart';
 
 import 'package:flutter/material.dart';
 import '../storage/download_manager.dart';
@@ -15,7 +14,7 @@ class HuggingFaceScreen extends StatefulWidget {
 
 class _HuggingFaceScreenState extends State<HuggingFaceScreen> {
   final _search = TextEditingController();
-  final _client = HttpClient()..connectionTimeout = Duration(seconds: 15);
+  final _client = EngineHttp('https://huggingface.co');
   List<Map<String, dynamic>> _results = [];
   bool _busy = false;
   String _status = 'Busca repositorios públicos por nombre.';
@@ -23,7 +22,7 @@ class _HuggingFaceScreenState extends State<HuggingFaceScreen> {
 
   @override
   void dispose() {
-    _client.close(force: true);
+    _client.close();
 
     _search.dispose();
     super.dispose();
@@ -31,11 +30,7 @@ class _HuggingFaceScreenState extends State<HuggingFaceScreen> {
 
   Future<dynamic> _json(Uri uri) async {
     if (!AppSettings.instance.get<bool>('allowNetwork')) throw StateError('Acceso a red desactivado.');
-    final request = await _client.getUrl(uri);
-    final response = await request.close().timeout(Duration(seconds: 30));
-    if (response.statusCode != 200) throw HttpException('Respuesta ${response.statusCode}');
-    return jsonDecode(await response.transform(utf8.decoder).join()
-      .timeout(Duration(seconds: 30)));
+    return _client.json('GET',uri.path,query:uri.queryParameters);
   }
 
   Future<void> _find() async {

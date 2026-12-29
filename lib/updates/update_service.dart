@@ -1,35 +1,21 @@
-import 'dart:convert';
 import 'dart:io';
+import '../core/rust_core.dart';
+import '../hardware/hardware_snapshot.dart';
 import '../settings/app_settings.dart';
 
 class UpdateService {
-  static const version = '0.20.1';
-  static const releases = 'https://github.com/arcanokuro-art/ZASKIA/releases';
+  static const version='0.48.2';
+  static const releases='https://github.com/arcanokuro-art/ZASKIA/releases';
   static Future<Map<String,dynamic>?> check() async {
-    if(!AppSettings.instance.get<bool>('allowNetwork')) throw StateError('Acceso a red desactivado.');
-    final client=HttpClient()..connectionTimeout=const Duration(seconds:10);
     try {
-      final request=await client.getUrl(Uri.https('api.github.com','/repos/arcanokuro-art/ZASKIA/releases',{'per_page':'20'}));
-      request.headers.set(HttpHeaders.userAgentHeader,'ZASKIA/$version');
-      final response=await request.close().timeout(const Duration(seconds:30));
-      if(response.statusCode!=200) throw HttpException('GitHub ${response.statusCode}');
-      final entries=jsonDecode(await utf8.decoder.bind(response).join().timeout(const Duration(seconds:30))) as List;
-      final suffix=Platform.isLinux?'-linux-amd64.deb':'.apk';
-      for(final raw in entries) {
-        final release=raw as Map<String,dynamic>;
-        if(release['draft']==true) continue;
-        final tag=(release['tag_name'] as String).replaceFirst(RegExp(r'^v'),'');
-        if(!newer(tag,version)) continue;
-        final asset=(release['assets'] as List).cast<Map<String,dynamic>>().where((a)=>(a['name'] as String).endsWith(suffix)).firstOrNull;
-        if(asset!=null) return {'version':tag,'url':asset['browser_download_url']};
-      }
-      return null;
-    } finally {client.close(force:true);}
+      final value=await RustCore.call({'op':'updates.check','version':version,
+        'system':Platform.operatingSystem,'architecture':(await HardwareProbe.read()).architecture,
+        'allowNetwork':AppSettings.instance.get<bool>('allowNetwork')});
+      return value==null?null:Map<String,dynamic>.from(value as Map);
+    } on CoreException catch(error) {
+      if(error.code=='network_disabled')throw StateError('Acceso a red desactivado.');
+      throw const HttpException('No se pudieron consultar las actualizaciones.');
+    }
   }
-  static bool newer(String a,String b) {
-    if(!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(a)) return false;
-    final x=a.split('.').map(int.parse).toList(), y=b.split('.').map(int.parse).toList();
-    for(var i=0;i<3;i++) { if(x[i]!=y[i]) return x[i]>y[i]; }
-    return false;
-  }
+  static bool newer(String a,String b)=>RustCore.callSync({'op':'updates.newer','a':a,'b':b}) as bool;
 }

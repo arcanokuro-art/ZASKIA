@@ -9,12 +9,12 @@ class BrandWordmark extends StatelessWidget {
   const BrandWordmark({super.key,this.width=116});
   final double width;
   @override Widget build(BuildContext context) {
-    final dark=Theme.of(context).brightness==Brightness.dark;
-    return Semantics(label:'ZASKIA',image:true,child:Container(
+    return Semantics(label:'ZASKIA',image:true,child:SizedBox(
       width:width,
-      padding:dark?const EdgeInsets.symmetric(horizontal:6,vertical:3):EdgeInsets.zero,
-      decoration:BoxDecoration(color:dark?Brand.white:null,borderRadius:BorderRadius.circular(5)),
-      child:Image.asset('assets/brand/wordmark.webp',fit:BoxFit.contain),
+      child:ColorFiltered(
+        colorFilter:ColorFilter.mode(Theme.of(context).colorScheme.onSurface,BlendMode.srcIn),
+        child:Image.asset('assets/brand/wordmark.webp',fit:BoxFit.contain),
+      ),
     ));
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,36 @@ void main() {
     await runtime.stream('/api/chat',{'options':{'num_predict':128,'temperature':0.0}}).toList();
     expect(settings.get<int>('maxTokens'),1024);expect(settings.get<double>('temperature'),0.7);
     expect(runtime.isBusy,false);expect(runtime.engineStatus['acceleration'],'unknown');
+  });
+
+  test('Ollama rejects a truncated chat even after receiving partial output',()async{
+    final server=await HttpServer.bind(InternetAddress.loopbackIPv4,0);
+    addTearDown(()=>server.close(force:true));
+    server.listen((request)async{
+      request.response.write('{"message":{"content":"partial"},"done":false}\n');
+      await request.response.close();
+    });
+    final runtime=ModelRuntime();runtime.configure('http://127.0.0.1:${server.port}');
+    await expectLater(runtime.stream('/api/chat',{'messages':[]}).toList(),
+      throwsA(predicate<Object>((error)=>error.toString().contains('ollama-interrupted'))));
+    expect(runtime.isBusy,false);
+  });
+  test('stopping Ollama during headers releases it for the next request',()async{
+    final server=await HttpServer.bind(InternetAddress.loopbackIPv4,0);
+    addTearDown(()=>server.close(force:true));
+    final entered=Completer<void>();var calls=0;
+    server.listen((request)async{
+      calls++;
+      if(calls==1){entered.complete();return;}
+      request.response.write('{"message":{"content":"Hola"},"done":true}\n');
+      await request.response.close();
+    });
+    final runtime=ModelRuntime();runtime.configure('http://127.0.0.1:${server.port}');
+    final first=runtime.stream('/api/chat',{'messages':[]}).toList();
+    await entered.future.timeout(const Duration(seconds:5));runtime.stop();
+    await first.timeout(const Duration(seconds:3));expect(runtime.isBusy,false);
+    final second=await runtime.stream('/api/chat',{'messages':[]}).toList();
+    expect(second.single['message']['content'],'Hola');expect(runtime.isBusy,false);
   });
 
 }

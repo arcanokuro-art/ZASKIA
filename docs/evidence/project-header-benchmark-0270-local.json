@@ -1,0 +1,21 @@
+{
+  "scope": "Native ABI on development Linux; not a UI, neural inference, physical 4GB or disk-cold benchmark.",
+  "applicationCodeCommit": "1c1185796b5b8b7629454d8164cd046431d4da2b",
+  "projects": 25,
+  "bodyBytesPerProject": 1048576,
+  "coldRecordReads": 25,
+  "warmRecordReads": 0,
+  "warmCacheHits": 25,
+  "coldHeaderCacheMs": 17.303,
+  "warmMedianMs": 0.24,
+  "warmSamplesMs": [
+    0.627,
+    0.836,
+    0.166,
+    0.24,
+    0.155,
+    0.292,
+    0.153
+  ],
+  "osPageCache": "Not cleared; files written before measurement."
+}

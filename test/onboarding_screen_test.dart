@@ -23,7 +23,7 @@ void main(){
       await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:100)));
       await tester.pump();
     }
-    expect(find.text('Prepara tu primera conversación'),findsOneWidget);
+    expect(find.text('Elegir una IA'),findsOneWidget);
     expect(find.text('Configurar después'),findsNothing);
     expect(find.text('¿En qué te ayudo?'),findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

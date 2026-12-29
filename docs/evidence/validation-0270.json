@@ -1,0 +1,236 @@
+{
+  "version": "0.27.0+42",
+  "applicationCodeCommit": "1c1185796b5b8b7629454d8164cd046431d4da2b",
+  "verifiedCommit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce",
+  "scope": "Curated report from completed CI logs and artifact metadata; original reports remain in the cited workflow artifacts.",
+  "matrix": [
+    {
+      "platform": "Android ARM64",
+      "run": 52041682230,
+      "job": 160911715997,
+      "result": "success",
+      "flutterTestsPassed": 114,
+      "abiFixturesPassed": 52,
+      "artifact": {
+        "id": 17948987916,
+        "name": "ZASKIA-APK",
+        "archiveSha256": "sha256:4879fb5a302bd6a9c8a7a7f8df7bcff8798e1dd50094490552f6fa86d3edb234",
+        "scope": "SHA-256 of the Actions ZIP archive"
+      }
+    },
+    {
+      "platform": "Debian amd64",
+      "run": 52041682240,
+      "job": 160911679835,
+      "result": "success",
+      "flutterTestsPassed": 114,
+      "abiFixturesPassed": 52,
+      "artifact": {
+        "id": 17948438589,
+        "name": "ZASKIA-Debian-amd64",
+        "archiveSha256": "sha256:80a822a334d85c5376333d24b469954b061cb5608a245571de2ac1c067891c63",
+        "scope": "SHA-256 of the Actions ZIP archive"
+      }
+    },
+    {
+      "platform": "Windows x64",
+      "run": 52041688163,
+      "job": 160911643546,
+      "result": "success",
+      "flutterTestsPassed": 114,
+      "abiFixturesPassed": 52,
+      "artifact": {
+        "id": 17949560463,
+        "name": "ZASKIA-Windows-x64",
+        "archiveSha256": "sha256:069116fa111ca06355e33b60d841655438052c3cb1ab648d1206382b1632b992",
+        "scope": "SHA-256 of the Actions ZIP archive"
+      }
+    },
+    {
+      "platform": "macOS Intel",
+      "run": 52041682246,
+      "attempt": 1,
+      "job": 160911744880,
+      "result": "success",
+      "flutterTestsPassed": 114,
+      "abiFixturesPassed": 52,
+      "artifact": {
+        "id": 17949862499,
+        "name": "ZASKIA-macos-x86_64",
+        "archiveSha256": "sha256:02e5359122ae886e1b7753861e2828c3f8d91d5cc955db5228b3f42d2fb1cce6",
+        "scope": "SHA-256 of the Actions ZIP archive"
+      }
+    },
+    {
+      "platform": "macOS Apple Silicon",
+      "run": 52041682246,
+      "attempt": 2,
+      "job": 160921367122,
+      "result": "success",
+      "flutterTestsPassed": 114,
+      "abiFixturesPassed": 52,
+      "artifact": {
+        "id": 17949928191,
+        "name": "ZASKIA-macos-arm64",
+        "archiveSha256": "sha256:0fc10e349252529c3218208e03ca268ed56b30b7d0b55b4b1580191dba737e7c",
+        "scope": "SHA-256 of the Actions ZIP archive"
+      }
+    }
+  ],
+  "macosRetry": {
+    "firstArmJob": 160911745212,
+    "firstResult": "cancelled before any steps",
+    "retriedJob": 160921367122,
+    "codeChanged": false
+  },
+  "genericNeuralSkip": "Fixture requires real weights/engine; generic Flutter suite omits it explicitly. Debian ran it separately and passed.",
+  "linuxAgent": {
+    "scope": "Summary extracted from the original agent-native-evidence report; full report remains in the linked CI artifact.",
+    "evidenceOrigin": {
+      "run": 52041682240,
+      "artifact": 17949101099,
+      "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+    },
+    "status": "completed",
+    "written": {
+      "path": "hello.txt",
+      "bytes": 11,
+      "verified": true,
+      "sha256": "250218f962e5a20f4ed4b7a1d82554f9f926a4f463a0d8d4cbcce9699ea2de6d"
+    },
+    "read": {
+      "path": "hello.txt",
+      "text": "Hola ZASKIA",
+      "sha256": "250218f962e5a20f4ed4b7a1d82554f9f926a4f463a0d8d4cbcce9699ea2de6d"
+    },
+    "sameModelStillLoaded": true,
+    "validation": {
+      "chatMs": 1734,
+      "agentMs": 6895,
+      "loadMs": 1302,
+      "firstTokenMs": 1579,
+      "totalMemoryBytes": 16765358080,
+      "logicalCores": 4
+    },
+    "limitation": "CI runner is not a physical 4GB device; this proves the fixture actions, not general reasoning quality or end-user latency."
+  },
+  "windowsPdf": {
+    "realPdf": true,
+    "transport": "Rust ABI / owned Rust worker",
+    "pages": 3,
+    "citationPage": 2,
+    "unicodeText": true,
+    "invalidRejected": true,
+    "oversizeRejected": true,
+    "compressedExpansionRejected": true,
+    "closedOwnerRejected": true,
+    "sourceUnchanged": true,
+    "configuredWorkerMemoryBytes": 268435456,
+    "workerSha256": "bbb88ecf2c37cd415fbe1654a78dbeec8dc808c060143d73a51b8411a6ca59db",
+    "platform": "win32",
+    "packagedBinaryRetested": true,
+    "sourceAndPackagedWorkerHashesMatch": true,
+    "evidenceOrigin": {
+      "run": 52041688163,
+      "job": 160911643546,
+      "artifact": 17948504254,
+      "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+    }
+  },
+  "windowsGguf": {
+    "backend": "llama.cpp",
+    "transport": "Rust ABI 1",
+    "format": "GGUF",
+    "realInference": true,
+    "outputCharacters": 68,
+    "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+    "backendCompletionTokens": 16,
+    "processCleanedUp": true,
+    "rustOwnedProcessInference": true,
+    "nativeOutputCharacters": 68,
+    "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+    "rustOwnedProcessCleanedUp": true,
+    "parentDeathCleanup": true,
+    "evidenceOrigin": {
+      "run": 52041688163,
+      "job": 160911643546,
+      "artifact": 17948504254,
+      "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+    }
+  },
+  "macosIntel": {
+    "gguf": {
+      "backend": "llama.cpp",
+      "transport": "Rust ABI 1",
+      "format": "GGUF",
+      "realInference": true,
+      "outputCharacters": 68,
+      "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+      "backendCompletionTokens": 16,
+      "processCleanedUp": true,
+      "rustOwnedProcessInference": true,
+      "nativeOutputCharacters": 68,
+      "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+      "rustOwnedProcessCleanedUp": true,
+      "parentDeathCleanup": true,
+      "macosEngineChildrenCleaned": true
+    },
+    "pdf": {
+      "decoder": "PDFKit",
+      "actualPdf": true,
+      "pages": 1,
+      "textFound": true,
+      "invalidRejected": true,
+      "oversizeRejected": true
+    },
+    "evidenceOrigin": {
+      "run": 52041682246,
+      "attempt": 1,
+      "job": 160911744880,
+      "artifact": 17949039539,
+      "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+    }
+  },
+  "macosArm": {
+    "gguf": {
+      "backend": "llama.cpp",
+      "transport": "Rust ABI 1",
+      "format": "GGUF",
+      "realInference": true,
+      "outputCharacters": 68,
+      "outputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+      "backendCompletionTokens": 16,
+      "processCleanedUp": true,
+      "rustOwnedProcessInference": true,
+      "nativeOutputCharacters": 68,
+      "nativeOutputSha256": "34b66536be5e91523061d5e32514ab54d94d192368ffd637fa0827e145db0f89",
+      "rustOwnedProcessCleanedUp": true,
+      "parentDeathCleanup": true,
+      "macosEngineChildrenCleaned": true
+    },
+    "pdf": {
+      "decoder": "PDFKit",
+      "actualPdf": true,
+      "pages": 1,
+      "textFound": true,
+      "invalidRejected": true,
+      "oversizeRejected": true
+    },
+    "evidenceOrigin": {
+      "run": 52041682246,
+      "attempt": 2,
+      "job": 160921367122,
+      "artifact": 17949854526,
+      "commit": "a70381ea6b8142fc70ffff8f556ba0e5c191b4ce"
+    }
+  },
+  "remaining": [
+    "Full agent orchestration/tools/permissions/MCP Rust migration",
+    "Download HTTP/resume/hash and some platform transports",
+    "Physical 4GB hardware and device UI validation",
+    "External formats/GPU/NPU real inference",
+    "Apple final signing/notarization and commercial review"
+  ],
+  "merged": false,
+  "commerciallyPublished": false
+}
