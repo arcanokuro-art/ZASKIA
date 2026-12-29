@@ -20,3 +20,8 @@ El directorio `rust-licenses/rust-toolchain` conserva también LICENSE-MIT, LICE
 ## Lector PDF Windows 0.26.0
 
 El ejecutable separado `zaskia-pdf.exe` incorpora lopdf 0.48.0 (MIT) y dependencias fijadas en `native/pdf_worker/Cargo.lock`. El paquete conserva los avisos originales y hashes del grafo compilado para Windows, incluidos los de compilación, en `pdf-rust-licenses/inventory.json`. No se activan las características opcionales de incrustación de fuentes. `alloc-stdlib` 0.2.4 declara BSD-3-Clause pero su archivo publicado omite el aviso: se aporta el LICENSE original de Dropbox de su revisión exacta, con procedencia y hash en `licenses/rust-overrides/manifest.json`. Rust 1.88 usa COPYRIGHT.html/COPYRIGHT-library.html y la carpeta licenses: se conservan completos. La biblioteca principal continúa en Rust 1.85.1; Android no incorpora este lector adicional.
+
+
+## Bibliotecas Visual C++ de Windows
+
+El paquete portable incorpora las DLL x64 redistribuibles del runtime Visual C++ procedentes del directorio Redist de Visual Studio del constructor. Son componentes de Microsoft, sujetos a sus términos, y no a la licencia de ZASKIA. El paquete incluye MICROSOFT-VISUAL-CPP-NOTICE.txt con sus versiones y avisos de copyright originales. La auditoría de CI registra nombres, tamaños y hashes en windows-runtime.json. Referencias: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files y https://visualstudio.microsoft.com/license-terms/.

@@ -1,4 +1,6 @@
-# ZASKIA 0.48.1
+# ZASKIA 0.48.2
+
+El ZIP de Windows incorpora el runtime redistribuible Visual C++ junto al ejecutable. CI comprueba arquitectura y dependencias para detectar DLL faltantes aunque estén instaladas en el constructor. [Validación 0.48.2](docs/VALIDATION_0482.md).
 
 El cierre por fallo de la aplicación termina también los auxiliares del grupo de cada motor Linux administrado. El supervisor conserva el código de salida del motor. [Validación 0.48.1](docs/VALIDATION_0481.md).
 

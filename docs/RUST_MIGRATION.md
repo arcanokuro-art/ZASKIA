@@ -1,8 +1,8 @@
-# Migración incremental del núcleo a Rust — estado 0.48.1
+# Migración incremental del núcleo a Rust — estado 0.48.2
 
-Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
+Las secciones registran el avance por etapas; los apartados finales y la frontera Flutter/Rust describen la revisión actual. La validación de cada revisión se registra por separado.
 
-Base: `48d8e956e706b7eda9861d5472c6a81ecdcb41af`, rama existente `codex/zaskia-workspace-rust-windows`, PR #2. Se conserva Flutter para presentación, marca, navegación y plataformas. El objetivo autorizado es trasladar la lógica interna a Rust; **este piloto es el primer tramo, no la migración completa**.
+Base: `48d8e956e706b7eda9861d5472c6a81ecdcb41af`, rama existente `codex/zaskia-workspace-rust-windows`, PR #2. Se conserva Flutter para presentación, marca, navegación y plataformas. El objetivo autorizado es trasladar la lógica interna a Rust; los apartados iniciales conservan el registro del primer tramo y las etapas finales describen los servicios ya trasladados.
 
 ## Servicios trasladados
 
@@ -235,3 +235,8 @@ Importación y Markdown de conversaciones, lectura/escritura del selector, vista
 ## Corrección 0.48.1 — auxiliares de motores
 
 Un supervisor Linux permanece en el grupo propio y termina ese grupo si muere la aplicación. El ejecutable conserva su código/señal de salida. La preparación nativa anterior a exec comprueba el padre y establece una señal de cierre para cubrir la transición al supervisor. Se prueban procesos auxiliares reales con fixtures locales. Los procesos que se separen deliberadamente del grupo no forman parte de esta garantía. Véase `VALIDATION_0481.md`.
+
+
+## Corrección 0.48.2 — paquete portable Windows
+
+El paquete incluye el runtime Visual C++ x64 del directorio redistribuible del constructor. La comprobación PE exige los ejecutables/librerías y sus dependencias CRT locales; no considera suficiente que el constructor ya tenga el runtime instalado. La auditoría registra procedencia, versiones, copyright y hashes. Véase `VALIDATION_0482.md`.

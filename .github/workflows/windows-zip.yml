@@ -150,6 +150,12 @@ jobs:
           Copy-Item build/audit/rust-licenses "$release/rust-licenses" -Recurse
           Copy-Item native/pdf_worker/target/release/zaskia-pdf.exe $release
           Copy-Item build/audit/pdf-rust-licenses "$release/pdf-rust-licenses" -Recurse
+          ./tool/stage_windows_runtime.ps1 -Destination $release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/test_windows_bundle.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tool/audit/windows_bundle.py $release --output build/audit/windows-bundle.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:ZASKIA_CORE_LIBRARY = "$env:GITHUB_WORKSPACE/$release/zaskia_search.dll"
           $env:ZASKIA_PDF_WORKER = "$env:GITHUB_WORKSPACE/$release/zaskia-pdf.exe"
           python tool/test_pdf_worker.py $env:ZASKIA_PDF_WORKER
@@ -160,6 +166,17 @@ jobs:
           try {
             Start-Sleep -Seconds 5
             if ($app.HasExited) { throw "ZASKIA exited early: $($app.ExitCode)" }
+            $app.Refresh()
+            $bundleRoot = (Resolve-Path $release).Path.TrimEnd('\') + '\'
+            $loadedRuntime = @()
+            foreach ($name in @('msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll')) {
+              $loaded = @($app.Modules | Where-Object { $_.ModuleName -ieq $name })
+              if ($loaded.Count -ne 1 -or -not $loaded[0].FileName.StartsWith($bundleRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Runtime did not load from the portable bundle: $name"
+              }
+              $loadedRuntime += $loaded[0].ModuleName
+            }
+            $loadedRuntime | ConvertTo-Json | Set-Content build/audit/windows-loaded-runtime.json -Encoding utf8
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id }
           }
@@ -178,6 +195,9 @@ jobs:
             build/audit/rust-provider-gguf.json
             build/rust-provider-gguf.log
             build/agent-fixture.json
+            build/audit/windows-loaded-runtime.json
+            build/audit/windows-runtime.json
+            build/audit/windows-bundle.json
             build/audit/pdf-worker.json
             build/audit/pdf-rust-licenses/inventory.json
       - uses: actions/upload-artifact@v4
