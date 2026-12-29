@@ -237,9 +237,15 @@ mod linux {
         }
         // Dart/other hosts may block or ignore signals in the spawning thread.
         // Reset only the child, using async-signal-safe syscalls before exec.
+        let owner_pid = unsafe { libc::getpid() };
         unsafe {
             use std::os::unix::process::CommandExt;
-            command.pre_exec(|| {
+            command.pre_exec(move || {
+                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0
+                    || libc::getppid() != owner_pid
+                {
+                    return Err(std::io::Error::from_raw_os_error(libc::ECHILD));
+                }
                 let mut mask: libc::sigset_t = std::mem::zeroed();
                 if libc::sigemptyset(&mut mask) != 0
                     || libc::sigprocmask(libc::SIG_SETMASK, &mask, std::ptr::null_mut()) != 0

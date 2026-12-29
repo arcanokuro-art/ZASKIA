@@ -71,6 +71,29 @@ time.sleep(.2)
         finally:
             if parent.poll() is None:parent.kill();parent.wait()
             parent.stdout.close()
+    def test_application_death_stops_engine_and_its_helper(self):
+        import json
+        marker=self.root/'descendants.json'
+        helper_code="import os,subprocess,time,json;from pathlib import Path;p=subprocess.Popen(['/bin/sleep','30']);Path("+repr(str(marker))+").write_text(json.dumps([os.getpid(),p.pid]));time.sleep(30)"
+        request=dict(executable=sys.executable,arguments=['-c',helper_code],cwd=str(self.root),cacheRoot=str(self.root),launcher=str(self.launcher),allowNetwork=True,timeoutSeconds=60)
+        script="import json,time,sys\nfrom pathlib import Path\nsys.path.insert(0,TOOL_PATH)\nfrom rust_core_client import Core\nc=Core();r=REQUEST\nident=c.call('engineProcess.start',**r)['id']\nmarker=Path(MARKER)\nwhile True:\n s=c.call('engineProcess.poll',id=ident)\n if s['done']:raise RuntimeError(s)\n if s['pid'] is not None and marker.exists():break\n time.sleep(.01)\nprint(json.dumps([s['pid']]+json.loads(marker.read_text())),flush=True)\ntime.sleep(.2)\n".replace('TOOL_PATH',repr(str(Path(__file__).resolve().parent))).replace('REQUEST',repr(request)).replace('MARKER',repr(str(marker)))
+        parent=subprocess.Popen([sys.executable,'-c',script],stdout=subprocess.PIPE,text=True)
+        pids=[]
+        try:
+            pids=json.loads(parent.stdout.readline());parent.wait(timeout=5)
+            deadline=time.monotonic()+3
+            while time.monotonic()<deadline and any(self.alive(pid) for pid in pids):time.sleep(.02)
+            self.assertFalse(any(self.alive(pid) for pid in pids),'an engine helper outlived the application')
+        finally:
+            if parent.poll() is None:parent.kill();parent.wait()
+            parent.stdout.close()
+            for pid in pids:
+                if self.alive(pid):os.kill(pid,signal.SIGKILL)
+    def test_guardian_preserves_engine_exit_code_and_signal(self):
+        state=self.wait(self.start(sys.executable,['-c','raise SystemExit(7)']))
+        self.assertEqual(state['exitCode'],7)
+        state=self.wait(self.start(sys.executable,['-c','import os,signal;os.kill(os.getpid(),signal.SIGTERM)']))
+        self.assertEqual(state['exitCode'],-signal.SIGTERM)
     def test_child_does_not_inherit_blocked_or_ignored_termination(self):
         previous_handler=signal.signal(signal.SIGTERM,signal.SIG_IGN)
         previous_mask=signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGTERM})

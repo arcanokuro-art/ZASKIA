@@ -1,4 +1,6 @@
-# ZASKIA 0.48.0
+# ZASKIA 0.48.1
+
+El cierre por fallo de la aplicación termina también los auxiliares del grupo de cada motor Linux administrado. El supervisor conserva el código de salida del motor. [Validación 0.48.1](docs/VALIDATION_0481.md).
 
 La importación/exportación de conversaciones, lectura/escritura de archivos del selector, vista/exportación del espacio de trabajo y exportación de galería usan Rust. Las importaciones descartan rutas de adjuntos y la limpieza de resultados preserva versiones reemplazadas. [Validación 0.48](docs/VALIDATION_0480.md).
 

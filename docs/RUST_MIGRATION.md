@@ -1,4 +1,4 @@
-# Migración incremental del núcleo a Rust — estado 0.48.0
+# Migración incremental del núcleo a Rust — estado 0.48.1
 
 Las secciones registran el avance por etapas; los apartados finales describen el estado más reciente. La migración completa sigue pendiente.
 
@@ -230,3 +230,8 @@ El descubrimiento y borrado de datos propios se ejecutan en Rust. El plan regist
 ## Etapa 48 — intercambio de archivos y últimos accesos de datos
 
 Importación y Markdown de conversaciones, lectura/escritura del selector, vistas del espacio de trabajo validadas con su capacidad, exportación de galería con copia de flujo, preparación/semilla de flujos, comprobación de carpetas, instantáneas de tareas y limpieza de respaldos pasan a Rust. La limpieza de descargas compara identidad de carpeta y versión del archivo antes de eliminar; conserva archivos reemplazados o modificados. Véase `VALIDATION_0480.md`.
+
+
+## Corrección 0.48.1 — auxiliares de motores
+
+Un supervisor Linux permanece en el grupo propio y termina ese grupo si muere la aplicación. El ejecutable conserva su código/señal de salida. La preparación nativa anterior a exec comprueba el padre y establece una señal de cierre para cubrir la transición al supervisor. Se prueban procesos auxiliares reales con fixtures locales. Los procesos que se separen deliberadamente del grupo no forman parte de esta garantía. Véase `VALIDATION_0481.md`.
